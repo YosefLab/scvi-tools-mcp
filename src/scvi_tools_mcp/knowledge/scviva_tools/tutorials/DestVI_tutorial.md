@@ -43,7 +43,7 @@ import scviva
 import seaborn as sns
 import torch
 from scvi.model import CondSCVI
-from scviva.model._destvi import DestVI
+from scviva.model import DestVI
 import gc
 
 gc.collect()
@@ -70,7 +70,7 @@ else:
 
 ```python
 scviva.settings.seed = 0
-print("Last run with scVIVA-Tools version:", scviva.__version__)
+print("Last run with scviva-tools version:", scviva.__version__)
 ```
 
 ```python
