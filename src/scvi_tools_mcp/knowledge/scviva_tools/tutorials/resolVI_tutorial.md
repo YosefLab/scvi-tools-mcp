@@ -339,12 +339,12 @@ We can now concatenate the datasets again and find good integration and accurate
 
 ```python
 import anndata as ad
-full_adata = ad.concat(                                                                                                                                                                      
-    {"reference": ref_adata, "query": query_adata},                                                                                                                                          
-    label="source",                                                                                                                                                                          
-    index_unique="-",                                                                                                                                                                        
-    merge="same",                                                                                                                                                                            
-)  
+full_adata = ad.concat(
+    {"reference": ref_adata, "query": query_adata},
+    label="source",
+    index_unique="-",
+    merge="same",
+)
 ```
 
 ```python

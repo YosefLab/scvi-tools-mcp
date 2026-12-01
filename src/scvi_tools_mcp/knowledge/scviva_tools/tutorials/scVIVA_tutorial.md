@@ -34,12 +34,12 @@ import os
 import random
 import tempfile
 import scvi
-import numpy as np  
-import scanpy as sc  
-import scviva  
+import numpy as np
+import scanpy as sc
+import scviva
 from scviva.model import SCVIVA
-import torch  
-from rich import print  
+import torch
+from rich import print
 ```
 
 ```python
