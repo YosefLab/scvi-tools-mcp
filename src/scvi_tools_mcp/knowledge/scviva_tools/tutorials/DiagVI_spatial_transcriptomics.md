@@ -67,7 +67,7 @@ print("Last run with scvi-tools version:", scvi.__version__)
 
 ```python
 scviva.settings.seed = 42
-print("Last run with scVIVA-Tools version:", scviva.__version__)
+print("Last run with scviva-tools version:", scviva.__version__)
 ```
 
 ```{note}

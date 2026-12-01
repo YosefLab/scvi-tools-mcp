@@ -1,10 +1,276 @@
 # scverse/scvi-tools GitHub Pull Requests
 
-1316 pull requests (open, closed and merged, bots excluded) from scverse/scvi-tools with activity in the last 3 years, most recently active first. This snapshot accumulates across refreshes; PRs are only removed once they age out of that window.
+1328 pull requests (open, closed and merged, bots excluded) from scverse/scvi-tools with activity in the last 3 years, most recently active first. This snapshot accumulates across refreshes; PRs are only removed once they age out of that window.
 
-## #4087: fix(distributions): stabilize float32 NB gradient w.r.t. mu
-**PR:** #4087 | **Last activity:** 2026-10-30T09:13:03Z
-**State:** open | **Author:** @ori-kron-wis | **Comments:** 0 | **Created:** 2026-10-30 | **Labels:** autotune, cuda tests, optional tests, windows tests, macos tests, on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/4087
+## #3997: build: drop Python 3.12 support, add Python 3.15 support
+**PR:** #3997 | **Last activity:** 2026-11-29T07:42:04Z
+**State:** open | **Author:** @ori-kron-wis | **Comments:** 1 | **Created:** 2026-09-06 | **Labels:** on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/3997
+
+**@ori-kron-wis:** depend on https://github.com/h5py/h5py/issues/2993
+
+## #4079: ci: install CPU-only torch on GitHub-hosted Ubuntu test runners
+**PR:** #4079 | **Last activity:** 2026-11-29T07:37:37Z
+**State:** closed | **Author:** @ori-kron-wis | **Comments:** 0 | **Created:** 2026-10-26 | **Labels:** on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/4079
+
+## #4125: Backport PR #4124 on branch 1.5.x (  fix(vivs): get_hier_importance works without fastcluster)
+**PR:** #4125 | **Last activity:** 2026-11-26T22:17:01Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-11-26 | **Labels:** on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/4125
+
+Backport PR #4124:   fix(vivs): get_hier_importance works without fastcluster
+
+## #4124: fix(vivs): get_hier_importance works without fastcluster
+**PR:** #4124 | **Last activity:** 2026-11-26T22:13:57Z
+**State:** merged | **Author:** @ori-kron-wis | **Comments:** 0 | **Created:** 2026-11-26 | **Labels:** on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/4124
+
+Fall back to scipy.cluster.hierarchy.linkage when fastcluster is not
+  installed; fastcluster is still used when available. Add a test that
+  blocks the import, update the user guide and CHANGELOG.
+
+## #4115: Adding quantile-based minmax scaling to cytovi.scale
+**PR:** #4115 | **Last activity:** 2026-11-26T14:48:05Z
+**State:** merged | **Author:** @NavidadK | **Comments:** 6 | **Created:** 2026-11-23 | **Labels:** on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/4115
+
+This PR adds `method="quantile_minmax"` to scvi.external.cytovi.scale, an outlier-robust alternative to minmax.
+
+## Method
+Scales each feature independently using its lower ($1-q$) and upper ($q$) quantiles, where $q=0.999$ by default.
+
+The transformation is defined as:
+
+$$
+x' = \frac{x - Q_{1-q}(X)}{Q_q(X) - Q_{1-q}(X)}
+$$
+
+- **Lower quantile:** Mapped to 0.
+- **Upper quantile:** Mapped to 1.
+- **`clip_quantile=True`:** Values outside the quantile boundaries are clipped to [0, 1].
+- **`clip_quantile=False` (default):** Values outside the quantile boundaries can be below 0 or above 1.
+
+This approach is a more robust version of the min_max scaling, where a fraction of $2q-1$ of the data will end up in the range $[0, 1]$ (with clip_quantile=False) or 100% (with clip_quantile=True). Features with a zero quantile range (constant features) are left unscaled, and a `UserWarning` is raised. Setting $q=1$ gives plain min-max scaling.
+
+## New parameters on `scale()`
+-`quantile: float = 0.999` sets the quantile $q$, which must be in $(0.5, 1]$.
+-`clip_quantile: bool = False` clips the scaled values to $[0, 1]$.
+
+## Usage
+`cytovi.scale(adata, method="quantile_minmax", quantile=0.999, clip_quantile=False)`
+
+**@ori-kron-wis:** @NavidadK It passes the tests. Make sure to stay updated with the main branch. Please add a changelog and let me know when we can merge it.
+
+**@NavidadK:** Thanks! I added the changelog entry and the branch is up to date with main. Ready to merge from my side.
+
+**@ori-kron-wis:** Please fix the Read the docs error
+
+**@NavidadK:** Thanks for pointing it out! The Read the Docs error came from an unresolved {func} reference in the changelog entry. It's fixed now and the docs build passes.
+
+**@ori-kron-wis:** @NavidadK, please run this command: `gh workflow disable 404580692 --repo NavidadK/scvi-tools ` from the terminal to disable the automatic and scheduled test workflow in your fork.
+
+**@NavidadK:** Done, I disabled the test workflow in my fork.
+
+## #4123: Backport PR #4122 on branch 1.5.x (  fix(hub): load scvi.external models from the hub)
+**PR:** #4123 | **Last activity:** 2026-11-26T14:44:49Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-11-26 | **Labels:** on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/4123
+
+Backport PR #4122:   fix(hub): load scvi.external models from the hub
+
+## #4122: fix(hub): load scvi.external models from the hub
+**PR:** #4122 | **Last activity:** 2026-11-26T14:30:07Z
+**State:** merged | **Author:** @ori-kron-wis | **Comments:** 0 | **Created:** 2026-11-26 | **Labels:** private tests, on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/4122
+
+HubModel.model failed for models in scvi.external, such as the
+  RNAStereoscope references on the scvi-tools Hugging Face Hub, with
+  "module 'scvi.model' has no attribute 'RNAStereoscope'", because their
+  metadata records scvi.model as the parent module.
+
+  - HubModel.load_model falls back to scvi.model and scvi.external when the class is not in the recorded parent module, so models already uploaded load without re-uploading, and raises a clear ValueError when the class is found in neither.
+  - HubMetadata.from_dir and HubModelCardHelper.from_dir infer model_parent_module from the model class when it is not given.
+  - add test_hub_model_load_external_model
+  - update CHANGELOG
+
+## #4121: Backport PR #4033 on branch 1.5.x (fix(totalvi): apply protein capture efficiency in posterior predictive samples)
+**PR:** #4121 | **Last activity:** 2026-11-23T20:27:49Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-11-23 | **Labels:** on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/4121
+
+Backport PR #4033: fix(totalvi): apply protein capture efficiency in posterior predictive samples
+
+## #4033: fix(totalvi): apply protein capture efficiency in posterior predictive samples
+**PR:** #4033 | **Last activity:** 2026-11-23T20:03:18Z
+**State:** merged | **Author:** @ori-kron-wis | **Comments:** 0 | **Created:** 2026-09-23 | **Labels:** on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/4033
+
+close https://github.com/scverse/scvi-tools/issues/4022
+
+## #4120: Backport PR #4115 on branch 1.5.x (Adding quantile-based minmax scaling to cytovi.scale)
+**PR:** #4120 | **Last activity:** 2026-11-23T15:27:59Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 1 | **Created:** 2026-11-23 | **Labels:** on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/4120
+
+Backport PR #4115: Adding quantile-based minmax scaling to cytovi.scale
+
+**@florianingelfinger:** Thanks @ori-kron-wis and @NavidadK!
+
+## #4119: Backport PR #4116 on branch 1.5.x (build(deps): bump peter-evans/create-pull-request from 8.1.2 to 8.1.3 in the actions-deps group)
+**PR:** #4119 | **Last activity:** 2026-11-23T14:17:19Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-11-23 | **Labels:** dependencies, on-merge: backport to 1.5.x, github_actions | **URL:** https://github.com/scverse/scvi-tools/pull/4119
+
+Backport PR #4116: build(deps): bump peter-evans/create-pull-request from 8.1.2 to 8.1.3 in the actions-deps group
+
+## #4118: Backport PR #4117 on branch 1.5.x (build(deps): bump the pre-commit group with 2 updates)
+**PR:** #4118 | **Last activity:** 2026-11-23T14:14:54Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-11-23 | **Labels:** dependencies, on-merge: backport to 1.5.x, pre_commit | **URL:** https://github.com/scverse/scvi-tools/pull/4118
+
+Backport PR #4117: build(deps): bump the pre-commit group with 2 updates
+
+## #3827: feat: scvix reformat
+**PR:** #3827 | **Last activity:** 2026-11-19T13:16:44Z
+**State:** open | **Author:** @ori-kron-wis | **Comments:** 0 | **Created:** 2026-05-28 | **Labels:** on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/3827
+
+## #4114: Backport PR #4113 on branch 1.5.x (docs: add citing section and missing core references)
+**PR:** #4114 | **Last activity:** 2026-11-17T14:34:22Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-11-17 | **Labels:** on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/4114
+
+Backport PR #4113: docs: add citing section and missing core references
+
+## #4113: docs: add citing section and missing core references
+**PR:** #4113 | **Last activity:** 2026-11-17T14:23:29Z
+**State:** merged | **Author:** @ori-kron-wis | **Comments:** 0 | **Created:** 2026-11-17 | **Labels:** on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/4113
+
+## #4111: Backport PR #4110 on branch 1.5.x (build(deps): bump peter-evans/create-pull-request from 8.1.1 to 8.1.2 in the actions-deps group)
+**PR:** #4111 | **Last activity:** 2026-11-16T15:08:47Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-11-16 | **Labels:** dependencies, on-merge: backport to 1.5.x, github_actions | **URL:** https://github.com/scverse/scvi-tools/pull/4111
+
+Backport PR #4110: build(deps): bump peter-evans/create-pull-request from 8.1.1 to 8.1.2 in the actions-deps group
+
+## #4112: Backport PR #4109 on branch 1.5.x (build(deps): bump https://github.com/biomejs/pre-commit from v2.6.5 to 2.6.6 in the pre-commit group)
+**PR:** #4112 | **Last activity:** 2026-11-16T15:08:23Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-11-16 | **Labels:** dependencies, on-merge: backport to 1.5.x, pre_commit | **URL:** https://github.com/scverse/scvi-tools/pull/4112
+
+Backport PR #4109: build(deps): bump https://github.com/biomejs/pre-commit from v2.6.5 to 2.6.6 in the pre-commit group
+
+## #4108: docs: Updated scanpy link in scar
+**PR:** #4108 | **Last activity:** 2026-11-15T13:30:51Z
+**State:** merged | **Author:** @ori-kron-wis | **Comments:** 0 | **Created:** 2026-11-15 | **Labels:** Still Needs Manual Backport, on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/4108
+
+## #4107: Backport PR #4104 on branch 1.5.x (build(deps): bump docker/login-action from 4.7.0 to 4.8.0 in the actions-deps group)
+**PR:** #4107 | **Last activity:** 2026-11-15T12:44:54Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-11-15 | **Labels:** dependencies, on-merge: backport to 1.5.x, github_actions | **URL:** https://github.com/scverse/scvi-tools/pull/4107
+
+Backport PR #4104: build(deps): bump docker/login-action from 4.7.0 to 4.8.0 in the actions-deps group
+
+## #4106: Backport PR #4103 on branch 1.5.x (build(deps): bump https://github.com/biomejs/pre-commit from v2.6.4 to 2.6.5 in the pre-commit group across 1 directory)
+**PR:** #4106 | **Last activity:** 2026-11-15T12:42:51Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-11-15 | **Labels:** dependencies, on-merge: backport to 1.5.x, pre_commit | **URL:** https://github.com/scverse/scvi-tools/pull/4106
+
+Backport PR #4103: build(deps): bump https://github.com/biomejs/pre-commit from v2.6.4 to 2.6.5 in the pre-commit group across 1 directory
+
+## #4101: style: switch to panache markdown formatting
+**PR:** #4101 | **Last activity:** 2026-11-15T12:36:37Z
+**State:** merged | **Author:** @flying-sheep | **Comments:** 0 | **Created:** 2026-11-12 | **Labels:** on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/4101
+
+## #4105: Backport PR #4102 on branch 1.5.x (ci: switch from pre-commit.ci to autofix.ci)
+**PR:** #4105 | **Last activity:** 2026-11-13T16:48:38Z
+**State:** merged | **Author:** @flying-sheep | **Comments:** 0 | **Created:** 2026-11-13 | **URL:** https://github.com/scverse/scvi-tools/pull/4105
+
+backports #4102 as requested: https://github.com/scverse/scvi-tools/pull/4102#issuecomment-6831536834
+
+## #4102: ci: switch from pre-commit.ci to autofix.ci
+**PR:** #4102 | **Last activity:** 2026-11-12T17:53:25Z
+**State:** merged | **Author:** @flying-sheep | **Comments:** 1 | **Created:** 2026-11-12 | **Labels:** on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/4102
+
+**@ori-kron-wis:** @flying-sheep, please apply the fix for 1.5.x branch manauly, and next time add the backport label to 1.5.x , as we release from release branches, and that bot help to keep them updated.
+
+## #3824: feat: First draft of scPoli
+**PR:** #3824 | **Last activity:** 2026-11-12T17:41:34Z
+**State:** open | **Author:** @canergen | **Comments:** 0 | **Created:** 2026-05-23 | **Labels:** on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/3824
+
+Draft of scPoli. Review with care.
+
+## #4100: Backport PR #4099 on branch 1.5.x ([pre-commit.ci] pre-commit autoupdate)
+**PR:** #4100 | **Last activity:** 2026-11-10T11:04:50Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-11-10 | **Labels:** on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/4100
+
+Backport PR #4099: [pre-commit.ci] pre-commit autoupdate
+
+## #4098: Backport PR #4097 on branch 1.5.x (build(deps): bump astral-sh/setup-uv from 10.3.2 to 10.3.3 in the actions-deps group)
+**PR:** #4098 | **Last activity:** 2026-11-09T13:49:41Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-11-09 | **Labels:** dependencies, on-merge: backport to 1.5.x, github_actions | **URL:** https://github.com/scverse/scvi-tools/pull/4098
+
+Backport PR #4097: build(deps): bump astral-sh/setup-uv from 10.3.2 to 10.3.3 in the actions-deps group
+
+## #4096: Backport PR #4095 on branch 1.5.x (docs: adapt to new scverse-doc feature)
+**PR:** #4096 | **Last activity:** 2026-11-05T21:13:32Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-11-05 | **Labels:** on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/4096
+
+Backport PR #4095: docs: adapt to new scverse-doc feature
+
+## #4095: docs: adapt to new scverse-doc feature
+**PR:** #4095 | **Last activity:** 2026-11-05T21:02:25Z
+**State:** merged | **Author:** @flying-sheep | **Comments:** 0 | **Created:** 2026-11-05 | **Labels:** on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/4095
+
+Since scverse-doc 0.5, headers above toctrees show in the sidebar: https://github.com/scverse/scverse-doc/pull/85 (except for the page header of course)
+
+Which is great, but means that one needs to place toctrees with care.
+
+This PR fixes the only case where we’re affected here. This PR’s docs should look exactly like the current `latest` but every build with `scverse-doc>=0.5` and without this PR will have the “Background” and “Use cases” user guide subpages appear under a new “Citation” sidebar entry, which isn’t ideal.
+
+## #4094: Backport PR #4091 on branch 1.5.x (docs: move to scverse-doc and adopt the shared scverse docs TOC)
+**PR:** #4094 | **Last activity:** 2026-11-03T15:02:35Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-11-03 | **Labels:** on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/4094
+
+Backport PR #4091: docs: move to scverse-doc and adopt the shared scverse docs TOC
+
+## #4091: docs: move to scverse-doc and adopt the shared scverse docs TOC
+**PR:** #4091 | **Last activity:** 2026-11-03T14:29:28Z
+**State:** merged | **Author:** @Zethson | **Comments:** 6 | **Created:** 2026-11-02 | **Labels:** on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/4091
+
+Switches the docs from sphinx-book-theme to scverse-doc on Sphinx 9 and groups the sidebar into Getting started, Guides, Reference and Project as agreed in scverse/scverse-doc#62, with a new citation page and scvi-tools' yellow accent from the registry.
+Dropping the <9 pin removes sphinx-hoverxref, which fails on Sphinx 9, and the Colab launch buttons were a book-theme feature, so both features are gone.
+
+**@Zethson on `docs/index.md`:** Can we please not do this? We've agreed on `Project` for EVERY scverse project and this would be the first exception.
+
+**@ori-kron-wis on `docs/index.md`:** I dont see it in some of the packages' docs, e.g pertpy?
+
+**@ori-kron-wis:** Hey @Zethson ,
+
+Looks good.
+I made a few small updates:
+  1. Move "Developer documenation" part under "Guides".
+  2. move "User Guide" under "Guides"
+  3. move the "Models" part (under "User guide") to be under "Reference" only, next to API.
+  4. Brough back tutorials filtering option
+  5. I brought back the colab and download buttons.
+
+Do you think we should/can apply the same to scviva-tools, scv …
+
+**@Zethson on `docs/index.md`:** Please see here: https://pertpy.scverse.org/en/latest/
+
+Many use `stable` which still shows the old docs. See the TOC issue on scverse-doc for our discussion on the names.
+
+**@Zethson:** @ori-kron-wis with the exception of the rename of `Project` to `General`, yes all of these are great.
+
+Please go ahead and thank you!
+
+**@ori-kron-wis on `docs/index.md`:** Yeah I see it now. ok.
+
+## #4093: Backport PR #4092 on branch 1.5.x ([pre-commit.ci] pre-commit autoupdate)
+**PR:** #4093 | **Last activity:** 2026-11-03T09:15:34Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-11-03 | **Labels:** on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/4093
+
+Backport PR #4092: [pre-commit.ci] pre-commit autoupdate
+
+## #4090: Backport PR #4089 on branch 1.5.x (build(deps): bump the actions-deps group with 3 updates)
+**PR:** #4090 | **Last activity:** 2026-11-02T16:10:23Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-11-02 | **Labels:** dependencies, on-merge: backport to 1.5.x, github_actions | **URL:** https://github.com/scverse/scvi-tools/pull/4090
+
+Backport PR #4089: build(deps): bump the actions-deps group with 3 updates
+
+## #4088: Backport PR #4087 on branch 1.5.x (fix(distributions): stabilize float32 NB gradient with respect to mu)
+**PR:** #4088 | **Last activity:** 2026-11-01T16:35:47Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-11-01 | **Labels:** autotune, cuda tests, optional tests, windows tests, macos tests, on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/4088
+
+Backport PR #4087: fix(distributions): stabilize float32 NB gradient with respect to mu
+
+## #4087: fix(distributions): stabilize float32 NB gradient with respect to mu
+**PR:** #4087 | **Last activity:** 2026-11-01T14:25:12Z
+**State:** merged | **Author:** @ori-kron-wis | **Comments:** 0 | **Created:** 2026-10-30 | **Labels:** autotune, cuda tests, optional tests, windows tests, macos tests, on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/4087
 
 close https://github.com/scverse/scvi-tools/issues/4086.
 
@@ -31,14 +297,6 @@ Backport PR #4082: release: v1.5.2
 **State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-10-28 | **Labels:** on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/4081
 
 Backport PR #4080: [pre-commit.ci] pre-commit autoupdate
-
-## #4079: ci: install CPU-only torch on GitHub-hosted Ubuntu test runners
-**PR:** #4079 | **Last activity:** 2026-10-26T13:06:15Z
-**State:** open | **Author:** @ori-kron-wis | **Comments:** 0 | **Created:** 2026-10-26 | **Labels:** on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/4079
-
-## #3997: build: drop Python 3.12 support, add Python 3.15 support
-**PR:** #3997 | **Last activity:** 2026-10-26T08:41:19Z
-**State:** open | **Author:** @ori-kron-wis | **Comments:** 0 | **Created:** 2026-09-06 | **Labels:** on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/3997
 
 ## #4078: Backport PR #4077 on branch 1.5.x (docs: point spatial and DiagVI tutorial links to scVIVA-Tools)
 **PR:** #4078 | **Last activity:** 2026-10-25T15:52:26Z
@@ -1299,12 +1557,6 @@ Backport PR #3887: fix(resolvi): reduce peak memory during RESOLVI.load()
 **PR:** #4038 | **Last activity:** 2026-09-24T11:05:37Z
 **State:** merged | **Author:** @ori-kron-wis | **Comments:** 0 | **Created:** 2026-09-24 | **Labels:** cuda tests, custom_dataloader, on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/4038
 
-## #4033: fix(totalvi): apply protein capture efficiency in posterior predictive samples
-**PR:** #4033 | **Last activity:** 2026-09-23T12:24:26Z
-**State:** open | **Author:** @ori-kron-wis | **Comments:** 0 | **Created:** 2026-09-23 | **Labels:** on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/4033
-
-close https://github.com/scverse/scvi-tools/issues/4022
-
 ## #4023: Honor TOTALVI protein capture efficiency in public readout
 **PR:** #4023 | **Last activity:** 2026-09-23T11:42:30Z
 **State:** closed | **Author:** @shaneraphel | **Comments:** 0 | **Created:** 2026-09-17 | **URL:** https://github.com/scverse/scvi-tools/pull/4023
@@ -2102,10 +2354,6 @@ Backport PR #3985:  fix(data): drop duplicated cd4_t_helper batch in purified_pb
 **State:** merged | **Author:** @ori-kron-wis | **Comments:** 0 | **Created:** 2026-09-02 | **Labels:** on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/3985
 
 closes https://github.com/scverse/scvi-tools/issues/3984
-
-## #3827: feat: scvix reformat
-**PR:** #3827 | **Last activity:** 2026-09-02T08:14:27Z
-**State:** open | **Author:** @ori-kron-wis | **Comments:** 0 | **Created:** 2026-05-28 | **Labels:** on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/3827
 
 ## #3983: Backport PR #3982 on branch 1.5.x (build(deps): bump re-actors/alls-green from 1.2.2 to 1.3.0 in the actions-deps group)
 **PR:** #3983 | **Last activity:** 2026-09-02T08:05:55Z
@@ -2911,12 +3159,6 @@ close https://github.com/scverse/scvi-tools/issues/3698
 **State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-04-29 | **Labels:** on-merge: backport to 1.4.x | **URL:** https://github.com/scverse/scvi-tools/pull/3796
 
 Backport PR #3795: docs: automated update of tutorials
-
-## #3824: feat: First draft of scPoli
-**PR:** #3824 | **Last activity:** 2026-07-28T09:56:18Z
-**State:** open | **Author:** @canergen | **Comments:** 0 | **Created:** 2026-05-23 | **Labels:** on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/3824
-
-Draft of scPoli. Review with care.
 
 ## #3942: Backport PR #3607 on branch 1.5.x (refactor: use the scverse cookiecutter template)
 **PR:** #3942 | **Last activity:** 2026-07-28T09:54:02Z
@@ -13808,371 +14050,3 @@ Looks like this was caused by `fsspec==2023.12.0` since [pinning](https://github
 -   [ ] Added type annotations to new arguments/methods/functions
 -   [ ] Added an entry in the latest `docs/release_notes/index.md` file if fixing a bug or adding a new feature
 -   [ ] If the changes are patches for a version, I have added the `on-merge: backport to x.x.x` label
-
-## #2265: Implement ContrastiveVI
-**PR:** #2265 | **Last activity:** 2023-12-02T05:09:24Z
-**State:** merged | **Author:** @chris522229197 | **Comments:** 22 | **Created:** 2023-09-15 | **URL:** https://github.com/scverse/scvi-tools/pull/2265
-
--   [x] Closes #2242
--   [x] Tests added and passed for adding a new feature
--   [x] All code checks passed.
--   [x] Added type annotations to new arguments/methods/functions.
--   [x] Added an entry in the latest `docs/release_notes/index.md` file for adding a new feature.
-
-**@martinkim0 (review, changes requested):** Hi, thanks so much for putting in this PR! I haven't taken a look at the code yet, but I'll quickly note that we require new models to be implemented in `scvi.external`. If you could move over all files under a new folder under that submodule, that would be great. Thanks!
-
-**@chris522229197:** I migrated the relevant files to `scvi.external` and updated the test & doc files accordingly.
-
-**@martinkim0 on `docs/user_guide/models/contrastivevi.md`:** Needs to be addressed
-
-**@martinkim0 on `scvi/model/base/_training_mixin.py`:** Preferable if this code lives directly in `ContrastiveVI` as the train method is not used by any other model (at least for now).
-
-**@martinkim0 on `scvi/dataloaders/_contrastive_dataloader.py`:** If I'm not mistaken, the behavior of this dataloader is identical to `ConcatDataLoader` except that the output is a dictionary with keys background and target. Is this necessary for the logic of the code? If not, it would be preferable to reuse `ConcatDataLoader` directly in `ContrastiveDataSplitter` and modify `ContrastiveVAE._get_inference_input_from_concat_tensors` and `ContrastiveVAE._get_generative_input_from_concat_tensors` to index into the mini-batched output correctly.
-
-**@martinkim0 on `scvi/dataloaders/_data_splitting.py`:** Ideally this code should also be under `scvi.external.contrastivevi`.
-
-**@martinkim0 on `scvi/external/contrastivevi/_model.py`:** Needs to be unindented
-
-**@martinkim0 on `scvi/external/contrastivevi/_model.py`:** Nit: preferable to raise a `ValueError` here
-
-**@martinkim0 (review, commented):** Thanks! Left some comments regarding the dataloaders and other minor comments. Let me know if you're also interested in contributing a tutorial!
-
-**@chris522229197 on `scvi/model/base/_training_mixin.py`:** Sounds good! I moved the code into `ContrastiveVI`.
-
-**@chris522229197 on `scvi/external/contrastivevi/_model.py`:** Good catch. I also unindented some other mistakenly indented docstrings.
-
-**@chris522229197 on `scvi/dataloaders/_contrastive_dataloader.py`:** This is not necessary for the code logic, but in my opinion the dictionary helps with readability and bug prevention in `ContrastiveVAE`. Otherwise it can be easy to swap the integer indices. It might also help with user debugging when they look at batches from the data loader.
-
-**@chris522229197 on `scvi/dataloaders/_data_splitting.py`:** Okay, I moved it under `scvi.external.contrastivevi`. The test cases are also now under `tests/external`.
-
-**@ethanweinberger:** Hi @martinkim0,
-
-I just wanted to check in to see if you have any additional feedback on the PR since @chris522229197's last round of commits. Also, I'm happy to contribute a contrastiveVI tutorial- would you prefer the tutorial to come as part of this PR or a separate one?
-
-**@martinkim0:** Hey @ethanweinberger and @chris522229197, sorry for the delay and thanks for addressing the comments! I'll go ahead and approve the PR since it looks like it's ready to merge. You can put in a separate PR in our tutorials [repo](https://github.com/scverse/scvi-tutorials) if you would like to contribute that too. Thanks!
-
-**@martinkim0 (review, approved):** LGTM!
-
-**@ethanweinberger:** > Hey @ethanweinberger and @chris522229197, sorry for the delay and thanks for addressing the comments! I'll go ahead and approve the PR since it looks like it's ready to merge. You can put in a separate PR in our tutorials [repo](https://github.com/scverse/scvi-tutorials) if you would like to contribute that too. Thanks!
-
-Awesome. Thanks so much for the quick response! I'll get working on the tutorial soon.
-
-**@martinkim0:** Great, sounds good! Are there any changes remaining on your end for this PR? If not, I can get it merged now.
-
-**@chris522229197:** > Great, sounds good! Are there any changes remaining on your end for this PR? If not, I can get it merged now.
-
-I don't think so. This PR is ready to merge now.
-
-**@martinkim0:** Hey @chris522229197 and @ethanweinberger! Thanks for your work so far - I'm planning on releasing this with scvi-tools 1.1.0 within a couple of weeks. I will probably post a Twitter thread with release updates. I was wondering if you'd like me to tag you in the thread (if so, please reply with your handles) and/or if you'd like to write the tweet describing the model (if so, please reply with the summary). Let me know!
-
-**@ethanweinberger:** Hey @martinkim0,
-
-That sounds awesome! Our Twitter handles are @efweinberger (me), @chrislin97 (Chris), and @suinleelab for Su-In.
-
-For the tweet description, how about something like?
-
-"In this release we've added contrastiveVI (https://www.nature.com/articles/s41592-023-01955-3) from @efweinberger @chrislin97 and @suinleelab. contrastiveVI leverages techniques from contrastive analysis to isolate variations enriched in perturbed cells (e.g. via CRISPR, drug exposure, etc.) from confounding variations shared with control cells, potentially revealing trends that would be obscured with standard methods. Check out an example of contrastiveVI in action on a large-scale Perturb-seq dataset at (tutorial link here)."
-
-I'll submit a PR for the tutorial notebook today so that it'll be rea …
-
-**@ethanweinberger:** Just a heads up @martinkim0 that I submitted a [PR on the tutorials repo](https://github.com/scverse/scvi-tutorials/pull/162) just now with a contrastiveVI tutorial notebook whenever you're ready.
-
-## #2339: Change `SemiSupervisedTrainingPlan` accuracy and F1 to micro average
-**PR:** #2339 | **Last activity:** 2023-11-29T00:03:59Z
-**State:** merged | **Author:** @martinkim0 | **Comments:** 0 | **Created:** 2023-11-28 | **URL:** https://github.com/scverse/scvi-tools/pull/2339
-
--   [ ] Closes #xxxx (Replace xxxx with the GitHub issue number)
--   [ ] Tests added and passed if fixing a bug or adding a new feature
--   [ ] All code checks passed
--   [ ] Added type annotations to new arguments/methods/functions
--   [ ] Added an entry in the latest `docs/release_notes/index.md` file if fixing a bug or adding a new feature
--   [ ] If the changes are patches for a version, I have added the `on-merge: backport to x.x.x` label
-
-## #1927: Implement PoissonVI to model scATAC-seq fragment counts
-**PR:** #1927 | **Last activity:** 2023-11-28T10:09:10Z
-**State:** closed | **Author:** @lauradmartens | **Comments:** 4 | **Created:** 2023-02-23 | **URL:** https://github.com/scverse/scvi-tools/pull/1927
-
-## New
-* Implements PoissonVI model
-
-## Related Issues
-Closes #1926
-
-**@WeilerP on `scvi/data/_manager.py`:** @lauradmartens, any specific reason why you commented this part out? At first glance, this is the reason why the CI currently fails.
-
-**@lauradmartens on `scvi/model/_poissonvi.py`:** @marianogabitto this is the code for the conversion #1926
-
-**@lauradmartens on `scvi/model/_poissonvi.py`:** @marianogabitto this is the code for checking that the data is not binarized or read counts #1926
-
-**@martinkim0:** Closing this in favor of #2249
-
-## #1946: Add reads to fragments function
-**PR:** #1946 | **Last activity:** 2023-11-28T10:09:07Z
-**State:** merged | **Author:** @lauradmartens | **Comments:** 12 | **Created:** 2023-03-07 | **URL:** https://github.com/scverse/scvi-tools/pull/1946
-
-Adds a function in `data._preprocessing` to convert 10x scATAC-seq read counts to approximate fragment counts.
-#1926
-
-**@ivirshup on `scvi/data/_preprocessing.py`:** ```suggestion
-    output_df = pd.concat(seq_dfs, axis=0).loc[adata.var_names]
-```
-
-Is this what was meant?
-
-**@adamgayoso on `scvi/data/_preprocessing.py`:** I think this function should either:
-
-1. just return the new scipy sparse matrix based on the input layer, then the user can put it wherever they want and we could remove the copy option.
-
-or
-
-2. Have a read_layer argument for the input and a `fragment_layer` argument for the output layer, which should default to `fragments`
-
-**@adamgayoso (review, changes requested):** Thanks for adding this util! Just a small comment
-
-**@adamgayoso:** Ah and one more thing, would you be able to add the function to the docs? It should be added to this page:
-
-https://github.com/scverse/scvi-tools/blob/main/docs/api/user.md#basic-preprocessing
-
-**@lauradmartens on `scvi/data/_preprocessing.py`:** I opted for the second option now.
-
-**@adamgayoso on `scvi/data/_preprocessing.py`:** ```suggestion
-    data = adata.layers[read_layer].data if read_layer else adata.X.data
-    adata.layers[fragment_layer] =  adata.layers[read_layer].copy() is read_layer else adata.X.copy()
-    adata.layers[fragment_layer].data = np.ceil(adata.layers[fragment_layer].data / 2)
-
-```
-
-**@adamgayoso on `scvi/data/_preprocessing.py`:** Would be great to also add a check with https://docs.scipy.org/doc/scipy/reference/generated/scipy.sparse.issparse.html as this will give an uninformative error if the data is not in a sparse format.
-
-**@lauradmartens on `scvi/data/_preprocessing.py`:** Thank you! I wrote it now so that is can handle both. Let me know if you'd prefer it differently.
-
-**@adamgayoso on `scvi/data/_preprocessing.py`:** ```suggestion
-    fragment_layer: str = "fragments",
-```
-
-**@adamgayoso (review, changes requested):** Actually @lauradmartens would you be able to add a test?
-
-**@lauradmartens:** Hi Adam, I am not sure why the docs building is failing, maybe you can help? I am also back now from my holidays and happy to work on adding the rest of the model.
-
-**@adamgayoso (review, approved):** LGTM
-
-The docs are failing due to https://github.com/executablebooks/sphinx-book-theme/issues/711
-
-we will merge this after we address that
-
-## #2249: PoissonVI to model quantitative scATAC-seq fragment counts
-**PR:** #2249 | **Last activity:** 2023-11-27T14:57:36Z
-**State:** merged | **Author:** @lauradmartens | **Comments:** 28 | **Created:** 2023-08-23 | **URL:** https://github.com/scverse/scvi-tools/pull/2249
-
--   [x] Closes #1926
--   [x] Tests added and passed if fixing a bug or adding a new feature
-      - Where should I add the test for the Layer field?
--   [x] All code checks passed.
-      -  Fails with Python 3.9 because of typing error
--   [x] Added type annotations to new arguments/methods/functions.
--   [x] Added an entry in the latest `docs/release_notes/index.md` file if fixing a bug or adding a new feature.
-
-## New things added with PoissonVI:
-- New LayerField `FragmentCountLayerField` that checks that the provided matrix does not contain binarized scATAC counts or read counts (which normally have more even than uneven counts)
-- PoissonVI model that models fragment counts with a Poisson distribution. This used the default `VAE` model but differs from scvi because it:
-     - uses the default PeakVI architecture and training procedure
-     - Implements the functions `get_accessibility_estimates` and `differential_accessibility`
-     - In `get_accessibility_estimates` one has the option to compute normalized accessibility estimates without the region specific bias which is essentially the bias parameter of the last layer of the model (similar to PeakVi's region parameter)
-
-**@martinkim0 on `scvi/external/poissonvi/_model.py`:** ```suggestion
-from __future__ import annotations
-
-import logging
-```
-I think this will fix the typing error in Python 3.9. I'll take a look at the rest of the code later. Thanks!
-
-**@lauradmartens on `scvi/external/poissonvi/_model.py`:** Thanks!
-
-**@martinkim0 on `scvi/data/_utils.py`:** I think it would be preferable to use pure numpy here instead of jax because, for most use cases, this function will only be called once. Jax jit is generally not worth it unless the function is called multiple times.
-
-**@martinkim0 on `scvi/data/_utils.py`:** Cleaner to use `scipy.sparse.issparse`
-
-**@martinkim0 on `scvi/data/_utils.py`:** Need to check for the unlikely edge case where `adata.n_obs < n_to_check`.
-
-**@martinkim0 on `scvi/data/_utils.py`:** Same here
-
-**@martinkim0 on `scvi/data/_utils.py`:** This line could potentially be copying the entire dataframe into a numpy. In terms of performance, it would be preferable to subset the dataframe first and then convert to numpy.
-
-**@martinkim0 on `scvi/data/_utils.py`:** I'd also just refactor so that the logic in `_is_not_fragment_val` is inside `_check_fragment_counts`
-
-**@martinkim0 on `tests/external/test_poissonvi.py`:** ```suggestion
-```
-
-**@martinkim0 on `tests/external/test_poissonvi.py`:** ```suggestion
-    adata = synthetic_iid(batch_size=100)
-```
-
-**@martinkim0 on `tests/external/test_poissonvi.py`:** ```suggestion
-```
-
-**@martinkim0 (review, commented):** Thanks for the contribution! One comment that I wasn't able to include: since `POISSONVI` needs to reproduce the default parameters of `PEAKVI`, it would be preferable if the latter is a subclass of the former so there is less repeated code. And then you could add a parameter `likelihood` to the model init that is defaulted to `"poisson"`.
-
-**@lauradmartens:** Thanks a lot for the comments! I addressed the minor changes on the `_check_fragment_counts` and will rewrite the model as a subclass of `PEAKVI` by the end of the week.
-
-**@lauradmartens:** Thanks again for your comments! I thought again of the suggestions of making `PEAKVI` a subclass of `POISSONVI` to have less repeated code for the model architecture. If I understood it correctly, you would call `PEAKVI` init with an additional likelihood parameter set to `"poisson"`? I am unsure how to make this work with `VAE` as the module class, because `PEAKVI/PEAKVAE` has many arguments that are not in `VAE` (`n_input_regions`, `region_factors`, `model_depth`).
-
-**@martinkim0:** Hi @lauradmartens, sorry for the late reply. My understanding is that `POISSONVI` uses the default model architecture of `PEAKVI`, so maybe it makes more sense to use `PEAKVAE` as the module class instead of `VAE`? This would make it easier to subclass from `PEAKVI` instead. Let me know what you think!
-
-**@lauradmartens:** Hi @martinkim0! I think it's actually easier to use the `VAE` model because it implements all the functions to deal with Poisson/negative binomial loss whereas the `PEAKVAE` model has the binary decoder and the additional region and cell-specific factors. When I said the same architecture, I just meant the same number of layers, etc. to deal with the much larger feature space in scATAC-seq compared to scRNA-seq. I now wrote it in a way that `POISSONVI` inherits from `PEAKVI`, which reduces the doubled code at least for the training. Let me know what you think :)
-
-**@martinkim0 on `scvi/external/poissonvi/_model.py`:** Needs to be addressed
-
-**@martinkim0 on `scvi/external/poissonvi/_model.py`:** Preferable to raise a `NotImplementedError` here
-
-**@martinkim0 on `scvi/data/fields/_layer_field.py`:** Taking a second look at this, I think it would be cleaner if we're able to directly modify `LayerField` instead. In other words, we can add an argument `check_fragment_counts` to `LayerField.__init__` and then have
-```
-if self.check_fragment_counts and not _check_fragment_counts(x):
-    ....
-```
-in `LayerField.validate_field`. What do you think?
-
-**@martinkim0 on `scvi/external/poissonvi/_model.py`:** `NotImplementedError` here too
-
-**@martinkim0 (review, commented):** Looks great overall! Left some minor comments and it should be good to merge after that. Let me know if you're also interested in contributing a tutorial
-
-**@lauradmartens:** Hi Martin! I added the changes as you suggested and used a provisional link for the tutorial. I am of course happy to also contribute a tutorial. Would you also like me to do a `user_guide` section of what is the difference?
-
-**@martinkim0:** Thanks for addressing the comments! The user guide is optional - it should just be a condensed explanation of how the model works. Since we already have a PeakVI [one](https://docs.scvi-tools.org/en/stable/user_guide/models/peakvi.html), you could just copy paste and make the necessary changes. For tutorials, you can put in a PR in our [tutorials repo](https://github.com/scverse/scvi-tutorials).
-
-**@martinkim0 (review, approved):** LGTM
-
-**@martinkim0:** Hi @lauradmartens, what's the status on this? Are there any changes you wanted to add before merging?
-
-**@lauradmartens:** No it looks good to me. I will add the tutorial by the end of the week.
-
-**@martinkim0:** Hey @lauradmartens! Thanks for your work so far - I'm planning on releasing this with scvi-tools 1.1.0 within a couple of weeks. I will probably post a Twitter thread with release updates. I was wondering if you'd like me to tag you in the thread (if so, please reply with your handle) and/or if you'd like to write the tweet describing the model (if so, please reply with the summary). Let me know!
-
-**@lauradmartens:** Thanks @martinkim0! My twitter handle is `lauradmartens`.
-
-For the description maybe something like:
-Modeling quantitative scATAC-seq fragment counts is now possible using the [PoissonVI model](https://www.nature.com/articles/s41592-023-02112-6). Also check out the tutorial on how you can convert your 10x matrices to fragment count matrices.
-
-## #2334: Lazy load autotune, hub modules
-**PR:** #2334 | **Last activity:** 2023-11-23T02:21:25Z
-**State:** merged | **Author:** @martinkim0 | **Comments:** 0 | **Created:** 2023-11-22 | **URL:** https://github.com/scverse/scvi-tools/pull/2334
-
-New behavior is that `scvi.autotune` is not imported when calling `import scvi`. If the user does not have the autotune dependencies installed, then it will error out only when attempting to import `scvi.autotune`.
-
-## #2329: Update experimental tags for consistency
-**PR:** #2329 | **Last activity:** 2023-11-22T15:01:27Z
-**State:** merged | **Author:** @martinkim0 | **Comments:** 0 | **Created:** 2023-11-22 | **URL:** https://github.com/scverse/scvi-tools/pull/2329
-
--   [ ] Closes #xxxx (Replace xxxx with the GitHub issue number)
--   [ ] Tests added and passed if fixing a bug or adding a new feature
--   [ ] All code checks passed
--   [ ] Added type annotations to new arguments/methods/functions
--   [ ] Added an entry in the latest `docs/release_notes/index.md` file if fixing a bug or adding a new feature
--   [ ] If the changes are patches for a version, I have added the `on-merge: backport to x.x.x` label
-
-## #2330: Fix uncaught bug in scANVI logits fix load, bump version to 1.1.0
-**PR:** #2330 | **Last activity:** 2023-11-22T13:19:02Z
-**State:** merged | **Author:** @martinkim0 | **Comments:** 0 | **Created:** 2023-11-22 | **URL:** https://github.com/scverse/scvi-tools/pull/2330
-
--   [ ] Closes #xxxx (Replace xxxx with the GitHub issue number)
--   [ ] Tests added and passed if fixing a bug or adding a new feature
--   [ ] All code checks passed
--   [ ] Added type annotations to new arguments/methods/functions
--   [ ] Added an entry in the latest `docs/release_notes/index.md` file if fixing a bug or adding a new feature
--   [ ] If the changes are patches for a version, I have added the `on-merge: backport to x.x.x` label
-
-## #2325: Add link to model hub in docs
-**PR:** #2325 | **Last activity:** 2023-11-22T05:48:09Z
-**State:** merged | **Author:** @martinkim0 | **Comments:** 0 | **Created:** 2023-11-22 | **URL:** https://github.com/scverse/scvi-tools/pull/2325
-
--   [ ] Closes #xxxx (Replace xxxx with the GitHub issue number)
--   [ ] Tests added and passed if fixing a bug or adding a new feature
--   [ ] All code checks passed.
--   [ ] Added type annotations to new arguments/methods/functions.
--   [ ] Added an entry in the latest `docs/release_notes/index.md` file if fixing a bug or adding a new feature.
--   [ ] If the changes are patches for a version, I have added the `on-merge: backport to x.x.x` label.
-
-## #2326: Fix release template formatting
-**PR:** #2326 | **Last activity:** 2023-11-22T05:44:19Z
-**State:** merged | **Author:** @martinkim0 | **Comments:** 0 | **Created:** 2023-11-22 | **URL:** https://github.com/scverse/scvi-tools/pull/2326
-
--   [ ] Closes #xxxx (Replace xxxx with the GitHub issue number)
--   [ ] Tests added and passed if fixing a bug or adding a new feature
--   [ ] All code checks passed.
--   [ ] Added type annotations to new arguments/methods/functions.
--   [ ] Added an entry in the latest `docs/release_notes/index.md` file if fixing a bug or adding a new feature.
--   [ ] If the changes are patches for a version, I have added the `on-merge: backport to x.x.x` label.
-
-## #2323: Add a release checklist
-**PR:** #2323 | **Last activity:** 2023-11-22T00:17:12Z
-**State:** merged | **Author:** @martinkim0 | **Comments:** 0 | **Created:** 2023-11-22 | **URL:** https://github.com/scverse/scvi-tools/pull/2323
-
--   [ ] Closes #xxxx (Replace xxxx with the GitHub issue number)
--   [ ] Tests added and passed if fixing a bug or adding a new feature
--   [ ] All code checks passed.
--   [ ] Added type annotations to new arguments/methods/functions.
--   [ ] Added an entry in the latest `docs/release_notes/index.md` file if fixing a bug or adding a new feature.
--   [ ] If the changes are patches for a version, I have added the `on-merge: backport to x.x.x` label.
-
-## #2322: Default to settings `dl_num_workers` in `AnnDataLoader`
-**PR:** #2322 | **Last activity:** 2023-11-21T00:43:18Z
-**State:** merged | **Author:** @martinkim0 | **Comments:** 0 | **Created:** 2023-11-21 | **URL:** https://github.com/scverse/scvi-tools/pull/2322
-
--   [ ] Closes #xxxx (Replace xxxx with the GitHub issue number)
--   [ ] Tests added and passed if fixing a bug or adding a new feature
--   [ ] All code checks passed.
--   [ ] Added type annotations to new arguments/methods/functions.
--   [ ] Added an entry in the latest `docs/release_notes/index.md` file if fixing a bug or adding a new feature.
--   [ ] If the changes are patches for a version, I have added the `on-merge: backport to x.x.x` label.
-
-## #2301: Patch SCANVI classifier logits bug
-**PR:** #2301 | **Last activity:** 2023-11-20T22:41:47Z
-**State:** merged | **Author:** @martinkim0 | **Comments:** 0 | **Created:** 2023-10-25 | **Labels:** scanvi, ready to merge | **URL:** https://github.com/scverse/scvi-tools/pull/2301
-
-As pointed out in offline discussions, `SCANVI` currently has a critical bug in its classifier code where the output of the classifier is incorrectly treated as logits (for [example](https://github.com/scverse/scvi-tools/blob/1.0.x/scvi/module/_scanvae.py#L250C4-L255)).  By default, the classifier outputs probabilities as seen [here](https://github.com/scverse/scvi-tools/blob/1.0.x/scvi/module/_classifier.py#L42). The effect is unknown but likely undesirable.
-
-- [x] Add tests for backwards compat loading and training
-- [x] Add release note
-- [x] Run small benchmark with tutorial data
-- [ ] Run benchmark, possibly with OpenProblems
-
-## #2317: Add `SaveCheckpoint` callback for checkpointing
-**PR:** #2317 | **Last activity:** 2023-11-14T23:15:01Z
-**State:** merged | **Author:** @martinkim0 | **Comments:** 1 | **Created:** 2023-11-08 | **URL:** https://github.com/scverse/scvi-tools/pull/2317
-
--   [x] Closes #2264
--   [x] Tests added and passed if fixing a bug or adding a new feature
--   [x] All code checks passed.
--   [x] Added type annotations to new arguments/methods/functions.
--   [x] Added an entry in the latest `docs/release_notes/index.md` file if fixing a bug or adding a new feature.
--   [x] If the changes are patches for a version, I have added the `on-merge: backport to x.x.x` label.
-
-To do
-- [x] Document what arguments are unsupported
-
-**@martinkim0:** Could be useful to add a post-training cleanup method in `BaseModelClass` that handles setting attributes such as `is_trained_` once `TrainRunner` completes, since there is some redundant code upon saving a checkpoint.
-
-## #2316: Upperbound ray to 2.8
-**PR:** #2316 | **Last activity:** 2023-11-07T23:17:04Z
-**State:** merged | **Author:** @martinkim0 | **Comments:** 1 | **Created:** 2023-11-07 | **URL:** https://github.com/scverse/scvi-tools/pull/2316
-
--   [ ] Closes #xxxx (Replace xxxx with the GitHub issue number)
--   [ ] Tests added and passed if fixing a bug or adding a new feature
--   [ ] All code checks passed.
--   [ ] Added type annotations to new arguments/methods/functions.
--   [ ] Added an entry in the latest `docs/release_notes/index.md` file if fixing a bug or adding a new feature.
--   [ ] If the changes are patches for a version, I have added the `on-merge: backport to x.x.x` label.
-
-**@martinkim0:** Looks like Ray 2.8.0 that was released 5 days ago is causing the autotune tests to time out (https://github.com/scverse/scvi-tools/actions/runs/6783079708/job/18436599412). Upperbounding for now until we can find a way to support the new release.
-
-## #2315: Make autotune tests optional
-**PR:** #2315 | **Last activity:** 2023-11-07T23:11:30Z
-**State:** closed | **Author:** @martinkim0 | **Comments:** 1 | **Created:** 2023-11-07 | **URL:** https://github.com/scverse/scvi-tools/pull/2315
-
--   [ ] Closes #xxxx (Replace xxxx with the GitHub issue number)
--   [ ] Tests added and passed if fixing a bug or adding a new feature
--   [ ] All code checks passed.
--   [ ] Added type annotations to new arguments/methods/functions.
--   [ ] Added an entry in the latest `docs/release_notes/index.md` file if fixing a bug or adding a new feature.
--   [ ] If the changes are patches for a version, I have added the `on-merge: backport to x.x.x` label.
-
-**@martinkim0:** Closing in favor of #2316

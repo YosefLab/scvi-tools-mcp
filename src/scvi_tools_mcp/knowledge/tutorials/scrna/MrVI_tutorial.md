@@ -68,7 +68,7 @@ We will initialize the MRVI model with its "pytorch" backend.
 ```python
 sample_key = "patient_id"  # target covariate
 # batch_key="Site"  # nuisance variable identifier
-MRVI.setup_anndata(adata, sample_key=sample_key, backend="torch")
+MRVI.setup_anndata(adata, sample_key=sample_key)
 ```
 
 ```python
