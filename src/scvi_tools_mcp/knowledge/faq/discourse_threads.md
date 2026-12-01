@@ -1,10 +1,20 @@
 # scvi-tools Discourse Forum Q&A
 
-264 threads from the scvi-tools category and `scvi` tag with activity in the last 3 years, most recently active first. This snapshot accumulates across refreshes; threads are only removed once they age out of that window.
+252 threads from the scvi-tools category and `scvi` tag with activity in the last 3 years, most recently active first. This snapshot accumulates across refreshes; threads are only removed once they age out of that window.
+
+## Using ResolVI corrected counts for cell typing and pseudobulk analysis
+**Topic:** 4077 | **Last activity:** 2026-11-19T09:12:12Z
+**Posts:** 3 | **Views:** 21 | **Created:** 2026-11-18 | **URL:** https://discourse.scverse.org/t/using-resolvi-corrected-counts-for-cell-typing-and-pseudobulk-analysis/4077
+
+**Question**: Hi dev team, I am working with cosmx data, and the segmentation is not great despite optimisation. I am interested in using resolVI corrected counts to help account for this. Is this plan reasonable? broad and fine cell type and cluster annotations: ResolVI X_spatial leiden clustering, generate corrected counts, characterise clusters using corrected counts and sc.tl.rank_genes_groups on the X_spatial leiden clusters? Pseudobulk analysis Pseudobulk the corrected counts by the leiden clusters. Perform DESeq2, perform GSEApy GSEA on the DEG output However, I am a bit out my depth with ResolVI and count correction. It seems a very bold decision to do all this analysis on the assumption that the corrected counts will be better. Would you have any suggestions?
+
+**Reply (@ori-kron-wis)**: Recommended pipeline: ResolVI (semi-supervised if you have coarse labels) → Leiden on X_resolVI → annotate using px_rate (normalized estimates of expression, not counts) for plots plus ResolVI DE, cross-checked on raw → generate “obs” (corrected counts) → pseudobulk per sample × cell type → DESeq2 across conditions on both raw and ResolVI counts → focus on targeted panel genes of CosMx → GSEA with the panel as background. Can’t guarantee it will be better; it’s a stochastic model analysis, you have to try it. For background, these related Discourse threads were answered before: Best practices for downstream analysis of Resolvi-corrected data Corrected count for resolvi
+
+**Reply (@hyfaid777)**: Hi @ori-kron-wis Thanks for taking the time to reply and linking more info. I appreciate your help.
 
 ## Request for an end-to-end ResolVI tutorial on Visium HD cell segmentation data
 **Topic:** 4060 | **Last activity:** 2026-10-11T16:46:04Z
-**Posts:** 3 | **Views:** 59 | **Created:** 2026-10-02 | **URL:** https://discourse.scverse.org/t/request-for-an-end-to-end-resolvi-tutorial-on-visium-hd-cell-segmentation-data/4060
+**Posts:** 3 | **Views:** 87 | **Created:** 2026-10-02 | **URL:** https://discourse.scverse.org/t/request-for-an-end-to-end-resolvi-tutorial-on-visium-hd-cell-segmentation-data/4060
 
 **Question**: Dear ResolVI developers, Thank you for developing such a great tool as ResolVI! I am trying to use ResolVI on my Visium HD data. My data has undergone cell segmentation with ProSeg, but I find the ResolVI tutorials somewhat difficult to read, especially for data without pre-existing reference cell types. I have browsed various issues about using ResolVI, including suggestions to combine it with scVIVA. Would the authors consider creating an end-to-end analysis tutorial that starts from ProSeg results and uses ResolVI and scVIVA to complete cell type annotation? This would be very helpful for promoting these two high-resolution spatial transcriptomics algorithms! Thanks a lot! Yuanshui Long
 
@@ -3177,172 +3187,6 @@
 **Reply (@martibonomi)**: Thanks you very much for your fast reply! This helped me a lot. I also have another question: I would like to integrate my samples but instead of using only the top 2000 highly variable genes, I would like to use all the genes. However, the batches do not all have the same number of genes, so when creating the concatenated matrix I would do anndata_dir = 'C:/Users/Martina/Desktop/CAR-T Atlas Data/AnnData' list_files = os.listdir(anndata_dir) anndata_list = [] for filename in list_files: file_path = os.path.join(anndata_dir, filename) anndata_obj = ad.read_h5ad(file_path) anndata_list.append(anndata_obj) concatenated_anndata = ad.concat(anndata_list, axis=0, join='outer') so that I can keep all the genes, and for those cells not having that genes I have 0 counts added from the ad.concat fun …
 
 **Reply (@martibonomi)**: Thank you so much! I actually have another question: I would like to integrate all my samples using all the genes instead of only the top 2000 most variable genes. I would do this in order to better characterise the variability and differences between my batches, and to subsequently run the differential gene expression on my cells using all the genes. However, not all the samples have the same number of genes, so that I would do the following: anndata_dir = 'C:/Users/Martina/Desktop/AnnData' list_files = os.listdir(anndata_dir) anndata_list = [] for filename in list_files: file_path = os.path.join(anndata_dir, filename) anndata_obj = ad.read_h5ad(file_path) anndata_list.append(anndata_obj) concatenated_anndata = ad.concat(anndata_list, axis=0, join='outer') In this way, the cells from batc …
-
-## scPoli implementation in dcvi-tools
-**Topic:** 1927 | **Last activity:** 2023-12-01T21:18:39Z
-**Posts:** 3 | **Views:** 230 | **Created:** 2023-12-01 | **URL:** https://discourse.scverse.org/t/scpoli-implementation-in-dcvi-tools/1927
-
-**Question**: Dear scVI team, is there any plans to incorporate scPoli into the next version of scVI tools, which I saw might be released imminently? Many thanks
-
-**Reply (@martinkim0)**: No plans for that, sorry, since scPoli is already available through the scarches package!
-
-**Reply (@Nusob888)**: Thanks for letting me know. Apologies, I had assumed the team were trying to wrap external models too as so many have been wrapped to date. Hard to harmonise so many tools in one place so really appreciate what you guys have added already as external wrappers.
-
-## When mutli-gpu support is planned on scanvi?
-**Topic:** 1925 | **Last activity:** 2023-12-01T16:58:56Z
-**Posts:** 4 | **Views:** 332 | **Created:** 2023-11-30 | **URL:** https://discourse.scverse.org/t/when-mutli-gpu-support-is-planned-on-scanvi/1925
-
-**Question**: If someone has been able to to do , it will be nice if he can share with us
-
-**Reply (@martinkim0)**: We are planning on releasing multi-GPU training for SCVI and SCANVI with our next release (1.1), which will be out sometime within the next 2 weeks!
-
-**Reply (@joshchiou)**: Cool! Are there any plans to extend multi-GPU training to other models (multiVI)?
-
-**Reply (@martinkim0)**: Yes! We plan on eventually supporting that feature for all our models after 1.1
-
-## UserWarning: No data for colormapping provided via 'c'. Parameters 'cmap' will be ignored
-**Topic:** 1221 | **Last activity:** 2023-12-01T16:36:21Z
-**Posts:** 9 | **Views:** 8122 | **Created:** 2023-03-12 | **URL:** https://discourse.scverse.org/t/userwarning-no-data-for-colormapping-provided-via-c-parameters-cmap-will-be-ignored/1221
-
-**Question**: Hello, I am experiencing an issue with my UMAP plots in Scanpy. When trying to plot my data, the process takes over 20 minutes and does not produce any output. I have updated my Scanpy to the latest version and re-installed it, but the issue persists. Additionally, when running the plotting function, I receive the following warning message: ‘/Users/sei/opt/anaconda3/envs/scvi-env/lib/python3.9/site-packages/scanpy/plotting/_tools/scatterplots.py:392: UserWarning: No data for colormapping provided via ‘c’. Parameters ‘cmap’ will be ignored cax = scatter(.’ Can someone provide some guidance on how to resolve this issue? Thank you. import scanpy print(scanpy. version ) 1.9.3 !python --version Python 3.9.16 Package Version absl-py 1.4.0 altair 4.2.2 anndata 0.8.0 anyio 3.6.2 appnope 0.1.3 argo …
-
-**Reply (@sruthi-hub)**: I have the same error. My sc.pl.umap also just does not give an output for over 30 mins, and also breaks the jupyter kernel eventually. First had this issue with scanpy 1.9.1, after uninstalling and reinstalling 1.9.3, I still have the same problem. Any advice will be helpful!
-
-**Reply (@rboiar)**: Having similar issues. UMAP taking 18 hours on 200,00 cells. My current workaround is calculating UMAP outside of scanpy using the cuml package from RAPIDS (runs on a GPU in about a minute), and then pasting those UMAP results back into my anndata object.
-
-**Reply (@DRSEI)**: @rboiar @sruthi-hub Are you guys using the VScode or jupyter notebook?
-
-**Reply (@grst)**: You aren’t, by any chance, using a svg backend with your notebooks? Could you try to set it to png explicitly? %config InlineBackend.figure_formats = ['png']
-
-**Reply (@brainfo)**: I tried but didn’t work
-
-**Reply (@brainfo)**: Hi, I changed from %matplotlib widget to %matplotlib notebook and now it’s fine See if it helps with your case also
-
-**Reply (@jan-engelmann)**: @ivirshup I do not have the waiting time problem but I do get the same warning: ...lib/python3.8/site-packages/scanpy/plotting/_tools/scatterplots.py:392: UserWarning: No data for colormapping provided via 'c'. Parameters 'cmap' will be ignored cax = scatter( for scanpy=='1.9.1' and matplotlib=='3.6.2' Simply calling: sc.pl.umap(adata, color="cell_label") On a categorical column. Is there a way to get rid of this warning? Thanks a lot!
-
-**Reply (@jlrodriguezp)**: The UserWarning isn’t printed when passing c=[‘cool’] or c=[‘b’].
-
-## Nested batch effects with scvi
-**Topic:** 1910 | **Last activity:** 2023-11-29T22:58:16Z
-**Posts:** 4 | **Views:** 615 | **Created:** 2023-11-22 | **URL:** https://discourse.scverse.org/t/nested-batch-effects-with-scvi/1910
-
-**Question**: Hi all, I’m not exactly sure how to code the batch effect comparison here. I started with including all the levels, but I’m not sure if this is ideal. Essentially this is a 10x FFPE experiment with 15 samples. The 10X FFPE protocol splits this into 4 pool, and the Pools were sequenced in 2 batches. The set up is something like: Batch 1 has pools 1 and 2 Batch 2 has pools 3 and 4. There is one sample in batch 2 that was also repeated in batch one. I currently have it as: scvi.model.SCVI.setup_anndata( adata, layer="counts", categorical_covariate_keys=["pool", "batch", "samples"], continuous_covariate_keys=["pct_counts_mt", "S_score", "G2M_score"], ) Not sure if this is ideal however, as I realize some of the categorical variables are very well correlated. Thank you for your help!!
-
-**Reply (@cane11)**: Correlated categorical covariates are not a problem in my experience and also not in the code. ScVI corrects for those covariates, it doesn’t try to learn the effect of each covariate separately. However, in my experience adding continuous covariates can make the latent space significantly worse as more information is encoded through those continuous covariates than through the actual latent space.
-
-**Reply (@LinearParadox)**: Thank you for your advice. Do you usually not include any continuous covariates? Is there any way to quantify how much information I’m removing from the latent space between models? Like for example, is there any way to estimate how much I lost if I included cell cycle scores as a continuous covariate, or if I included %mt as another example.
-
-**Reply (@cane11)**: I generally don’t include them. Run scVI and check the output. If there is a strong gradient, I’m adding them and rerunning training. Best advice to check that structure is well preserved is prior knowledge (like celltypes or development trajectory). Quantifying it is possible using scib-metrics, while they are very focussed on cell-types.
-
-## Scvi for developmental data
-**Topic:** 1906 | **Last activity:** 2023-11-29T20:27:35Z
-**Posts:** 5 | **Views:** 416 | **Created:** 2023-11-20 | **URL:** https://discourse.scverse.org/t/scvi-for-developmental-data/1906
-
-**Question**: Hey there, I want to fit a scvi model for developmental data, meaning the different batches are from different timepoints, and thus are different in many ways. specifically, i intend to use this for the Solo de-dubletting, but my question is also general. Would it be correct to indicate the different timepoints as batchs?
-
-**Reply (@martinkim0)**: Hi, thanks for your question. scVI wasn’t explicitly designed for integration across different timepoints, so your mileage may vary when trying to fit the model to developmental data. I would give it a try and see how well it performs. You can pass in the timepoints with either batch_key or continuous_covariate_keys in SCVI.setup_anndata , depending on whether you want the model to treat it categorically (one-hot) or continuously.
-
-**Reply (@cane11)**: It sounds appropriate for decipher. https://www.biorxiv.org/content/10.1101/2023.11.11.566719v1 It assumes correlated latent factors which is what you want to have for time series data and doesn’t try batch correction but embedding in a very low dimensional space (2D). Generally, I wouldn’t try to correct for the batch in this setup.
-
-**Reply (@yotamcons)**: Thanks @cane11 , looks like an interesting method. I think it doesn’t fit my needs (doublet removal in the embedding), but the idea is intriguing .
-
-**Reply (@cane11)**: For doublet removal, just run solo on each batch seperately and train an scVI model with or without batch information (it doesn’t really matter there). You can then run solo for each batch seperately, like: batches = pd.unique(rna.obs[batch_key]) is_solo_singlet = np.ones((rna.n_obs,), dtype=bool) for batch in batches: logger.add_to_log("Running solo on batch {}...".format(batch)) solo_batch = scvi.external.SOLO.from_scvi_model(scvi_model, restrict_to_batch=batch) solo_batch.train(max_epochs=configs["solo_max_epochs"]) is_solo_singlet[(rna.obs["batch"] == batch).values] = solo_batch.predict(soft=False) == "singlet" rna.obs["is_solo_singlet"] = is_solo_singlet
-
-## Compatibility between scVI and SCENIC
-**Topic:** 1795 | **Last activity:** 2023-11-28T18:22:46Z
-**Posts:** 11 | **Views:** 998 | **Created:** 2023-10-06 | **URL:** https://discourse.scverse.org/t/compatibility-between-scvi-and-scenic/1795
-
-**Question**: Hi, I have a large scVI integrated dataset and was wondering what the best way to implement scenic is? This GRN tool takes a raw matrix, ideally with all genes used as input. But from what I have read, it seems there is no way to retrieve a corrected (but not normalised) counts matrix of all genes from scVI. Should I use the full raw counts matrix, or the HVG-resitricted scVI normalised matrix? Is it appropriate to run GRN on uncorrected data? Many thanks, jess
-
-**Reply (@martinkim0)**: Hi, thanks for you question. I’m not familiar with SCENIC, but if you’d like access to scVI’s corrected and unnormalized gene counts, you can run the following after training: X = model.get_normalized_expression(library_size="latent") Note that this will only return the genes that scVI was trained on.
-
-**Reply (@zvittorio)**: Just out of curiosity, does that mean that the values are the same as the input scVI received? Also to comment @jesswhitts question: running GRN inference on uncorrected data might be interesting anyways because SCENIC can be robust enough to “correct” for batch effects.
-
-**Reply (@martinkim0)**: No, these values will be different from the input that scVI receives as they are reconstructed/generated counts from the model.
-
-**Reply (@dub2s)**: Hi @martinkim0 Can these corrected counts be used to perform DEGs analysis (in a pseudobulk fashion). While I could correct for batch-effect in UMAP and clustering with scVI, but when I perform pyDESEQ2 on the raw counts, I see very less overlap between the batches. I wonder if the scVI corrected counts might be better for that purpose.
-
-**Reply (@jesswhitts)**: Thanks for your help @martinkim0 ! Is the ‘transform_batch’ parameter required in this instance, or just specifying latent library size? I can’t quite figure out what the transform_batch parameter does from the docs
-
-**Reply (@martinkim0)**: @dub2s I’m not sure actually - I have a feeling that it’s more appropriate to use uncorrected raw counts for DESeq2. Maybe someone else with more experience with DESeq2 can comment. If you want to perform differential expression on scVI-corrected counts, I would recommend using the built-in function for it: scvi.model.SCVI — scvi-tools
-
-**Reply (@martinkim0)**: @jesswhitts Using transform_batch shouldn’t be necessary as it produces counterfactual reconstructions. It just decodes the latent representation with a different batch index than what is the actual data. When you use model.get_normalized_expression(library_size="latent") , this will by default use the empirical library size of your data. In other words, it will scale the normalized expression generated from the model by the total UMI counts in each cell in your data, so you don’t need to explicitly pass in a library size.
-
-**Reply (@dub2s)**: Thanks for your input. I wasn’t aware of the differential expression within scVI. I will be trying it soon!
-
-**Reply (@jesswhitts)**: This makes sense. Thanks for your help!
-
-**Reply (@cane11)**: To conclude it, I would recommend using raw counts for DESEQ2. All autoencoder or factor models learn gene-gene correlation. This might lead to false positives. DESEQ2 expects unnormalized count data as input. You won’t get this type of data out of scVI.
-
-## MultiVI size factor for multiple modalities
-**Topic:** 1915 | **Last activity:** 2023-11-24T23:49:48Z
-**Posts:** 1 | **Views:** 286 | **Created:** 2023-11-24 | **URL:** https://discourse.scverse.org/t/multivi-size-factor-for-multiple-modalities/1915
-
-**Question**: In the methods from the MultiVI paper, both the expression and accessibility distributions contain ℓc - a term that captures cell-specific biases. In scvi.model.MULTIVI.setup_anndata, I believe setting size_factor_key overrides the estimated library size for expression. Is there an equivalent parameter or a workaround for accessibility? I would like to be able to manually specify the library size for both modalities. Thanks, Josh
-
-## Setting num_workers in DataLoader for improving train performance
-**Topic:** 1902 | **Last activity:** 2023-11-21T00:10:07Z
-**Posts:** 3 | **Views:** 3603 | **Created:** 2023-11-18 | **URL:** https://discourse.scverse.org/t/setting-num-workers-in-dataloader-for-improving-train-performance/1902
-
-**Question**: Hi! Thanks for the great ecosystem of scVI tools! It has become an essential part of my work. I recently shifted my workload to a server with A100 GPU and when I run model.train(), I get the following message: /env/lib/python3.9/site-packages/lightning/pytorch/trainer/connectors/data_connector.py:441: The 'train_dataloader' does not have many workers which may be a bottleneck. Consider increasing the value of the `num_workers` argument` to `num_workers=9` in the `DataLoader` to improve performance. /env/lib/python3.9/site-packages/lightning/pytorch/trainer/connectors/data_connector.py:441: The 'val_dataloader' does not have many workers which may be a bottleneck. Consider increasing the value of the `num_workers` argument` to `num_workers=9` in the `DataLoader` to improve performance. I tr …
-
-**Reply (@martinkim0)**: Hi, thanks for you question! I haven’t had too much success increasing the number of dataloader workers when training models - in my hands it hasn’t made too much of a difference, which is weird since most of our models are primarily data transfer bottlenecked. Have you had the chance to measure GPU utilization/power consumption when increasing the number of workers? I would be curious to know.
-
-**Reply (@martinkim0)**: Hey, I looked into this and it turns out that we don’t apply settings.dl_num_workers correctly in our dataloader, which is probably why you’re seeing the warning message. I have a fix here which will be released in scvi-tools 1.1 soon.
-
-## Error in Fine-tuning scANVI Hyperparameters from Pretrained scVI Model
-**Topic:** 1899 | **Last activity:** 2023-11-20T21:40:44Z
-**Posts:** 3 | **Views:** 515 | **Created:** 2023-11-17 | **URL:** https://discourse.scverse.org/t/error-in-fine-tuning-scanvi-hyperparameters-from-pretrained-scvi-model/1899
-
-**Question**: Hello everyone, I am working with a single-cell RNA-seq dataset of approximately 48,000 cells from the Tabula Muris datasets and an in-house dataset. My goal is to integrate these datasets for label transfer from the reference to our query dataset using scANVI. After successfully fine-tuning the scVI hyperparameters with “autotune” (ray 2.7.0), I tried to fine-tune the scANVI hyperparameters. I focused on n_layer , n_latent and gene_likelihood starting from the pretrained scVI model using from_scvi_model method. Does it make sense to fine-tune the hyperparameters of the scANVI model after scVI, or the hyperparameters are inherited from the scVI model without the possibility of changing them? I used the same steps to fine-tune scANVI, however, during the process, I encountered the following …
-
-**Reply (@PaulArthurM)**: Updating ray to 2.8.0 and scvi-tools to 1.0.4 does not resolve this issue. And configure the model with setup_anndata instead of from_scvi_model either. model_cls = scvi.model.SCANVI model_cls.setup_anndata(adata, unlabeled_category="Unknown", labels_key=SCANVI_CELLTYPE_KEY)
-
-**Reply (@martinkim0)**: Hi, thank you for your question. We recently caught this bug and was fixed in this PR, which will be released in scvi-tools 1.1. Not sure how we didn’t catch this before. For now, I would recommend running hyperparameter optimization on just scVI, training scVI on those parameters, and then initializing scANVI from the trained scVI model. This should hopefully bypass the error you’re seeing.
-
-## Vae_q.latent_space_classifer_ not found in totalVI CITE-seq reference mapping tutorial
-**Topic:** 1859 | **Last activity:** 2023-11-20T20:59:42Z
-**Posts:** 4 | **Views:** 314 | **Created:** 2023-11-07 | **URL:** https://discourse.scverse.org/t/vae-q-latent-space-classifer-not-found-in-totalvi-cite-seq-reference-mapping-tutorial/1859
-
-**Question**: We are following the tutorial located here to create a reference and map cell idents to a query. CITE-seq reference mapping with totalVI — scvi-tools In “Query cell type prediction”, we receive an error that vae_q does not have latent_space_classifier_ , when running: predictions = vae_q.latent_space_classifer_.predict(query.obsm["X_totalvi_scarches"]) Should this be vae instead of vae_q ? Or do we need to rerun the code to generate the classifier in the “Train a classifier on the latent space” Section? Thank you!
-
-**Reply (@martinkim0)**: Hi, thank you for your question. I am unable to reproduce the reported error using the latest version of scvi-tools (1.0.4). Could you let me know what version you are using?
-
-**Reply (@JenniferF)**: Thank you for the reply. We backtracked our steps and found this was due to some incompatibilities in versions, and we were able to resolve it!
-
-**Reply (@martinkim0)**: Great! Glad you were able to resolve it.
-
-## Input to scvi encoder
-**Topic:** 233 | **Last activity:** 2023-11-14T19:31:20Z
-**Posts:** 5 | **Views:** 600 | **Created:** 2021-12-06 | **URL:** https://discourse.scverse.org/t/input-to-scvi-encoder/233
-
-**Question**: I have a vague memory that in the original version of scvi, the counts were normalized somehow before being passed into the encoder, perhaps as log(1+CPM). My recollection is this was more numerically stable than passing raw counts directly. Is that still the case? I couldn’t find anything in the documentation or in the code itself.
-
-**Reply (@adamgayoso)**: Just a log(1+x) transform. It’s here: github.com YosefLab/scvi-tools/blob/c01cb292cbb4f2974bd4f6403df3665fd9fac800/scvi/module/_vae.py#L256-L266 def inference(self, x, batch_index, cont_covs=None, cat_covs=None, n_samples=1): """ High level inference method. Runs the inference (encoder) model. """ x_ = x if self.use_observed_lib_size: library = torch.log(x.sum(1)).unsqueeze(1) if self.log_variational: x_ = torch.log(1 + x_) And yes, more numerically stable!
-
-**Reply (@willtownes)**: Excellent, thanks a ton Adam!
-
-**Reply (@yxy92)**: Hi Adam, I can see that log(1+X) keep partial info of the raw data while increasing the numerical stability as you mentioned. Is there a specific reason that scVI does not use more common log2(1+CPM) or log2(1+TPM)?
-
-**Reply (@martinkim0)**: Hi, we just use log(1 + x) for simplicity as we generally only care about numerical stability of the model.
-
-## Multi-omics scANVI
-**Topic:** 1879 | **Last activity:** 2023-11-14T19:24:41Z
-**Posts:** 2 | **Views:** 319 | **Created:** 2023-11-09 | **URL:** https://discourse.scverse.org/t/multi-omics-scanvi/1879
-
-**Question**: Is there an extension of the scANVI model that could also model protein data from CITE-seq like totalVI?
-
-**Reply (@martinkim0)**: Hi, thank you for your question. We don’t have this extension implemented in totalVI yet - we are tracking this feature request here . It should be straightforward to add but we don’t have an estimated timeline for this yet.
-
-## Raw count input for scVI cell clustering
-**Topic:** 1865 | **Last activity:** 2023-11-08T19:16:10Z
-**Posts:** 3 | **Views:** 564 | **Created:** 2023-11-08 | **URL:** https://discourse.scverse.org/t/raw-count-input-for-scvi-cell-clustering/1865
-
-**Question**: I notice that scVI model recommends raw count for input, is there a argument to pass for using preprocessed (CPM & log1p transformed) count matrix?
-
-**Reply (@martinkim0)**: Hi, thank you for your question. scVI only supports raw counts as input because the generative portion of the model uses either the negative binomial or Poisson distribution, both of which expect discrete values. Since transforming with log1p maps to continuous values, this is unsupported. We also don’t support any sort of normalized input because the scVI model will either learn a latent size factor per cell or use the empirical total UMI counts per cell, both of which are needed in the generative portion to reconstruct counts.
-
-**Reply (@yxy92)**: Appreciate your explanation.
 
 ## About the scvi-tools category
 **Posts:** 1 | **Views:** 1257

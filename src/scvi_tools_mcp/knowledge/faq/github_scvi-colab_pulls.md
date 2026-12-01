@@ -1,6 +1,14 @@
 # scverse/scvi-colab GitHub Pull Requests
 
-4 pull requests (open, closed and merged, bots excluded) from scverse/scvi-colab with activity in the last 3 years, most recently active first. This snapshot accumulates across refreshes; PRs are only removed once they age out of that window.
+6 pull requests (open, closed and merged, bots excluded) from scverse/scvi-colab with activity in the last 3 years, most recently active first. This snapshot accumulates across refreshes; PRs are only removed once they age out of that window.
+
+## #75: style: switch to panache markdown formatting
+**PR:** #75 | **Last activity:** 2026-11-12T17:41:09Z
+**State:** merged | **Author:** @flying-sheep | **Comments:** 0 | **Created:** 2026-11-12 | **URL:** https://github.com/scverse/scvi-colab/pull/75
+
+## #76: ci: switch from pre-commit.ci to autofix.ci
+**PR:** #76 | **Last activity:** 2026-11-12T16:29:43Z
+**State:** merged | **Author:** @flying-sheep | **Comments:** 0 | **Created:** 2026-11-12 | **URL:** https://github.com/scverse/scvi-colab/pull/76
 
 ## #57: build: switch poetry to hatchling build
 **PR:** #57 | **Last activity:** 2026-07-28T06:20:50Z

@@ -1,6 +1,10 @@
 # YosefLab/scvi-hub-models GitHub Pull Requests
 
-16 pull requests (open, closed and merged, bots excluded) from YosefLab/scvi-hub-models with activity in the last 3 years, most recently active first. This snapshot accumulates across refreshes; PRs are only removed once they age out of that window.
+17 pull requests (open, closed and merged, bots excluded) from YosefLab/scvi-hub-models with activity in the last 3 years, most recently active first. This snapshot accumulates across refreshes; PRs are only removed once they age out of that window.
+
+## #22: ci: Replace cellxgene-census with direct HTTPS download of Census H5ADs and restore Python 3.14 in CI
+**PR:** #22 | **Last activity:** 2026-11-10T11:56:12Z
+**State:** merged | **Author:** @ori-kron-wis | **Comments:** 0 | **Created:** 2026-11-10 | **URL:** https://github.com/YosefLab/scvi-hub-models/pull/22
 
 ## #19: pr-18-template-v0.8.0
 **PR:** #19 | **Last activity:** 2026-11-01T09:21:59Z
