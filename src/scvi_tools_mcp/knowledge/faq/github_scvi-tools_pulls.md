@@ -63,7 +63,7 @@ This approach is a more robust version of the min_max scaling, where a fraction 
 
 **@NavidadK:** Thanks for pointing it out! The Read the Docs error came from an unresolved {func} reference in the changelog entry. It's fixed now and the docs build passes.
 
-**@ori-kron-wis:** @NavidadK, please run this command: `gh workflow disable 404580692 --repo NavidadK/scvi-tools ` from the terminal to disable the automatic and scheduled test workflow in your fork.
+**@ori-kron-wis:** @NavidadK, please run this command: `gh workflow disable XXX --repo NavidadK/scvi-tools ` from the terminal to disable the automatic and scheduled test workflow in your fork.
 
 **@NavidadK:** Done, I disabled the test workflow in my fork.
 
