@@ -44,6 +44,10 @@ Add to `~/.codex/config.toml`:
 command = "uvx"
 args   = ["scvi-tools-mcp"]
 ```
+or 
+```bash
+codex mcp add scvi-tools-mcp -- uvx scvi-tools-mcp
+```
 
 ### Cursor / Windsurf / other MCP clients
 
