@@ -9,6 +9,8 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+## [0.1.8] - 2026-12-01
+
 ### Changed
 
 - The documentation is built with `scverse-doc` on Sphinx 9 (replacing furo), following scverse/scvi-tools#4091:
