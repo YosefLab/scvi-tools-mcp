@@ -1,9 +1,17 @@
 # scverse/scvi-tutorials GitHub Pull Requests
 
-129 pull requests (open, closed and merged, bots excluded) from scverse/scvi-tutorials with activity in the last 3 years, most recently active first. This snapshot accumulates across refreshes; PRs are only removed once they age out of that window.
+130 pull requests (open, closed and merged, bots excluded) from scverse/scvi-tutorials with activity in the last 3 years, most recently active first. This snapshot accumulates across refreshes; PRs are only removed once they age out of that window.
+
+## #582: style: switch to panache markdown formatting
+**PR:** #582 | **Last activity:** 2026-11-12T17:46:06Z
+**State:** merged | **Author:** @flying-sheep | **Comments:** 0 | **Created:** 2026-11-12 | **URL:** https://github.com/scverse/scvi-tutorials/pull/582
+
+## #583: ci: switch from pre-commit.ci to autofix.ci
+**PR:** #583 | **Last activity:** 2026-11-12T16:32:21Z
+**State:** merged | **Author:** @flying-sheep | **Comments:** 0 | **Created:** 2026-11-12 | **URL:** https://github.com/scverse/scvi-tutorials/pull/583
 
 ## #578: Update the default python version and add py 3.15
-**PR:** #578 | **Last activity:** 2026-10-28T08:46:59Z
+**PR:** #578 | **Last activity:** 2026-11-10T11:33:33Z
 **State:** open | **Author:** @ori-kron-wis | **Comments:** 3 | **Created:** 2026-10-26 | **URL:** https://github.com/scverse/scvi-tutorials/pull/578
 
 ## Formatting
@@ -2229,28 +2237,3 @@ draft of batch embedding / "scvi in large donor studies" tutorial (currently usi
 - [x] For scRNA-seq data, normalization should be counts per median library size and then log1p transformed -- if not, a reason should be given
 
 **@martinkim0 (review, approved):** LGMT, thanks a lot!
-
-## #160: PoissonVI tutorial
-**PR:** #160 | **Last activity:** 2023-11-28T17:41:35Z
-**State:** merged | **Author:** @lauradmartens | **Comments:** 2 | **Created:** 2023-11-27 | **URL:** https://github.com/scverse/scvi-tutorials/pull/160
-
-## Formatting
-
-- [x] My tutorial has only one top-level (`#`) header
-
-## Reproducibility
-
-- [x] My tutorial works on Google Colab
-- [x] My tutorial sets `scvi.settings.seed = 0` at the beginning of the notebook
-- [x] My tutorial has been run and includes outputs (e.g. plots, tables)
-
-## Other
-
-- [x] Counts and normalized data should co-exist in the datasets, see the [API overview](https://docs.scvi-tools.org/en/stable/tutorials/notebooks/api_overview.html) for an example
-- [x] For scRNA-seq data, normalization should be counts per median library size and then log1p transformed -- if not, a reason should be given (not applicable here)
-
-**@martinkim0 (review, approved):** Typo: "appraoches" in one the cells
-
-Other than that, LGTM!
-
-**@lauradmartens:** @martinkim0, fixed it!

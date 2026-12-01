@@ -46,7 +46,8 @@ import scvi
 import scviva
 from cellmapper import CellMapper
 from scib_metrics.benchmark import BatchCorrection, Benchmarker, BioConservation
-from scviva.external.diagvi import DIAGVI; from scvi.external import cytovi
+from scviva.external.diagvi import DIAGVI
+from scvi.external import cytovi
 from scviva.external.diagvi._utils import compute_foscttm
 ```
 
@@ -69,7 +70,7 @@ else:
 
 ```python
 scviva.settings.seed = 42
-print("Last run with scVIVA-Tools version:", scviva.__version__)
+print("Last run with scviva-tools version:", scviva.__version__)
 ```
 
 ```python

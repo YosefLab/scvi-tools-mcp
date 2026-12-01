@@ -38,7 +38,7 @@ from scviva.external import RNAStereoscope, SpatialStereoscope
 
 ```python
 scviva.settings.seed = 0
-print("Last run with scVIVA-Tools version:", scviva.__version__)
+print("Last run with scviva-tools version:", scviva.__version__)
 ```
 
 ```python

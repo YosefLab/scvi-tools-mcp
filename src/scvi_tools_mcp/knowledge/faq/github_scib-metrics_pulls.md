@@ -1,6 +1,20 @@
 # YosefLab/scib-metrics GitHub Pull Requests
 
-61 pull requests (open, closed and merged, bots excluded) from YosefLab/scib-metrics with activity in the last 3 years, most recently active first. This snapshot accumulates across refreshes; PRs are only removed once they age out of that window.
+63 pull requests (open, closed and merged, bots excluded) from YosefLab/scib-metrics with activity in the last 3 years, most recently active first. This snapshot accumulates across refreshes; PRs are only removed once they age out of that window.
+
+## #259: feat: Spatial Conservation Metrics for scib-metrics
+**PR:** #259 | **Last activity:** 2026-11-29T09:31:01Z
+**State:** open | **Author:** @ori-kron-wis | **Comments:** 0 | **Created:** 2026-03-10 | **URL:** https://github.com/YosefLab/scib-metrics/pull/259
+
+## #313: Fix graph_connectivity to use the symmetric connectivities graph, maiching scib
+**PR:** #313 | **Last activity:** 2026-11-20T15:48:29Z
+**State:** open | **Author:** @ori-kron-wis | **Comments:** 0 | **Created:** 2026-11-15 | **URL:** https://github.com/YosefLab/scib-metrics/pull/313
+
+close https://github.com/YosefLab/scib-metrics/issues/312
+
+## #309: docs: move to scverse-doc on Sphinx 9 and adopt the shared scverse docs TOC
+**PR:** #309 | **Last activity:** 2026-11-03T15:29:37Z
+**State:** merged | **Author:** @ori-kron-wis | **Comments:** 0 | **Created:** 2026-11-03 | **URL:** https://github.com/YosefLab/scib-metrics/pull/309
 
 ## #306: release: v0.6.2
 **PR:** #306 | **Last activity:** 2026-11-01T10:19:26Z
@@ -89,10 +103,6 @@ The remaining changes are listed below:
 ## #83: [WIP] cell mixing score
 **PR:** #83 | **Last activity:** 2026-07-28T08:32:41Z
 **State:** open | **Author:** @adamgayoso | **Comments:** 0 | **Created:** 2023-02-16 | **URL:** https://github.com/YosefLab/scib-metrics/pull/83
-
-## #259: feat: Spatial Conservation Metrics for scib-metrics
-**PR:** #259 | **Last activity:** 2026-07-28T08:27:27Z
-**State:** open | **Author:** @ori-kron-wis | **Comments:** 0 | **Created:** 2026-03-10 | **URL:** https://github.com/YosefLab/scib-metrics/pull/259
 
 ## #273: fix: replace jax vmap
 **PR:** #273 | **Last activity:** 2026-07-28T08:22:20Z
