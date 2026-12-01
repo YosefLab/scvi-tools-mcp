@@ -34,11 +34,12 @@ import os
 import random
 import tempfile
 import scvi
-import numpy as np
-import scanpy as sc
-import scviva
-import torch
-from rich import print
+import numpy as np  
+import scanpy as sc  
+import scviva  
+from scviva.model import SCVIVA
+import torch  
+from rich import print  
 ```
 
 ```python
@@ -68,7 +69,7 @@ scviva.settings.seed = 0
 random.seed(42)
 np.random.seed(42)
 torch.manual_seed(42)
-print("Last run with scVIVA-Tools version:", scviva.__version__)
+print("Last run with scviva-tools version:", scviva.__version__)
 ```
 
 ```python
@@ -124,11 +125,7 @@ setup_kwargs = {
 ```
 
 ```python
-from scviva.model._scviva import SCVIVA
-```
-
-```python
-scviva.model.SCVIVA.preprocessing_anndata(
+SCVIVA.preprocessing_anndata(
     adata,
     k_nn=20,  # number of nearest neighbors for spatial graph construction
     **setup_kwargs,
@@ -138,7 +135,7 @@ scviva.model.SCVIVA.preprocessing_anndata(
 Then, as in all scvi-tools model, we need to register the AnnData.
 
 ```python
-scviva.model.SCVIVA.setup_anndata(
+SCVIVA.setup_anndata(
     adata,
     layer="counts",  # adata layer that contains the raw counts
     batch_key="sample",  # column in adata.obs that contains the batch covariate
@@ -149,7 +146,7 @@ scviva.model.SCVIVA.setup_anndata(
 We instantiate a scVIVA model:
 
 ```python
-nichevae = scviva.model.SCVIVA(adata)
+nichevae = SCVIVA(adata)
 
 nichevae
 ```

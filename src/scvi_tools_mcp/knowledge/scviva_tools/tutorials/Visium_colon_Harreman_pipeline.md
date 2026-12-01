@@ -62,7 +62,7 @@ import matplotlib.pyplot as plt
 import scviva
 import tempfile
 import requests
-from plotnine import *
+from plotnine import * 
 from scipy.stats import zscore
 from sklearn.preprocessing import PolynomialFeatures
 from sklearn.linear_model import LinearRegression
@@ -98,7 +98,7 @@ torch.cuda.empty_cache()
 warnings.filterwarnings("ignore")
 scviva.settings.seed = 0
 save_dir = tempfile.TemporaryDirectory()
-print("Last run with scVIVA-Tools version:", scviva.__version__)
+print("Last run with scviva-tools version:", scviva.__version__)
 ```
 
 We load the complete dataset (both conditions) with a single call. Individual samples can be loaded by passing the `sample` argument — for example, to load only the healthy condition:
