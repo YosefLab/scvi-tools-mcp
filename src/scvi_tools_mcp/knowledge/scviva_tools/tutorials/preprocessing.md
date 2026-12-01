@@ -1,6 +1,6 @@
-# Preprocessing datasets for analysis with scVIVA-Tools
+# Preprocessing datasets for analysis with scviva-tools
 
-In this tutorial, we go over several preprocessing techniques for different types of data used with scVIVA-Tools models. Each section of this tutorial is independent from the other sections, and is relevant to other scVIVA-Tools tutorials which use the same type of dataset. For example, the preprocessing techniques used in the scRNA-seq section of this tutorial are generally used in the scVIVA-Tools scRNA-seq related tutorials. Relevant tutorials are linked in each section.
+In this tutorial, we go over several preprocessing techniques for different types of data used with scviva-tools models. Each section of this tutorial is independent from the other sections, and is relevant to other scviva-tools tutorials which use the same type of dataset. For example, the preprocessing techniques used in the scRNA-seq section of this tutorial are generally used in the scviva-tools scRNA-seq related tutorials. Relevant tutorials are linked in each section.
 
 ## Dependencies
 
@@ -38,7 +38,7 @@ import torch
 
 ```python
 scviva.settings.seed = 0
-print("Last run with scVIVA-Tools version:", scviva.__version__)
+print("Last run with scviva-tools version:", scviva.__version__)
 ```
 
 ```python

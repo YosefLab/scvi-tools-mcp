@@ -36,6 +36,7 @@ import numpy as np
 import scanpy as sc
 import scvi
 import scviva
+from scviva.model import ResolVI
 ```
 
 ```python
@@ -62,7 +63,7 @@ save_dir = tempfile.TemporaryDirectory()
 %config InlineBackend.figure_format='retina'
 
 scviva.settings.seed = 0
-print("Last run with scVIVA-Tools version:", scviva.__version__)
+print("Last run with scviva-tools version:", scviva.__version__)
 ```
 
 ```python
@@ -112,15 +113,30 @@ query_adata = adata[adata.obs["hemisphere"] == "right"].copy()
 As in the scANVI notebook, we need to register the AnnData object for use in resolVI. Namely, we can ignore the batch parameter because those cells don't have much batch effect to begin with as they are derived from a single slice. However, we will give the celltype labels for resolVI to use. Setting up AnnData computes spatial neighbors within each batch. This step might take minutes for very large datasets. It is important that different slices are used as batch covariate.
 
 ```python
-from scviva.model._resolvi import ResolVI
+# Drop any stale neighbors/config so setup_anndata always recomputes the spatial graph
+# with the current _prepare_data (squared distances element-wise, rows sorted by distance).
+ref_adata.uns.pop("_resolvi_prepare_data_config", None)
+for key in ["index_neighbor", "distance_neighbor"]:
+    ref_adata.obsm.pop(key, None)
+
+ResolVI.setup_anndata(
+    ref_adata,
+    labels_key="predicted_celltype",
+    layer="counts",
+    prepare_data=True,
+    prepare_data_kwargs={"spatial_rep": "X_spatial"},
+)
+
+# Verify neighbors were computed: valid indices and per-row ascending distances.
+dist = ref_adata.obsm["distance_neighbor"]
+idx = ref_adata.obsm["index_neighbor"]
+print("prepare_data config:", ref_adata.uns["_resolvi_prepare_data_config"])
+print("neighbors:", idx.shape, "max index < n_obs:", int(idx.max()) < ref_adata.n_obs)
+print("distances sorted per row:", bool((np.diff(dist, axis=1) >= 0).all()))
 ```
 
 ```python
-scviva.model.ResolVI.setup_anndata(ref_adata, labels_key="predicted_celltype", layer="counts")
-```
-
-```python
-supervised_resolvi = scviva.model.ResolVI(ref_adata, semisupervised=True)
+supervised_resolvi = ResolVI(ref_adata, semisupervised=True)
 ```
 
 We use here only 20 epochs to speed up running the tutorial. We would recommend using 100 epochs here.
@@ -322,8 +338,12 @@ sc.pl.spatial(query_adata, color=["predicted_celltype", "resolvi_predicted"], sp
 We can now concatenate the datasets again and find good integration and accurate cell-type information.
 
 ```python
-full_adata = ref_adata.concatenate(
-    query_adata, batch_key="source", batch_categories=["reference", "query"]
+import anndata as ad
+full_adata = ad.concat(
+    {"reference": ref_adata, "query": query_adata},
+    label="source",
+    index_unique="-",
+    merge="same",
 )
 ```
 
@@ -339,6 +359,92 @@ else:
 ```python
 sc.pl.umap(full_adata, color=["source", "resolvi_predicted"])
 sc.pl.spatial(full_adata, color=["source", "resolvi_predicted"], spot_size=30)
+```
+
+## Benchmarking latent spaces with scib-metrics
+
+We compare the resolVI latent space (`X_resolVI`) against two baselines using [scib-metrics](https://scib-metrics.readthedocs.io):
+
+- **PCA** on log-normalized counts: an unintegrated baseline.
+- **scVI**: a non-spatial deep generative model with `source` (reference vs. query hemisphere) as batch covariate.
+
+Bio-conservation metrics are computed against the ground-truth labels (the ProSeg-derived `predicted_celltype`). Batch-correction metrics measure how well the reference and query hemispheres mix. We don't benchmark the other `obsm` entries: `X_spatial` holds coordinates, `X_umap*` are 2D visualizations, and `index_neighbor`/`distance_neighbor` are neighbor graphs, not embeddings.
+
+PCA and scVI are fit on the full dataset, like resolVI. Only the metric computation, which scales poorly with cell count, runs on a random subsample of `N_CELLS` cells. Increase it once the runtime is acceptable.
+
+```python
+from scib_metrics.benchmark import BatchCorrection, Benchmarker, BioConservation
+
+# Query labels were masked as "unknown" before query mapping, so recover the ground truth.
+expected_names = np.concatenate(
+    [ref_adata.obs_names + "-reference", query_adata.obs_names + "-query"]
+)
+assert (full_adata.obs_names == expected_names).all()
+full_adata.obs["celltype_true"] = pd.Categorical(
+    np.concatenate(
+        [
+            ref_adata.obs["predicted_celltype"].astype(str).to_numpy(),
+            adata.obs.loc[adata.obs["hemisphere"] == "right", "predicted_celltype"]
+            .astype(str)
+            .to_numpy(),
+        ]
+    )
+)
+```
+
+Compute the PCA baseline on log-normalized counts of the full dataset.
+
+```python
+full_adata.X = full_adata.layers["counts"].copy()
+sc.pp.normalize_total(full_adata)
+sc.pp.log1p(full_adata)
+sc.pp.pca(full_adata, n_comps=30)
+```
+
+Train scVI on the full dataset with `source` as batch covariate.
+
+```python
+scvi.model.SCVI.setup_anndata(full_adata, layer="counts", batch_key="source")
+scvi_model = scvi.model.SCVI(full_adata, n_latent=10)
+scvi_model.train(max_epochs=100)
+full_adata.obsm["X_scVI"] = scvi_model.get_latent_representation()
+```
+
+Subsample cells for the metric computation only.
+
+```python
+N_CELLS = 10_000  # increase once runtime is acceptable
+
+# Keep cell types present in both hemispheres; batch metrics like BRAS need >1 batch per label.
+shared = set(full_adata.obs.loc[full_adata.obs["source"] == "reference", "celltype_true"]) & set(
+    full_adata.obs.loc[full_adata.obs["source"] == "query", "celltype_true"]
+)
+bench_adata = full_adata[full_adata.obs["celltype_true"].isin(shared)]
+
+rng = np.random.default_rng(0)
+idx = rng.choice(bench_adata.n_obs, size=min(N_CELLS, bench_adata.n_obs), replace=False)
+bench_adata = bench_adata[np.sort(idx)].copy()
+bench_adata.obs["celltype_true"] = bench_adata.obs["celltype_true"].cat.remove_unused_categories()
+bench_adata.obs["source"].value_counts()
+```
+
+```python
+bm = Benchmarker(
+    bench_adata,
+    batch_key="source",
+    label_key="celltype_true",
+    embedding_obsm_keys=["X_pca", "X_scVI", "X_resolVI"],
+    pre_integrated_embedding_obsm_key="X_pca",
+    bio_conservation_metrics=BioConservation(),
+    batch_correction_metrics=BatchCorrection(),
+    n_jobs=-1,
+    solver="full",  # "arpack" fails with cuML PCA when rapids_singlecell is installed
+)
+bm.benchmark()
+```
+
+```python
+bm.plot_results_table(min_max_scale=False)
 ```
 
 ```python
