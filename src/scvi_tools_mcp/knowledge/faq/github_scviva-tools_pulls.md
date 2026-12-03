@@ -405,7 +405,7 @@ https://claude.ai/code/session_015qucSsw5mDv2ymF2XPd5Hb
 **PR:** #74 | **Last activity:** 2026-11-16T18:26:48Z
 **State:** merged | **Author:** @ori-kron-wis | **Comments:** 1 | **Created:** 2026-11-15 | **URL:** https://github.com/YosefLab/scviva-tools/pull/74
 
-_Requested by **Ori Kronfeld** · 
+_Requested by **Ori Kronfeld** ·
 
 ## Description
 

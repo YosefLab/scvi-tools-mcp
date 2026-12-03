@@ -44,7 +44,7 @@ Add to `~/.codex/config.toml`:
 command = "uvx"
 args   = ["scvi-tools-mcp"]
 ```
-or 
+or
 ```bash
 codex mcp add scvi-tools-mcp -- uvx scvi-tools-mcp
 ```
