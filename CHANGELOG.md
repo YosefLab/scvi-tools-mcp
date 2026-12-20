@@ -9,6 +9,10 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+### Added
+
+- Support for Python 3.15 (classifier, CI test matrix).
+
 ## [0.1.8] - 2026-12-01
 
 ### Changed
