@@ -25,6 +25,7 @@ installation
 :maxdepth: 2
 :titlesonly:
 
+ecosystem
 faq
 architecture/index
 ```
