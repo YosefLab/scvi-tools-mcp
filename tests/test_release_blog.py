@@ -1,6 +1,7 @@
 import base64
 import io
 import json
+import re
 from datetime import date
 
 import pytest
@@ -35,6 +36,22 @@ def test_parse_version_rejects_patch_releases(text):
         rb.parse_version(text)
 
 
+TAGS = ["1.4.0", "1.4.3", "1.5.0", "1.5.0.post1", "1.5.3", "1.6.0", "1.6.1", "1.7.0rc1", "nightly"]
+
+
+def test_series_tag_is_the_release_that_opened_the_series():
+    assert rb.series_tag(TAGS, (1, 5)) == "1.5.0.post1"
+    assert rb.series_tag(TAGS, (1, 6)) == "1.6.0"
+    assert rb.series_tag(["v0.1.9", "v0.1.4"], (0, 1)) == "v0.1.4"
+    assert rb.series_tag(TAGS, (1, 7)) is None
+
+
+def test_previous_tag():
+    assert rb.previous_tag(TAGS, (1, 6)) == "1.5.0.post1"
+    assert rb.previous_tag(TAGS, (2, 0)) == "1.6.0"
+    assert rb.previous_tag(TAGS, (1, 4)) is None
+
+
 def test_new_series_selected_in_the_month_after_its_first_release():
     assert rb.new_series(RELEASES, date(2027, 2, 1)) == (1, 6)
 
@@ -58,35 +75,45 @@ def test_window_start_wraps_the_year():
 def test_detect_skips_series_with_a_post(monkeypatch):
     monkeypatch.setattr(rb, "fetch_releases", lambda repo: RELEASES)
     monkeypatch.setattr(rb, "already_handled", lambda pkg, series: "exists" if pkg.name == "scvi-tools" else None)
+    monkeypatch.setattr(rb, "fetch_tags", lambda repo: ["v1.6.0", "v1.6.1"])
     entries = rb.detect({"scvi-tools": "", "scviva-tools": ""}, date(2027, 2, 1))
-    assert [e["package"] for e in entries] == ["scviva-tools"]
+    assert [(e["package"], e["ref"]) for e in entries] == [("scviva-tools", "v1.6.0")]
 
 
 def test_detect_manual_ignores_the_window(monkeypatch):
     monkeypatch.setattr(rb, "fetch_releases", lambda repo: RELEASES)
+    monkeypatch.setattr(
+        rb,
+        "fetch_tags",
+        lambda repo: ["1.4.0", "1.5.0", "1.5.3", *(["1.5.0.post1"] if repo == "scverse/scvi-tools" else [])],
+    )
     entries = rb.detect({"scvi-tools": "1.5", "scviva-tools": ""}, date(2027, 6, 1))
     assert [(e["package"], e["version"], e["branch"]) for e in entries] == [
         ("scvi-tools", "1.5", "blog/scvi-tools-v1.5")
     ]
+    assert [entries[0][k] for k in ("since", "ref", "tutorials_ref")] == ["1.4.0", "1.5.0.post1", "1.5.0"]
     with pytest.raises(SystemExit):
         rb.detect({"scvi-tools": "1.9", "scviva-tools": ""}, date(2027, 6, 1))
 
 
-@pytest.mark.parametrize(
-    "changelog",
-    [
-        "## Version 1.6\n\n### 1.6.0 (unreleased)\n\n#### Added\n\n- next\n\n"
-        "## Version 1.5\n\n### 1.5.1 (2026-09-10)\n\n#### Fixed\n\n- fix\n\n### 1.5.0 (2026-07-08)\n\n- new\n\n"
-        "## Version 1.4\n\n### 1.4.0 (2025-09-14)\n\n- old\n",
-        "## [Unreleased]\n\n### Added\n\n- next\n\n## [1.5.1] - 2026-09-10\n\n### Fixed\n\n- fix\n\n"
-        "## [1.5.0] - 2026-07-08\n\n- new\n\n## [1.4.0] - 2025-09-14\n\n### Added\n\n- old\n",
-    ],
-    ids=["scvi-tools", "keep-a-changelog"],
-)
-def test_changelog_section(changelog):
-    section = rb.changelog_section(changelog, (1, 5))
-    assert "- fix" in section and "- new" in section and "Fixed" in section
-    assert "next" not in section and "old" not in section
+VERSIONS = [("1.6.1", "after"), ("1.6.0", "new"), ("1.5.1", "patch"), ("1.5.0", "previous"), ("1.4.3", "old")]
+
+
+@pytest.mark.parametrize("style", ["scvi-tools", "keep-a-changelog"])
+def test_changelog_section_covers_what_came_after_the_previous_post(style):
+    if style == "scvi-tools":
+        parts = [f"## Version {v[:3]}\n\n### {v} (2026-07-08)\n\n#### Added\n\n- {text}\n" for v, text in VERSIONS]
+    else:
+        parts = ["## [Unreleased]\n\n### Added\n\n- after\n"]
+        parts += [f"## [{v}] - 2026-07-08\n\n### Added\n\n- {text}\n" for v, text in VERSIONS]
+    changelog = "\n".join(parts)
+
+    def entries(since, ref):
+        return re.findall(r"^- (.+)$", rb.changelog_section(changelog, since, ref), re.M)
+
+    assert entries("1.5.0.post1", "1.6.0") == ["new", "patch"]
+    assert entries("", "1.5.0") == ["previous", "old"]
+    assert "Added" in rb.changelog_section(changelog, "1.5.0", "1.6.0")
 
 
 @pytest.fixture

@@ -14,7 +14,8 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 - Support for Python 3.15 (classifier, CI test matrix).
 - `release_blog.yaml` and `scripts/release_blog.py`: on the 1st of each month, if a new scvi-tools or scviva-tools
   release series (1.6, 0.2, ...) came out, Claude drafts its blog post, with figures from the tutorials, and a pull
-  request is opened on the website repository. Patch releases never get a post. A manual run with a version writes
+  request is opened on the website repository. A post covers everything released since the previous one (1.6: 1.5.1 to
+  1.6.0), read at the release tag. Patch releases never get a post of their own. A manual run with a version writes
   the post of that series.
 
 ## [0.1.8] - 2026-12-01
