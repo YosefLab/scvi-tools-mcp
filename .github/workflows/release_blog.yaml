@@ -1,0 +1,153 @@
+name: Draft Release Blog Posts
+
+# On the 1st of each month: if a new release series (scvi-tools 1.6, scviva-tools 0.2, ...) came out since
+# the 1st of the previous month, draft its blog post and open a pull request on the website repository.
+# Patch releases (1.5.1, 0.1.9, ...) never get a post. See scripts/release_blog.py.
+#
+# Secrets:
+#   BLOG_PR_TOKEN            token that can push branches and open pull requests on both website repositories
+#   CLAUDE_CODE_OAUTH_TOKEN  from `claude setup-token`, or ANTHROPIC_API_KEY
+
+on:
+  schedule:
+    - cron: "0 6 1 * *"
+  workflow_dispatch:
+    inputs:
+      scvi_tools_version:
+        description: "scvi-tools series to write about, e.g. 1.5 (leave both empty for the monthly check)"
+        type: string
+        default: ""
+      scviva_tools_version:
+        description: "scviva-tools series to write about, e.g. 0.1"
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-blog
+  cancel-in-progress: false
+
+jobs:
+  detect:
+    name: Look for new release series
+    runs-on: ubuntu-latest
+    outputs:
+      posts: ${{ steps.detect.outputs.posts }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.14"
+
+      - name: Install dependencies
+        run: pip install requests
+
+      - name: Detect
+        id: detect
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SCVI_TOOLS: ${{ inputs.scvi_tools_version }}
+          SCVIVA_TOOLS: ${{ inputs.scviva_tools_version }}
+        run: |
+          posts=$(python scripts/release_blog.py detect --scvi-tools "$SCVI_TOOLS" --scviva-tools "$SCVIVA_TOOLS")
+          echo "$posts"
+          echo "posts=$posts" >> "$GITHUB_OUTPUT"
+
+  draft:
+    name: Draft ${{ matrix.package }} ${{ matrix.version }}
+    needs: detect
+    if: needs.detect.outputs.posts != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.detect.outputs.posts) }}
+    steps:
+      - name: Check secrets
+        env:
+          HAS_PR_TOKEN: ${{ secrets.BLOG_PR_TOKEN != '' }}
+          HAS_CLAUDE: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN != '' || secrets.ANTHROPIC_API_KEY != '' }}
+        run: |
+          [ "$HAS_PR_TOKEN" = true ] || { echo "::error::Secret BLOG_PR_TOKEN is not set"; exit 1; }
+          [ "$HAS_CLAUDE" = true ] || { echo "::error::Set CLAUDE_CODE_OAUTH_TOKEN or ANTHROPIC_API_KEY"; exit 1; }
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check out the website
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ matrix.site }}
+          ref: ${{ matrix.site_branch }}
+          path: site
+          persist-credentials: false
+
+      - name: Clone user guide and tutorials
+        env:
+          REPO: ${{ matrix.repo }}
+          TUTORIALS_REPO: ${{ matrix.tutorials_repo }}
+        run: |
+          git clone --depth 1 --filter=blob:none --sparse "https://github.com/$REPO.git" "$RUNNER_TEMP/package"
+          git -C "$RUNNER_TEMP/package" sparse-checkout set docs/user_guide docs/tutorials
+          if [ "$TUTORIALS_REPO" = "$REPO" ]; then
+            ln -s "$RUNNER_TEMP/package" "$RUNNER_TEMP/tutorials"
+          else
+            git clone --depth 1 "https://github.com/$TUTORIALS_REPO.git" "$RUNNER_TEMP/tutorials"
+          fi
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.14"
+
+      - name: Set up Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22"
+
+      - name: Install dependencies
+        run: pip install requests pillow
+
+      - name: Install the Claude CLI
+        run: npm install -g @anthropic-ai/claude-code@2.1.358 # zizmor: ignore[adhoc-packages]
+
+      - name: Draft the post
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          PACKAGE: ${{ matrix.package }}
+          VERSION: ${{ matrix.version }}
+          TUTORIALS_DIR: ${{ matrix.tutorials_dir }}
+        run: |
+          python scripts/release_blog.py draft --package "$PACKAGE" --version "$VERSION" --site site \
+            --tutorials "$RUNNER_TEMP/tutorials/$TUTORIALS_DIR" --docs "$RUNNER_TEMP/package/docs/user_guide" \
+            --body-file "$RUNNER_TEMP/pr_body.md"
+
+      - name: Format and build the website
+        working-directory: site
+        run: |
+          if [ -f yarn.lock ]; then yarn install --frozen-lockfile; else npm ci; fi
+          git ls-files --others --exclude-standard --modified -- blog | xargs npx prettier --write
+          npm run build
+
+      - name: Create pull request
+        uses: peter-evans/create-pull-request@197560e40247a4a511e4a792e6dbcfbcabd37b03 # v8.1.4
+        with:
+          path: site
+          token: ${{ secrets.BLOG_PR_TOKEN }}
+          add-paths: |
+            blog
+            static/img
+          base: ${{ matrix.site_branch }}
+          branch: ${{ matrix.branch }}
+          commit-message: "blog: ${{ matrix.package }} ${{ matrix.version }} release"
+          title: "blog: ${{ matrix.package }} ${{ matrix.version }} release"
+          body-path: ${{ runner.temp }}/pr_body.md
