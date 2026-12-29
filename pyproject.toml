@@ -34,6 +34,7 @@ scripts.scvi-tools-mcp = "scvi_tools_mcp.main:run_app"
 dev = [
   "jupyter",
   "nbconvert",
+  "pillow",
   "pre-commit",
   "pytest",
   "pytest-asyncio",

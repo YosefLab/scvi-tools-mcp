@@ -143,6 +143,29 @@ All workflows also support `workflow_dispatch` for manual runs.
 
 ______________________________________________________________________
 
+## Release Blog Posts (CI)
+
+`release_blog.yaml` writes the release announcements of the [scvi-tools](https://scvi-tools.org/blog) and
+[scviva-tools](https://scviva-tools.org/blog) websites. On the 1st of each month it checks whether a new release
+series (scvi-tools 1.6, scviva-tools 0.2, ...) came out since the 1st of the previous month. If so, Claude drafts a
+post on its most important developments from the changelog, user guide and tutorials, with figures from the
+tutorials, and a pull request is opened on [scvi-tools-site](https://github.com/scverse/scvi-tools-site) or
+[scviva-tools-website](https://github.com/YosefLab/scviva-tools-website). Nothing is published until a maintainer
+merges it. Patch releases (1.5.1, 0.1.9, ...) never get a post.
+
+To write the post of a given series, run the workflow by hand with its version:
+
+```bash
+gh workflow run release_blog.yaml -f scvi_tools_version=1.5 -f scviva_tools_version=0.1
+```
+
+It needs two repository secrets:
+
+- `BLOG_PR_TOKEN`: a token that can push branches and open pull requests on both website repositories.
+- `CLAUDE_CODE_OAUTH_TOKEN` (from `claude setup-token`) or `ANTHROPIC_API_KEY`.
+
+______________________________________________________________________
+
 ## Development
 
 ```bash
@@ -176,6 +199,16 @@ python scripts/sync_websites.py
 
 # Refresh Hugging Face Hub model registry snapshot
 python scripts/scrape_huggingface_hub.py
+```
+
+### Draft a release blog post locally
+
+Needs `pillow` and a logged-in `claude` CLI. The post and its images are written into the website checkout; nothing
+is committed.
+
+```bash
+python scripts/release_blog.py draft --package scvi-tools --version 1.5 --site /path/to/scvi-tools-site \
+    --tutorials /path/to/scvi-tutorials --docs /path/to/scvi-tools/docs/user_guide
 ```
 
 ### Adding a new model
