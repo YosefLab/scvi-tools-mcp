@@ -93,14 +93,18 @@ jobs:
       - name: Clone user guide and tutorials
         env:
           REPO: ${{ matrix.repo }}
+          REF: ${{ matrix.ref }}
           TUTORIALS_REPO: ${{ matrix.tutorials_repo }}
+          TUTORIALS_REF: ${{ matrix.tutorials_ref }}
         run: |
-          git clone --depth 1 --filter=blob:none --sparse "https://github.com/$REPO.git" "$RUNNER_TEMP/package"
+          # At the release tags: the default branches already describe later work
+          git clone --depth 1 --branch "$REF" --filter=blob:none --sparse \
+            "https://github.com/$REPO.git" "$RUNNER_TEMP/package"
           git -C "$RUNNER_TEMP/package" sparse-checkout set docs/user_guide docs/tutorials
           if [ "$TUTORIALS_REPO" = "$REPO" ]; then
             ln -s "$RUNNER_TEMP/package" "$RUNNER_TEMP/tutorials"
           else
-            git clone --depth 1 "https://github.com/$TUTORIALS_REPO.git" "$RUNNER_TEMP/tutorials"
+            git clone --depth 1 --branch "$TUTORIALS_REF" "https://github.com/$TUTORIALS_REPO.git" "$RUNNER_TEMP/tutorials"
           fi
 
       - name: Set up Python
@@ -125,9 +129,12 @@ jobs:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           PACKAGE: ${{ matrix.package }}
           VERSION: ${{ matrix.version }}
+          REF: ${{ matrix.ref }}
+          SINCE: ${{ matrix.since }}
           TUTORIALS_DIR: ${{ matrix.tutorials_dir }}
         run: |
-          python scripts/release_blog.py draft --package "$PACKAGE" --version "$VERSION" --site site \
+          python scripts/release_blog.py draft --package "$PACKAGE" --version "$VERSION" --ref "$REF" \
+            --since "$SINCE" --site site \
             --tutorials "$RUNNER_TEMP/tutorials/$TUTORIALS_DIR" --docs "$RUNNER_TEMP/package/docs/user_guide" \
             --body-file "$RUNNER_TEMP/pr_body.md"
 

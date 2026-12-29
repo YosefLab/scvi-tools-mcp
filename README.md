@@ -148,10 +148,14 @@ ______________________________________________________________________
 `release_blog.yaml` writes the release announcements of the [scvi-tools](https://scvi-tools.org/blog) and
 [scviva-tools](https://scviva-tools.org/blog) websites. On the 1st of each month it checks whether a new release
 series (scvi-tools 1.6, scviva-tools 0.2, ...) came out since the 1st of the previous month. If so, Claude drafts a
-post on its most important developments from the changelog, user guide and tutorials, with figures from the
-tutorials, and a pull request is opened on [scvi-tools-site](https://github.com/scverse/scvi-tools-site) or
+post on its most important developments, with figures from the tutorials, and a pull request is opened on
+[scvi-tools-site](https://github.com/scverse/scvi-tools-site) or
 [scviva-tools-website](https://github.com/YosefLab/scviva-tools-website). Nothing is published until a maintainer
-merges it. Patch releases (1.5.1, 0.1.9, ...) never get a post.
+merges it. Patch releases (1.5.1, 0.1.9, ...) never get a post of their own.
+
+A post covers everything released since the previous one: the 1.6 post covers 1.5.1 to 1.6.0, the 1.5 post 1.4.1 to
+1.5.0. The changelog, user guide and tutorials are read at the release tag (`1.6.0`), not at the default branch, which
+may describe unreleased work.
 
 To write the post of a given series, run the workflow by hand with its version:
 
@@ -203,12 +207,12 @@ python scripts/scrape_huggingface_hub.py
 
 ### Draft a release blog post locally
 
-Needs `pillow` and a logged-in `claude` CLI. The post and its images are written into the website checkout; nothing
-is committed.
+Needs `pillow`, a logged-in `claude` CLI, and the tutorials and package checked out at the release tag. The post and
+its images are written into the website checkout; nothing is committed.
 
 ```bash
-python scripts/release_blog.py draft --package scvi-tools --version 1.5 --site /path/to/scvi-tools-site \
-    --tutorials /path/to/scvi-tutorials --docs /path/to/scvi-tools/docs/user_guide
+python scripts/release_blog.py draft --package scvi-tools --version 1.5 --ref 1.5.0.post1 --since 1.4.0 \
+    --site /path/to/scvi-tools-site --tutorials /path/to/scvi-tutorials --docs /path/to/scvi-tools/docs/user_guide
 ```
 
 ### Adding a new model

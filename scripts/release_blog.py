@@ -7,9 +7,13 @@ Two steps, both used by ``.github/workflows/release_blog.yaml``:
     if the *first* release of its newest ``X.Y`` series was published since the 1st of the previous
     month, and there is no post or pull request for that series yet. Patch releases (1.5.1, 1.5.2, ...)
     therefore never trigger a post. With explicit versions (a manual run) those posts are selected.
+    A post covers everything released since the previous one: 1.6 covers 1.5.1 to 1.6.0, and 1.6.1 is left to
+    the 1.7 post. Each entry therefore names the release tag that opened the series (``ref``) and the one that
+    opened the series before it (``since``). The sources are read at ``ref``, because the default branches
+    already describe later work.
 
 ``draft``
-    Collects the changelog of the series, the user guide, earlier posts and the figures stored in the
+    Collects the changelog between the two tags, the user guide, earlier posts and the figures stored in the
     tutorial notebooks, asks Claude (the ``claude`` CLI, with read-only file tools) for a post, checks
     it (figures, links, API names) and writes the post and its images into a checkout of the site.
 
@@ -21,7 +25,7 @@ ANTHROPIC_API_KEY / CLAUDE_CODE_OAUTH_TOKEN set.
 Usage:
     python scripts/release_blog.py detect [--scvi-tools 1.5] [--scviva-tools 0.1]
     python scripts/release_blog.py draft --package scvi-tools --version 1.5 \
-        --site DIR --tutorials DIR --docs DIR [--body-file FILE]
+        --ref 1.5.0.post1 --since 1.4.0 --site DIR --tutorials DIR --docs DIR [--body-file FILE]
 """
 
 from __future__ import annotations
@@ -89,8 +93,8 @@ PACKAGES = {
             site_branch="main",
             tutorials_repo="YosefLab/scviva-tools",
             tutorials_dir="docs/tutorials",
-            tutorials_url="https://docs.scviva-tools.org/en/latest/tutorials",
-            docs_url="https://docs.scviva-tools.org/en/latest",
+            tutorials_url="https://docs.scviva-tools.org/en/stable/tutorials",
+            docs_url="https://docs.scviva-tools.org/en/stable",
             author="Ori Kronfeld",
             tags=("scviva-tools", "spatial", "release"),
         ),
@@ -113,6 +117,27 @@ def parse_version(text: str) -> tuple[int, int]:
     if not m:
         raise SystemExit(f"Expected a release series such as 1.5, got {text!r} (patch releases get no post)")
     return int(m[1]), int(m[2])
+
+
+def parse_tag(tag: str) -> tuple[int, int, int]:
+    """``v1.5.0.post1`` -> ``(1, 5, 0)``."""
+    major, minor, patch = re.match(r"v?(\d+)\.(\d+)(?:\.(\d+))?", tag).groups(default="0")
+    return int(major), int(minor), int(patch)
+
+
+def series_tag(tags: list[str], series: tuple[int, int]) -> str | None:
+    """Tag of the release that opened the series: ``1.5.0``, or ``1.5.0.post1`` if that exists."""
+    in_series = [t for t in tags if parse_series(t) == series]
+    if not in_series:
+        return None
+    first = min(map(parse_tag, in_series))
+    return max((t for t in in_series if parse_tag(t) == first), key=lambda t: [int(n) for n in re.findall(r"\d+", t)])
+
+
+def previous_tag(tags: list[str], series: tuple[int, int]) -> str | None:
+    """Tag that opened the series before this one, up to which the previous post reported."""
+    earlier = {s for t in tags if (s := parse_series(t)) and s < series}
+    return series_tag(tags, max(earlier)) if earlier else None
 
 
 def window_start(today: date) -> date:
@@ -160,6 +185,10 @@ def fetch_releases(repo: str) -> list[dict]:
     return releases
 
 
+def fetch_tags(repo: str) -> list[str]:
+    return [r["ref"].removeprefix("refs/tags/") for r in _get(f"repos/{repo}/git/matching-refs/tags/").json()]
+
+
 def already_handled(pkg: Package, series: tuple[int, int]) -> str | None:
     """Why no post is needed: it exists, or a PR (open, merged or closed) was already made for it."""
     stem = post_stem(pkg.name, series)
@@ -177,13 +206,20 @@ def _log(message: str) -> None:
 
 
 def _entry(pkg: Package, series: tuple[int, int]) -> dict[str, str]:
+    tags = {repo: fetch_tags(repo) for repo in {pkg.repo, pkg.tutorials_repo}}
+    refs = {repo: series_tag(t, series) for repo, t in tags.items()}
+    if missing := [repo for repo, ref in refs.items() if ref is None]:
+        raise SystemExit(f"No {series[0]}.{series[1]} release tag in {', '.join(missing)}")
     return {
         "package": pkg.name,
         "version": f"{series[0]}.{series[1]}",
         "repo": pkg.repo,
+        "ref": refs[pkg.repo],
+        "since": previous_tag(tags[pkg.repo], series) or "",
         "site": pkg.site,
         "site_branch": pkg.site_branch,
         "tutorials_repo": pkg.tutorials_repo,
+        "tutorials_ref": refs[pkg.tutorials_repo],
         "tutorials_dir": pkg.tutorials_dir,
         "branch": branch_name(pkg.name, series),
     }
@@ -216,16 +252,14 @@ def detect(requested: dict[str, str], today: date) -> list[dict[str, str]]:
 # --------------------------------------------------------------------------- draft: collect the sources
 
 
-def changelog_section(changelog: str, series: tuple[int, int]) -> str:
-    """All released versions of the series, newest first, without the unreleased ones."""
-    version = re.compile(rf"\[?v?{series[0]}\.{series[1]}\.\d+(?:\.post\d+)?\]?[\s(-]")
+def changelog_section(changelog: str, since: str | None, ref: str) -> str:
+    """The versions after ``since`` up to and including ``ref`` (release tags), newest first."""
+    low, high = parse_tag(since) if since else (-1, -1, -1), parse_tag(ref)
     out, keep = [], False
     for line in changelog.splitlines():
-        if m := re.match(r"#{2,3} (?!#)(.*)", line):
-            heading = m[1] + " "
-            # "### Added" (Keep a Changelog) is a subsection of the current version
-            if re.match(r"(Version |\[?v?\d|\[?Unreleased)", heading, re.I):
-                keep = bool(version.match(heading)) and "unreleased" not in heading.lower()
+        # "### Added" (Keep a Changelog) is a subsection of the current version
+        if m := re.match(r"#{2,3} (?:Version |\[?v?(\d+\.\d+\.\d+)|\[?Unreleased)", line, re.I):
+            keep = bool(m[1]) and low < parse_tag(m[1]) <= high
         if keep:
             out.append(line)
     return "\n".join(out).strip() + "\n" if out else ""
@@ -265,9 +299,9 @@ def convert_notebook(path: Path, image_dir: Path, prefix: str) -> tuple[str, str
 
 def build_workspace(pkg: Package, series: tuple[int, int], args: argparse.Namespace, dst: Path) -> None:
     """Lay out everything Claude may use as plain files in ``dst``."""
-    section = changelog_section(args.changelog or fetch_changelog(pkg.repo), series)
+    section = changelog_section(args.changelog or fetch_changelog(pkg.repo, args.ref), args.since, args.ref)
     if not section:
-        raise SystemExit(f"No {series[0]}.{series[1]} section in the {pkg.name} changelog")
+        raise SystemExit(f"The {pkg.name} changelog at {args.ref} has no versions after {args.since or 'the start'}")
     (dst / "changelog.md").write_text(section, encoding="utf-8")
 
     (dst / "images").mkdir()
@@ -297,8 +331,8 @@ def build_workspace(pkg: Package, series: tuple[int, int], args: argparse.Namesp
         shutil.copyfile(bib, dst / "references.bib")
 
 
-def fetch_changelog(repo: str) -> str:
-    resp = requests.get(f"https://raw.githubusercontent.com/{repo}/HEAD/CHANGELOG.md", timeout=30)
+def fetch_changelog(repo: str, ref: str) -> str:
+    resp = requests.get(f"https://raw.githubusercontent.com/{repo}/{ref}/CHANGELOG.md", timeout=30)
     resp.raise_for_status()
     return resp.text
 
@@ -326,7 +360,8 @@ Write the blog post that announces {name} {version} on the {name} website. Reade
 biologists who use {name}, or might.
 
 Your working directory holds everything you may rely on:
-- changelog.md: every release of the {version} series. This defines what is new.
+- changelog.md: every version released since the previous release post, up to {ref}: {covers}.
+  This defines what is new.
 - tutorials.md: index of the tutorials with their public URLs; tutorials/*.md holds their text and code, with
   markers such as [figure ID: images/ID.png] where a figure was plotted.
 - images/: those figures.
@@ -338,16 +373,18 @@ Your working directory holds everything you may rely on:
   not present as new what they already announced; refer to the earlier post in passing if needed.
 
 Content
-- Choose the 4 to 7 most important developments of the series for users: new models first, then scalability,
+- Choose the 4 to 7 most important developments in changelog.md for users: new models first, then scalability,
   performance and hardware support, then important fixes that change results. Leave out internal changes, CI,
   documentation and small fixes. The changelog is long; selecting is the main job.
 - For each: what it is, why it matters, how to use it, and a link to its tutorial or user guide page if there
   is one. Read the relevant user guide and tutorial before writing about a model. Include at most three short
   code examples, copied in substance from the tutorials or user guide.
 - If a fix changes earlier results or requires retraining, say so plainly.
+- Functions that a tutorial or notebook defines itself are not part of {name}; do not present them as its API.
 - State only what these files support. Never invent numbers, benchmarks, citations or API names. Attribute
-  measured speed-ups to their setting, as the changelog does. If a feature was added in a later patch release of
-  the series (for example {version}.1), say which.
+  measured speed-ups to their setting, as the changelog does. Mention the version that added a
+  feature if it was not {ref}. If a later version in changelog.md changed or removed something an earlier one
+  added, describe the state at {ref}. Do not mention or hint at releases after {ref}.
 - Write plainly and specifically. No hype, no filler, no emoji.
 
 Figures
@@ -474,11 +511,11 @@ def render_post(post: dict, pkg: Package, series: tuple[int, int], day: date) ->
     return f"---\n{header}\n---\n\nimport useBaseUrl from '@docusaurus/useBaseUrl';\n\n{body}\n", images
 
 
-def pr_body(pkg: Package, version: str, notes: list[str]) -> str:
+def pr_body(pkg: Package, version: str, ref: str, covers: str, notes: list[str]) -> str:
     lines = [
-        f"Blog post for the {pkg.name} {version} release series, drafted by Claude from the "
-        f"[changelog](https://github.com/{pkg.repo}/blob/HEAD/CHANGELOG.md), the user guide and the tutorials of "
-        f"{pkg.repo}. The figures are outputs of the linked tutorials.",
+        f"Blog post for {pkg.name} {version}. It covers {covers}. Drafted by Claude from the "
+        f"[changelog](https://github.com/{pkg.repo}/blob/{ref}/CHANGELOG.md), the user guide and the tutorials as "
+        f"of release {ref}. The figures are outputs of the linked tutorials.",
         "",
         "Checked automatically: the site builds, links resolve, figures exist, and `scvi`/`scviva` API names occur "
         "in the sources. **Not** checked: whether every statement is right.",
@@ -495,6 +532,11 @@ def pr_body(pkg: Package, version: str, notes: list[str]) -> str:
     return "\n".join(lines) + "\n"
 
 
+def covered_versions(since: str | None, ref: str) -> str:
+    until = ".".join(map(str, parse_tag(ref)))
+    return f"everything after {since.removeprefix('v')}, up to {until}" if since else f"everything up to {until}"
+
+
 def draft(args: argparse.Namespace) -> Path:
     pkg, series = PACKAGES[args.package], parse_version(args.version)
     version = f"{series[0]}.{series[1]}"
@@ -504,6 +546,8 @@ def draft(args: argparse.Namespace) -> Path:
         prompt = PROMPT.format(
             name=pkg.name,
             version=version,
+            ref=".".join(map(str, parse_tag(args.ref))),
+            covers=covered_versions(args.since, args.ref),
             docs_url=pkg.docs_url,
             min_images=MIN_IMAGES,
             max_images=MAX_IMAGES,
@@ -532,7 +576,10 @@ def draft(args: argparse.Namespace) -> Path:
     path = existing[0] if existing else args.site / "blog" / f"{args.date.isoformat()}-{stem}.md"
     path.write_text(text, encoding="utf-8")
     if args.body_file:
-        args.body_file.write_text(pr_body(pkg, version, post["review_notes"]), encoding="utf-8")
+        args.body_file.write_text(
+            pr_body(pkg, version, args.ref, covered_versions(args.since, args.ref), post["review_notes"]),
+            encoding="utf-8",
+        )
     print(f"Wrote {path} and {len(images)} images")
     return path
 
@@ -549,9 +596,11 @@ def main() -> None:
     p = sub.add_parser("draft", help="write a post into a site checkout")
     p.add_argument("--package", required=True, choices=PACKAGES)
     p.add_argument("--version", required=True, metavar="X.Y")
+    p.add_argument("--ref", required=True, help="release tag of the post, e.g. 1.5.0.post1")
+    p.add_argument("--since", default="", help="release tag of the previous post, e.g. 1.4.0")
     p.add_argument("--site", required=True, type=Path, help="checkout of the website repository")
-    p.add_argument("--tutorials", required=True, type=Path, help="directory with the tutorial notebooks")
-    p.add_argument("--docs", required=True, type=Path, help="docs/user_guide of the package repository")
+    p.add_argument("--tutorials", required=True, type=Path, help="tutorial notebooks, checked out at the release tag")
+    p.add_argument("--docs", required=True, type=Path, help="docs/user_guide of the package at the release tag")
     p.add_argument("--body-file", type=Path, help="also write a pull request description here")
     p.add_argument("--date", type=date.fromisoformat, default=datetime.now(UTC).date())
     p.set_defaults(changelog=None)
