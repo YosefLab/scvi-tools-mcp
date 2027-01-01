@@ -621,3 +621,12 @@ sc.pl.spatial(
 ```
 
 We can now see improved label transfer performance at this higher hierarchical level, reflecting that the confidence in transferred cell labels aligns with the quality and reliability of the original cell type annotations.
+
+```python
+import gc
+
+gc.collect()
+import torch
+
+torch.cuda.empty_cache()
+```

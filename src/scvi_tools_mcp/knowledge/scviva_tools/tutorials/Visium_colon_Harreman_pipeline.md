@@ -18,7 +18,7 @@ The analysis is organized into three stages:
 6. Grouping similar modules into super-modules.
 7. Assigning the dominant super-module to every spot.
 8. Characterizing super-module abundance along the proximal-distal and serosa-luminal axes.
-9. Charaterizing modules with KEGG metabolic pathways (VISION).
+9. Characterizing modules with KEGG metabolic pathways (VISION).
 10. Inferring cell-type-agnostic metabolic crosstalk.
 11. Grouping spatially co-localized metabolites into metabolite groups.
 
@@ -62,7 +62,7 @@ import matplotlib.pyplot as plt
 import scviva
 import tempfile
 import requests
-from plotnine import *
+from plotnine import * 
 from scipy.stats import zscore
 from sklearn.preprocessing import PolynomialFeatures
 from sklearn.linear_model import LinearRegression
@@ -122,6 +122,10 @@ Before computing spatial statistics, we remove genes that are too sparsely expre
 After filtering, the dataset shrinks from ~31,000 to ~14,000 genes.
 
 ```python
+# Full per-spot library size, stored before gene filtering. It is not used by default; see
+# the library-size note in Step 2.
+adata.obs["total_counts"] = np.asarray(adata.layers["counts"].sum(axis=1)).ravel()
+
 sample_col = "cond"
 n_genes_expr = 50
 # Union across samples: keep a gene if it passes the threshold in ANY sample
@@ -261,6 +265,40 @@ genes = (
 )
 ```
 
+```{note}
+The `danb` model normalizes each gene by the spot's library size. With `use_metabolic_genes=True` and no `umi_counts_obs_key`, that library size is the sum over the analysed metabolic genes only, and Harreman emits a `UserWarning` about it (hidden here by `warnings.filterwarnings("ignore")`). Pass `umi_counts_obs_key="total_counts"` to use the full library size instead. We keep the default so the results match the published analysis, and compare the two below.
+```
+
+```python
+# Run on a copy so the Hotspot state used by the next steps is left untouched
+adata_full_lib = adata.copy()
+ha.hs.compute_local_autocorrelation(
+    adata=adata_full_lib,
+    layer_key="counts",
+    model="danb",
+    species="mouse",
+    use_metabolic_genes=True,
+    umi_counts_obs_key="total_counts",
+)
+autocor_full_lib = adata_full_lib.uns["gene_autocorrelation_results"]
+del adata_full_lib
+
+z = pd.DataFrame(
+    {"restricted": gene_autocorrelation_results["Z"], "full": autocor_full_lib["Z"]}
+).dropna()
+sig_full = autocor_full_lib.index[autocor_full_lib.Z_FDR < 0.01]
+print(f"Significant genes (FDR < 0.01): restricted {len(genes)}, full {len(sig_full)}, "
+      f"shared {len(genes.intersection(sig_full))}")
+
+fig, ax = plt.subplots(figsize=(4, 4))
+ax.scatter(z["restricted"], z["full"], s=5)
+lim = [z.min().min(), z.max().max()]
+ax.plot(lim, lim, ls="--", c="grey")
+ax.set_xlabel("Autocorrelation Z (metabolic-gene library size)")
+ax.set_ylabel("Autocorrelation Z (full library size)")
+plt.show()
+```
+
 ### Step 3 — Compute pairwise local correlations
 
 We now test whether pairs of spatially autocorrelated genes are **co-expressed within the same local neighborhood** using `compute_local_correlation`. Unlike standard Pearson correlation, *local* correlation measures whether two genes are co-expressed specifically in spots that are spatially adjacent — distinguishing true spatial co-regulation from global co-expression driven by cell-type composition.
@@ -339,6 +377,15 @@ ha.pl.module_score_correlation_plot(col_cluster=False, row_cluster=False)
 ### Step 6c — Define super-modules
 
 Based on the two comparison views above, we manually group related modules into **super-modules**. Super-modules pool genes from multiple related modules, resulting in a more robust and interpretable spatial score. The mapping is defined as a dictionary `{super_module_id: [module_id, ...]}`.
+
+`group_modules_by_correlation` proposes a grouping automatically. It clusters the modules hierarchically on `1 - r` of their module scores (average linkage, as `create_modules` does for genes) and merges modules whose mean correlation is at least `threshold`. Modules that do not correlate with any other stay on their own, so every module keeps a score.
+
+```python
+auto_super_module_dict = ha.hs.group_modules_by_correlation(threshold=0.5)
+auto_super_module_dict
+```
+
+The automatic grouping is a starting point: compare it with the two heatmaps above and edit it where the biology suggests otherwise. Below we use a hand-curated dictionary, informed by both views, so the zones match the ones discussed in the rest of the tutorial. Passing `auto_super_module_dict` to `calculate_super_module_scores` instead works the same way.
 
 ```python
 # Define super-modules by grouping related modules (based on heatmaps above)
@@ -549,17 +596,6 @@ for cond in conditions:
 ```
 
 ```python
-conditions = adata.obs["cond"].cat.categories
-```
-
-```python
-from_cond_to_name = {
-    "Day 0": "d0",
-    "Day 14": "d14",
-}
-```
-
-```python
 for cond in conditions:
     cond_adata = adata[adata.obs["cond"] == cond].copy()
     polynomial_regression(
@@ -695,6 +731,8 @@ for module in ha.adata.uns["gene_modules_sm"].keys():
 
 In this section, we move from identifying *where* metabolic programs are active to asking *what metabolites are being exchanged* between spatially adjacent spots. Harreman tests for statistically significant co-expression of metabolite **importer–exporter pairs** (from HarremanDB) and **ligand–receptor pairs** (from CellChatDB) across the spatial neighborhood graph. Because we do not have cell-type deconvolution information here, we infer crosstalk in a **cell-type-agnostic** mode.
 
+Visium spots contain several cells, so here every spot is treated as one unit. For cell-type-aware crosstalk (who sends, who receives), deconvolve the spots first and use `mode="cell_type"`, as in the [DestVI tutorial](DestVI_tutorial.ipynb); for single-cell resolved data, see the end of the [resolVI tutorial](resolVI_tutorial.ipynb).
+
 ### Setup
 
 We initialize a new `HarremanAnalysis` object with the fully annotated AnnData (which now carries the super-module assignments from the zonation step). We load both the HarremanDB transporter database and the CellChatDB ligand–receptor database (`database='both'`) and restrict to **extracellular** interactions only (the default), as intracellular metabolite transport does not constitute cell–cell crosstalk.
@@ -762,6 +800,18 @@ We retain only interactions that are statistically significant at **FDR < 0.05**
 ```python
 # Retain only interactions passing FDR < 0.05 in the non-parametric test
 ha2.select_significant_interactions(fdr_threshold=0.05, test="non-parametric")
+```
+
+Because we ran `test="both"`, every gene pair also has a parametric result (`Z`, `Z_FDR`). The parametric test is fast and its p-values come from an analytic null; the permutation test makes no distributional assumption but is limited by the number of permutations (the smallest p-value is 1/1001). The table below counts how many gene pairs each test calls significant at FDR < 0.05. For sparse genes the score distribution is skewed and the normal approximation is anti-conservative, which is why we select interactions with the permutation test.
+
+```python
+gp_df = ha2.adata.uns["ccc_results"]["cell_com_df_gp"]
+pd.crosstab(
+    gp_df["Z_FDR"] < 0.05,
+    (gp_df["FDR_np"] < 0.05) & (gp_df["C_np"] > 0),
+    rownames=["parametric FDR < 0.05"],
+    colnames=["non-parametric FDR < 0.05"],
+)
 ```
 
 ### Step 4 — Compute per-spot interaction scores
@@ -974,9 +1024,9 @@ if "LR_database" in ha2.adata.uns:
         how="left",
     )
     LR_df = df_merged.dropna(subset=["pathway_name"])
-    metabolite_gene_pair_df["metabolite"][
-        metabolite_gene_pair_df.metabolite.isin(LR_df.metabolite)
-    ] = LR_df["pathway_name"]
+    # .loc: chained df["metabolite"][mask] = ... is a silent no-op under pandas 3
+    lr_mask = metabolite_gene_pair_df["metabolite"].isin(LR_df["metabolite"])
+    metabolite_gene_pair_df.loc[lr_mask, "metabolite"] = LR_df["pathway_name"]
 ```
 
 ```python

@@ -248,3 +248,26 @@ sc.pl.spatial(
     color_map="inferno",
 )
 ```
+
+## Using a pretrained reference from scvi-hub
+
+Instead of training the single-cell model, you can download a pretrained `RNAStereoscope` reference from [scvi-hub](https://huggingface.co/scvi-tools), which hosts one for each Tabula Sapiens tissue (`scvi-tools/tabula-sapiens-<tissue>-stereoscope`). Load it with `scviva.hub.HubModel` (`pip install "scviva-tools[hub]"`): since scvi-tools 1.6 the Stereoscope classes live in scviva-tools, and `scvi.hub.HubModel` can no longer load these repositories.
+
+The hub references are indexed by Ensembl gene IDs, so the spatial data must use the same identifiers (for Visium data, `var["gene_ids"]`). The spatial data may hold any subset of the reference genes: `SpatialStereoscope.from_rna_model` matches the gene-specific parameters by gene name.
+
+```python
+import scviva.hub
+
+hub_model = scviva.hub.HubModel.pull_from_huggingface_hub("scvi-tools/tabula-sapiens-heart-stereoscope")
+sc_model = hub_model.model  # a scviva.external.RNAStereoscope, with its training data in sc_model.adata
+
+st_adata = sc.datasets.visium_sge(sample_id="V1_Human_Heart")
+st_adata.var_names = st_adata.var["gene_ids"]  # Ensembl IDs, as in the reference
+st_adata = st_adata[:, st_adata.var_names.isin(sc_model.adata.var_names)].copy()
+st_adata.layers["counts"] = st_adata.X.copy()
+
+SpatialStereoscope.setup_anndata(st_adata, layer="counts")
+spatial_model = SpatialStereoscope.from_rna_model(st_adata, sc_model)
+spatial_model.train(max_epochs=2000)
+st_adata.obsm["deconvolution"] = spatial_model.get_proportions()
+```

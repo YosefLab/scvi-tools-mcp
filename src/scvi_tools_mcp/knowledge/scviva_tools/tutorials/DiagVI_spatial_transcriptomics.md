@@ -689,3 +689,12 @@ model.save(model_dir, overwrite=True)
 # To load the model later:
 model = DIAGVI.load(model_dir, adatas=input_dict)
 ```
+
+```python
+import gc
+
+gc.collect()
+import torch
+
+torch.cuda.empty_cache()
+```
