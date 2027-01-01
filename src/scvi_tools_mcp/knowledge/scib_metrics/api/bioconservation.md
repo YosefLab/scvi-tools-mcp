@@ -2,7 +2,7 @@
 
 **Class:** `scib_metrics.benchmark._core.BioConservation`
 
-**Signature:** `BioConservation(isolated_labels: bool | dict[str, typing.Any] = True, nmi_ari_cluster_labels_leiden: bool | dict[str, typing.Any] = False, nmi_ari_cluster_labels_kmeans: bool | dict[str, typing.Any] = True, silhouette_label: bool | dict[str, typing.Any] = True, clisi_knn: bool | dict[str, typing.Any] = True) -> None`
+**Signature:** `BioConservation(isolated_labels: bool | dict[str, Any] = True, nmi_ari_cluster_labels_leiden: bool | dict[str, Any] = False, nmi_ari_cluster_labels_kmeans: bool | dict[str, Any] = True, silhouette_label: bool | dict[str, Any] = True, clisi_knn: bool | dict[str, Any] = True) -> None`
 
 ## Docstring
 
