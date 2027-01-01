@@ -17,6 +17,14 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
   request is opened on the website repository. A post covers everything released since the previous one (1.6: 1.5.1 to
   1.6.0), read at the release tag. Patch releases never get a post of their own. A manual run with a version writes
   the post of that series.
+- `sync_scvi_colab_knowledge.yaml` and `scripts/extract_scvi_colab_docs.py`: monthly sync of the scvi-colab README and
+  `install` API reference (new `colab` extra). Previously only its GitHub issues and pull requests were covered.
+- The background and use-case pages of the scviva-tools user guide are now part of the knowledge base.
+
+### Fixed
+
+- The `scviva` extra required `scviva-tools>=0.18`, which does not exist, so `scvi-tools-mcp[scviva]` could not be
+  installed and the monthly scviva-tools knowledge sync failed. It now requires `>=0.1.8`.
 
 ## [0.1.8] - 2026-12-01
 

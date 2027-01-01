@@ -186,6 +186,8 @@ use_raw
     Use ``adata.raw`` gene names/expression for gene-presence filtering.
 min_signature_genes
     Minimum number of matching genes required to retain a signature.
+    Also applied to the ``_UP``/``_DOWN`` sub-signatures added by
+    ``split_signed``.
 sig_gene_threshold
     Minimum fraction of cells expressing a gene for it to be
     eligible for signature membership.
@@ -257,6 +259,17 @@ Requires :meth:`setup`. If signatures have been scored via
 :meth:`compute_signatures`, also computes signature differential
 expression, per-signature gene importance, a signature dendrogram,
 and signature clusters — mirroring R VISION's ``ClusterComparisons``.
+
+The result tables have the columns of
+:func:`scanpy.get.rank_genes_groups_df`. Signature scores, numeric
+``adata.obs`` columns and protein abundances are not log-normalized
+expression and can be negative, so a log fold change is not defined for
+them: for these tables (``adata.uns["vision_signature_differential"]``,
+the ``"numeric"`` table of ``adata.uns["vision_meta_differential"]`` and
+``adata.uns["vision_protein_differential"]``) the ``logfoldchanges``
+column holds the difference in mean value between the group and the
+rest (mean of the group minus mean of the rest), for signatures the
+difference in mean score.
 
 ## compute_one_vs_one_de
 

@@ -58,6 +58,17 @@ jobs:
         if: steps.check.outputs.needed == 'true'
         run: python scripts/extract_scviva_api_docs.py --docs-dir /tmp/scviva-tools/docs/user_guide
 
+      - name: Sync user guide docs
+        if: steps.check.outputs.needed == 'true'
+        run: |
+          # Model pages are merged into knowledge/scviva_tools/models/ above; these are the remaining pages.
+          for section in background use_cases; do
+            dst="src/scvi_tools_mcp/knowledge/scviva_tools/user_guide/$section"
+            mkdir -p "$dst"
+            find "/tmp/scviva-tools/docs/user_guide/$section" -maxdepth 1 -name '*.md' ! -name index.md \
+              -exec cp {} "$dst/" \;
+          done
+
       - name: Update last-synced commit
         if: steps.check.outputs.needed == 'true'
         env:
@@ -91,5 +102,6 @@ jobs:
 
             Re-runs `scripts/extract_scviva_api_docs.py` (docstrings from the installed
             release) with narrative user-guide docs merged in from main.
+            Also syncs `knowledge/scviva_tools/user_guide/` from `docs/user_guide/{background,use_cases}/`.
             Review changes before merging.
           labels: automated

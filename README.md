@@ -106,8 +106,10 @@ All knowledge is baked into the package as Markdown files at build time. No netw
 | `knowledge/scviva_tools/models/`             | scviva-tools model docs (ResolVI, DestVI, scVIVA, …)                  |
 | `knowledge/scviva_tools/api/`                | Extracted scviva-tools class signatures and docstrings                |
 | `knowledge/scviva_tools/tutorials/`          | scviva-tools tutorials converted from `.ipynb`                        |
+| `knowledge/scviva_tools/user_guide/`         | scviva-tools background and use-case guides                           |
 | `knowledge/scib_metrics/api/`                | Extracted scib-metrics function/class signatures                      |
 | `knowledge/scib_metrics/tutorials/`          | scib-metrics tutorials converted from `.ipynb`                        |
+| `knowledge/scvi_colab/`                      | scvi-colab README and `install` API reference                         |
 | `knowledge/faq/github_<repo>_issues.md`      | GitHub issues snapshot per repo (last 3 years, accumulative)          |
 | `knowledge/faq/github_<repo>_pulls.md`       | GitHub pull requests snapshot per repo (last 3 years, accumulative)   |
 | `knowledge/faq/github_<repo>_discussions.md` | GitHub Discussions snapshot per repo (last 3 years, accumulative)     |
@@ -134,10 +136,11 @@ Automated GitHub Actions jobs keep knowledge current — each opens a PR if a di
 | `sync_tutorials.yaml`              | 1st of month | Fetches new `.ipynb` from scvi-tools, converts to `.md`     |
 | `sync_model_knowledge.yaml`        | 1st of month | Checks CHANGELOG, regenerates model docs for changed models |
 | `sync_huggingface_hub.yaml`        | Quarterly    | Refreshes the scvi-tools Hugging Face Hub model registry    |
-| `sync_scviva_tools_knowledge.yaml` | 1st of month | Regenerates scviva-tools model/API docs from main           |
+| `sync_scviva_tools_knowledge.yaml` | 1st of month | Regenerates scviva-tools model/API docs and user guide      |
 | `sync_scviva_tools_tutorials.yaml` | 1st of month | Fetches new `.ipynb` from scviva-tools, converts to `.md`   |
 | `sync_scib_metrics_knowledge.yaml` | 1st of month | Regenerates scib-metrics API docs from the latest release   |
 | `sync_scib_metrics_tutorials.yaml` | 1st of month | Fetches new `.ipynb` from scib-metrics, converts to `.md`   |
+| `sync_scvi_colab_knowledge.yaml`   | 1st of month | Regenerates scvi-colab README/API docs from latest release  |
 
 All workflows also support `workflow_dispatch` for manual runs.
 
