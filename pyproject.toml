@@ -25,9 +25,10 @@ dependencies = [
   "fastmcp[server]>=3",
   "pydantic>=2",
 ]
+optional-dependencies.colab = [ "scvi-colab>=0.17" ]
 optional-dependencies.scib = [ "scib-metrics>=0.6" ]
 optional-dependencies.scvi = [ "scvi-tools>=1.5" ]
-optional-dependencies.scviva = [ "scviva-tools[spatial]>=0.18" ]
+optional-dependencies.scviva = [ "scviva-tools[spatial]>=0.1.8" ]
 scripts.scvi-tools-mcp = "scvi_tools_mcp.main:run_app"
 
 [dependency-groups]

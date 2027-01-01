@@ -16,18 +16,42 @@ model
     Optional trained scvi spatial model (RESOLVI, SCVIVA, DestVI).
 
     - DestVI: calls ``model.get_proportions()`` and attaches each cell-type
-      proportion-weighted count matrix as ``adata.layers[cell_type]``.
+      proportion-weighted count matrix as ``adata.layers[cell_type]``. These layers are
+      for your own use: no step of this class reads them. Cell-type-aware communication
+      (``mode="cell_type"``) uses the labels in ``cell_type_key``.
     - RESOLVI: calls ``model.get_normalized_expression()`` and attaches as
-      ``adata.layers[HARREMAN_DENOISED_LAYER]``.
+      ``adata.layers[HARREMAN_DENOISED_LAYER]`` (``"harreman_denoised"``). When
+      ``layer_key`` is ``None`` this layer becomes the default layer of
+      :meth:`compute_cell_communication`; the other steps keep reading ``adata.X``.
+      See the Notes for what the layer contains and which test to use on it.
     - SCVIVA: calls ``model.get_latent_representation()`` and attaches as
       ``adata.obsm[HARREMAN_LATENT_OBSM]``.
 
     Model reference is dropped after extraction.
 layer_key
-    Layer to use for counts. ``None`` uses ``adata.X``.
+    Layer to use for counts. ``None`` uses ``adata.X``. A layer given here is used by
+    every step, also with a model; with a RESOLVI model, :meth:`compute_cell_communication`
+    then reads this layer instead of the denoised one.
 
 Notes
 -----
+The RESOLVI denoised layer is the output of ``model.get_normalized_expression()``:
+normalized expression (with the default ``library_size=1``, each gene's fraction of
+the expression of a cell), not counts. It is therefore only the default layer of
+:meth:`compute_cell_communication`, and only the non-parametric test applies to it:
+
+- :meth:`filter_genes`, :meth:`compute_gene_pairs` and the Hotspot steps (``ha.hs``)
+  fit count models (``"danb"``, ``"bernoulli"``) or count the cells that express a
+  gene, so they keep reading ``layer_key`` (``adata.X`` by default).
+- The parametric test assumes standardized values. On this layer its Z scores scale
+  with the values and are close to zero, so it would select nothing. When the
+  parametric test would run on the denoised layer, ``test="parametric"`` raises a
+  ``ValueError`` in :meth:`compute_cell_communication`,
+  :meth:`compute_interacting_cell_scores` and :meth:`select_significant_interactions`,
+  and ``test="both"`` warns.
+- The non-parametric (permutation) test does not depend on the scale of the values.
+  Use ``test="non-parametric"`` in these steps.
+
 Lower-level functions are grouped under accessors that default to this
 object's AnnData:
 
@@ -49,17 +73,26 @@ Without model:
 >>> ha.select_significant_interactions()
 >>> results = ha.results
 
-With DestVI model:
+With DestVI model (the proportion-weighted layers are attached; cell-type-aware
+communication itself uses ``cell_type_key``):
 
 >>> ha = HarremanAnalysis(adata, model=destvi_model)
 >>> ha.setup(compute_neighbors_on_key="spatial", cell_type_key="cell_type")
 >>> ha.compute_gene_pairs()
 >>> ha.compute_cell_communication(mode="cell_type")
 
+With RESOLVI model (the denoised layer is used for the communication scores):
+
+>>> ha = HarremanAnalysis(adata, model=resolvi_model)
+>>> ha.setup(compute_neighbors_on_key="spatial", species="human")
+>>> ha.compute_gene_pairs()
+>>> ha.compute_cell_communication(test="non-parametric")
+>>> ha.select_significant_interactions(test="non-parametric")
+
 ## setup
 
 ```python
-HarremanAnalysis.setup(self, compute_neighbors_on_key: 'str', species: "Literal['human', 'mouse']" = 'human', database: "Literal['transporter', 'LR', 'both']" = 'both', n_neighbors: 'int | None' = 30, neighborhood_radius: 'float | None' = None, cell_type_key: 'str | None' = None, sample_key: 'str | None' = None, spot_diameter: 'int' = 10, extracellular_only: 'bool' = True, use_gpu: 'bool | None' = None) -> 'None'
+HarremanAnalysis.setup(self, compute_neighbors_on_key: 'str', species: "Literal['human', 'mouse']" = 'human', database: "Literal['transporter', 'LR', 'both']" = 'both', n_neighbors: 'int | None' = 30, neighborhood_radius: 'float | None' = None, cell_type_key: 'str | None' = None, sample_key: 'str | None' = None, spot_diameter: 'int | None' = None, extracellular_only: 'bool' = True, use_directionality: 'bool' = False, use_gpu: 'bool | None' = None, transporter_db: 'pd.DataFrame | str | os.PathLike | None' = None, heterodimer_info: 'pd.DataFrame | str | os.PathLike | None' = None) -> 'None'
 ```
 
 Register adata with HarremanDB and build the spatial proximity graph.
@@ -79,22 +112,49 @@ neighborhood_radius
 cell_type_key
     Key in ``adata.obs`` for cell types. Required for ``mode="cell_type"``.
 sample_key
-    Key in ``adata.obs`` for sample/batch.
+    Key in ``adata.obs`` for sample/batch. ``None`` removes the sample key of an
+    earlier call.
 spot_diameter
-    Spot diameter of the spatial technology.
+    Deprecated and ignored: ``HarremanAnalysis`` does not build a deconvolved
+    (intra-spot) graph, the only place a spot diameter is used. For deconvolved data
+    use ``scviva.tools.harreman.preprocessing.setup_deconv_adata``.
 extracellular_only
-    Restrict HarremanDB to extracellular metabolites only.
+    Restrict HarremanDB to extracellular metabolites only. Does not apply to a
+    ``transporter_db`` supplied by the user, which is used as is.
+use_directionality
+    Label transporter genes as importers/exporters using the transport direction
+    derived from genome-scale metabolic models (``Import_genes`` /
+    ``Export_genes`` columns of HarremanDB). Importer–importer and
+    exporter–exporter gene pairs are then not tested. If ``False`` (default),
+    all transporter genes are treated as bidirectional.
 use_gpu
-    ``None`` (default) tries GPU via rapids_singlecell/cuML and falls back to CPU.
-    ``False`` forces CPU. ``True`` raises if GPU is unavailable.
+    ``None`` (default) tries the GPU neighbor search (cuML) and falls back to CPU.
+    ``False`` forces CPU. ``True`` raises if the GPU is unavailable.
+transporter_db
+    Your own transporter database, used instead of the bundled HarremanDB (with
+    ``database="transporter"`` or ``"both"``): a DataFrame or the path to a CSV file in
+    the HarremanDB format. Required columns: ``Metabolite`` and ``Gene`` (gene names
+    separated by ``" / "``; ``"-"`` or an empty cell for none). Optional columns:
+    ``Import_genes`` and ``Export_genes`` in the same format, required with
+    ``use_directionality=True``. See
+    :func:`scviva.tools.harreman.preprocessing.database.extract_transporter_info`.
+heterodimer_info
+    Heterodimeric transporters, whose subunits are tested as one complex: a DataFrame
+    or the path to a CSV file with columns ``Metabolite`` and ``Genes`` (a list of gene
+    names, or its string form such as ``"['Slc3a1', 'Slc7a9']"``). If ``None``, the
+    bundled heterodimers are used with HarremanDB, and none with a ``transporter_db``.
 
 ## filter_genes
 
 ```python
-HarremanAnalysis.filter_genes(self, model: "Literal['danb', 'bernoulli', 'normal', 'none']" = 'danb', feature_elimination: 'bool' = False, threshold: 'float' = 0.2, autocorrelation_filt: 'bool' = False, expression_filt: 'bool' = False, de_filt: 'bool' = False, device: 'str | None' = None, verbose: 'bool' = False) -> 'None'
+HarremanAnalysis.filter_genes(self, model: "Literal['danb', 'bernoulli', 'normal', 'none']" = 'danb', feature_elimination: 'bool' = False, threshold: 'float' = 0.2, autocorrelation_filt: 'bool' = False, expression_filt: 'bool' = False, de_filt: 'bool' = False, device: 'str | None' = None, umi_counts_obs_key: 'str | None' = None, verbose: 'bool' = False) -> 'None'
 ```
 
 Filter genes before gene pair computation.
+
+No filter is enabled by default: at least one of ``feature_elimination``,
+``autocorrelation_filt``, ``expression_filt`` or ``de_filt`` has to be set to
+``True``. Otherwise the genes are left as they are and a warning is logged.
 
 Parameters
 ----------
@@ -112,6 +172,11 @@ de_filt
     Keep only genes differentially expressed between cell types.
 device
     PyTorch device string. ``None`` uses auto-selection.
+umi_counts_obs_key
+    Column of ``adata.obs`` with the per-cell library size used by the
+    expression model of the autocorrelation filter (e.g. ``"total_counts"``).
+    ``None`` (default) uses the per-cell sum over the database genes only, as
+    before; a warning is emitted.
 verbose
     Print progress.
 
@@ -139,12 +204,15 @@ verbose
 ## compute_cell_communication
 
 ```python
-HarremanAnalysis.compute_cell_communication(self, mode: "Literal['standard', 'cell_type']" = 'standard', model: 'str | None' = None, n_permutations: 'int' = 1000, seed: 'int' = 42, test: "Literal['parametric', 'non-parametric', 'both']" = 'both', mean: "Literal['algebraic', 'geometric']" = 'algebraic', layer_key_p_test: 'str | None' = None, layer_key_np_test: 'str | None' = None, device: 'str | None' = None, verbose: 'bool' = False) -> 'None'
+HarremanAnalysis.compute_cell_communication(self, mode: "Literal['standard', 'cell_type']" = 'standard', model: 'str | None' = None, n_permutations: 'int' = 1000, seed: 'int' = 42, test: "Literal['parametric', 'non-parametric', 'both']" = 'both', mean: "Literal['algebraic', 'geometric']" = 'algebraic', layer_key_p_test: 'str | None' = None, layer_key_np_test: 'str | None' = None, center_counts_for_np_test: 'bool' = False, check_analytic_null: 'bool' = False, subset_gene_pairs: 'list | None' = None, subset_metabolites: 'list | None' = None, fix_gp: 'bool' = False, device: 'str | None' = None, umi_counts_obs_key: 'str | None' = None, verbose: 'bool' = False) -> 'None'
 ```
 
 Compute ligand-receptor / metabolite CCC scores.
 
-Requires ``compute_gene_pairs()`` to have been called.
+Requires ``compute_gene_pairs()`` to have been called. Forwards to
+:func:`~scviva.tools.harreman.tools.compute_cell_communication` (``mode="standard"``)
+or :func:`~scviva.tools.harreman.tools.compute_ct_cell_communication`
+(``mode="cell_type"``).
 
 Parameters
 ----------
@@ -163,25 +231,58 @@ mean
     Averaging method for multi-gene interactions.
 layer_key_p_test
     Layer to use for the parametric test. Defaults to the layer set at
-    construction time (``layer_key``).
+    construction time (``layer_key``), or the RESOLVI denoised layer when a
+    RESOLVI model was passed without ``layer_key``.
 layer_key_np_test
-    Layer to use for the non-parametric test. Defaults to the layer set at
-    construction time (``layer_key``). Pass a different value from
-    ``layer_key_p_test`` to use separate layers (e.g. raw counts vs log-norm).
+    Layer to use for the non-parametric test. Same default as
+    ``layer_key_p_test``. Pass a different value from ``layer_key_p_test`` to use
+    separate layers (e.g. raw counts vs log-norm).
+center_counts_for_np_test
+    Standardize the values of the non-parametric test with ``model``. Also the
+    default of :meth:`compute_interacting_cell_scores`.
+check_analytic_null
+    Evaluate the permutation scores with the parametric moments. Requires
+    ``test="both"``, ``center_counts_for_np_test=True`` and the same layer for both
+    tests (``ValueError`` otherwise).
+subset_gene_pairs
+    Restrict the analysis to these gene pairs.
+subset_metabolites
+    Restrict the analysis to these metabolites. ``mode="cell_type"`` only.
+fix_gp
+    Keep gene pairs fixed and shuffle cell-type labels in the permutation test.
+    ``mode="cell_type"`` only, non-parametric test only.
 device
     PyTorch device string. ``None`` uses the underlying default.
+umi_counts_obs_key
+    Column of ``adata.obs`` with the per-cell library size used by the
+    expression model (e.g. ``"total_counts"``). ``None`` (default) uses the
+    per-cell sum over the gene-pair genes only, as before; a warning is emitted
+    when that sum enters the parametric test or centering. Also used by
+    :meth:`compute_interacting_cell_scores`. Not meant for the RESOLVI denoised
+    layer (per-cell fractions, not counts).
 verbose
     Print progress.
+
+Raises
+------
+ValueError
+    If ``test="parametric"`` would run on the RESOLVI denoised layer (``test="both"``
+    warns instead). See the Notes of :class:`HarremanAnalysis`. Also if
+    ``subset_metabolites`` or ``fix_gp`` is passed with ``mode="standard"``, or
+    ``check_analytic_null`` is set without its requirements.
+KeyError
+    If ``umi_counts_obs_key`` is not a column of ``adata.obs``.
 
 ## compute_interacting_cell_scores
 
 ```python
-HarremanAnalysis.compute_interacting_cell_scores(self, mode: "Literal['standard', 'cell_type']" = 'standard', test: "Literal['parametric', 'non-parametric', 'both']" = 'both', restrict_significance: "Literal['gene pairs', 'metabolites', 'both']" = 'both', n_permutations: 'int' = 1000, seed: 'int' = 42, device: 'str | None' = None, verbose: 'bool' = False) -> 'None'
+HarremanAnalysis.compute_interacting_cell_scores(self, mode: "Literal['standard', 'cell_type']" = 'standard', test: "Literal['parametric', 'non-parametric', 'both']" = 'both', restrict_significance: "Literal['gene pairs', 'metabolites', 'both']" = 'both', compute_significance: "Literal['parametric', 'non-parametric', 'both'] | None" = 'both', center_counts_for_np_test: 'bool | None' = None, check_analytic_null: 'bool' = False, n_permutations: 'int | None' = None, seed: 'int | None' = None, device: 'str | None' = None, verbose: 'bool' = False) -> 'None'
 ```
 
 Compute per-cell interaction scores.
 
-Requires ``compute_cell_communication()`` to have been called.
+Requires ``compute_cell_communication()`` to have been called. The expression
+model, mean, layers and ``umi_counts_obs_key`` are those of that call.
 
 Parameters
 ----------
@@ -191,14 +292,32 @@ test
     Which test scores to compute.
 restrict_significance
     Which significant interactions to use from CCC results.
+compute_significance
+    Which tests get per-cell p-values and FDR (``None``: scores only).
+    ``mode="standard"`` only: the cell-type-aware scores have no significance.
+center_counts_for_np_test
+    Standardize the values of the non-parametric test with the expression model.
+    ``None`` (default) uses the value of :meth:`compute_cell_communication`.
+check_analytic_null
+    Evaluate the permutation scores with the per-cell parametric moments. Requires
+    ``test="both"``, ``compute_significance="both"``, centering and the same layer
+    for both tests. ``mode="standard"`` only.
 n_permutations
-    Permutations for non-parametric test.
+    Permutations for the non-parametric test (``mode="standard"`` only; default 1000).
+    The cell-type-aware scores have no permutation step, so it is ignored there.
 seed
-    Random seed.
+    Random seed for the permutations (``mode="standard"`` only; default 42).
 device
     PyTorch device string.
 verbose
     Print progress.
+
+Raises
+------
+ValueError
+    If ``check_analytic_null=True`` with ``mode="cell_type"``. Non-default
+    ``compute_significance``, ``n_permutations`` or ``seed`` with ``mode="cell_type"``
+    warn, as they are not used there.
 
 ## select_significant_interactions
 
@@ -215,9 +334,20 @@ Parameters
 fdr_threshold
     Significance cutoff.
 test
-    Which test results to filter on.
+    Which test results to filter on. For sparse genes or small regions (few
+    neighbouring cells between two cell types), prefer ``"non-parametric"`` (needs
+    ``compute_cell_communication(test="both")`` or ``"non-parametric"``): the
+    parametric p-value is a normal approximation, and for sparse genes the score
+    distribution is skewed, so the parametric tail is anti-conservative.
 use_fdr
     Use FDR or raw p-values.
 ct_aware
-    Whether to filter cell-type-aware results. Defaults to ``True`` when
-    a cell type key was registered.
+    Whether to filter the cell-type-aware results. ``None`` (default) follows the
+    ``mode`` of the last :meth:`compute_cell_communication` call (``True`` for
+    ``mode="cell_type"``).
+
+Raises
+------
+ValueError
+    If ``test="parametric"`` and the parametric test of
+    :meth:`compute_cell_communication` ran on the RESOLVI denoised layer.

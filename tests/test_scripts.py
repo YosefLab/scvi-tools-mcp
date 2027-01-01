@@ -111,6 +111,27 @@ def test_extract_scib_metrics_api_docs_covers_twelve_metrics():
     assert BENCHMARK_CLASSES["benchmarker"] == ["scib_metrics.benchmark.Benchmarker"]
 
 
+def test_extract_scvi_colab_docs_writes_readme_and_api(tmp_path, monkeypatch):
+    from email.message import Message
+
+    from scripts import extract_scvi_colab_docs
+
+    def install(version: str | None = None) -> None:
+        """Install scvi-tools in Google Colab."""
+
+    meta = Message()
+    meta.set_payload("# scvi-colab\n\npip install scvi-colab\n")
+    monkeypatch.setattr(extract_scvi_colab_docs, "metadata", lambda name: meta)
+    monkeypatch.setattr(extract_scvi_colab_docs, "resolve_dotted", lambda dotted: install)
+
+    extract_scvi_colab_docs.run(tmp_path)
+
+    text = (tmp_path / "scvi_colab.md").read_text(encoding="utf-8")
+    assert text.startswith("# scvi-colab\n")
+    assert "Install scvi-tools in Google Colab." in text
+    assert "install(version: str | None = None)" in text
+
+
 def test_render_doc_renders_plain_function():
     md = render_doc("ISOLATED_LABELS", [_dummy_func])
     assert "# ISOLATED_LABELS — API Reference" in md

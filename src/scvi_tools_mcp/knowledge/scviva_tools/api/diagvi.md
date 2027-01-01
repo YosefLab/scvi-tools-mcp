@@ -2,7 +2,7 @@
 
 **Class:** `scviva.external.diagvi._model.DIAGVI`
 
-**Signature:** `DIAGVI(adatas: 'dict[str, AnnData] | MuData', guidance_graph: 'Data | None' = None, mapping_df: 'pd.DataFrame | None' = None, n_latent: 'int' = 50, n_hidden: 'int' = 256, n_layers: 'int' = 2, dropout_rate: 'float' = 0.1, **model_kwargs)`
+**Signature:** `DIAGVI(adatas: 'dict[str, AnnData] | MuData', guidance_graph: 'Data | None' = None, mapping_df: 'pd.DataFrame | None' = None, n_latent: 'int' = 50, n_hidden: 'int' = 256, n_layers: 'int' = 2, dropout_rate: 'float' = 0.1, classification_loss: "Literal['ce', 'logitnorm']" = 'logitnorm', logitnorm_tau: 'float' = 0.1, classifier_logits: 'bool | None' = None, **model_kwargs)`
 
 ## Docstring
 
@@ -33,6 +33,15 @@ n_layers
     Number of hidden layers used for encoder and decoder NNs.
 dropout_rate
     Dropout rate for neural networks.
+classification_loss
+    Loss of the semi-supervised classifiers on labelled cells: ``"logitnorm"`` (default)
+    or ``"ce"`` (cross-entropy). Pass ``"ce"`` to reproduce models trained before
+    LogitNorm became the default. See
+    :class:`~scviva.external.diagvi._module.DIAGVAE`.
+logitnorm_tau
+    Temperature of the LogitNorm loss, > 0. Only used with ``classification_loss="logitnorm"``.
+classifier_logits
+    Whether the classifiers return logits.
 **model_kwargs
     Additional keyword arguments for :class:`~scviva.external.diagvi._module.DIAGVAE`.
 

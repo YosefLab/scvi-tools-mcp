@@ -19,6 +19,7 @@ GitHub Actions jobs handle this automatically and open PRs when diffs are found:
 - `sync_huggingface_hub.yaml` — refreshes the Hugging Face Hub model registry quarterly
 - `sync_scviva_tools_knowledge.yaml` / `sync_scviva_tools_tutorials.yaml` — syncs scviva-tools docs + tutorials
 - `sync_scib_metrics_knowledge.yaml` / `sync_scib_metrics_tutorials.yaml` — syncs scib-metrics docs + tutorials
+- `sync_scvi_colab_knowledge.yaml` — syncs the scvi-colab README and API docs from its latest release
 
 You can also trigger them manually via `workflow_dispatch` or run the scripts locally:
 
@@ -30,6 +31,7 @@ python scripts/extract_api_docs.py
 python scripts/scrape_huggingface_hub.py
 python scripts/extract_scviva_api_docs.py --docs-dir /path/to/scviva-tools/docs/user_guide
 python scripts/extract_scib_metrics_api_docs.py
+python scripts/extract_scvi_colab_docs.py
 ```
 
 ## What community knowledge is included, and how is it searched?
