@@ -90,10 +90,10 @@ Please use setup_mudata instead.
 MULTIVI.setup_anndata(adata: 'AnnData', layer: 'str | None' = None, batch_key: 'str | None' = None, size_factor_key: 'str | None' = None, categorical_covariate_keys: 'list[str] | None' = None, continuous_covariate_keys: 'list[str] | None' = None, protein_expression_obsm_key: 'str | None' = None, protein_names_uns_key: 'str | None' = None, **kwargs)
 ```
 
-Sets up the :class:`~anndata.AnnData` object for this model.
+Not supported: MULTIVI requires MuData, use :meth:`~scvi.model.MULTIVI.setup_mudata`.
 
-A mapping will be created between data fields used by this model to their respective locations in
-adata. None of the data in adata are modified. Only adds fields to adata.
+AnnData input was deprecated in scvi-tools 1.4. This method used to warn and do nothing;
+it now raises.
 
 Parameters
 ----------
@@ -127,6 +127,11 @@ protein_names_uns_key
     key in `adata.uns` for protein names. If None, will use the column names of
     `adata.obsm[protein_expression_obsm_key]` if it is a DataFrame, else will assign
     sequential names to proteins.
+
+Raises
+------
+NotImplementedError
+    Always.
 
 ## train
 
@@ -250,7 +255,7 @@ variance of the log library size over cells. The expression data are generated f
 distribution, which here, we denote as the $\mathrm{ObservationModel}$. While by default the
 $\mathrm{ObservationModel}$ is a $\mathrm{ZeroInflatedNegativeBinomial}$ (ZINB) distribution parameterized
 by its mean, inverse dispersion, and non-zero-inflation probability, respectively, users can pass
-`gene_likelihood = "negative_binomial"` to {class}`~scvi.model.MULTIVI`, for example, to use a simpler
+`gene_likelihood = "nb"` (or its alias `"negative_binomial"`) to {class}`~scvi.model.MULTIVI`, for example, to use a simpler
 $\mathrm{NegativeBinomial}$ distribution.
 
 For ATAC-seq, detecting a region as accessible ($y_{nj} > 0$) is
