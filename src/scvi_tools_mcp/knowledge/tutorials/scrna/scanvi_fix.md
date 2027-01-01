@@ -35,6 +35,8 @@ import scvi
 import seaborn as sns
 import torch
 from scib_metrics.benchmark import Benchmarker
+
+sc.settings.n_jobs = -1
 ```
 
 ```python

@@ -41,6 +41,8 @@ import torch
 from ray import tune
 from scvi import autotune
 
+sc.settings.n_jobs = -1
+
 os.environ["JAX_PLATFORMS"] = "cpu"
 os.environ["TUNE_DISABLE_STRICT_METRIC_CHECKING"] = "1"
 ```

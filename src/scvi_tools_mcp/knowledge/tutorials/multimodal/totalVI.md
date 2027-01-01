@@ -31,6 +31,8 @@ import scanpy as sc
 import scvi
 import seaborn as sns
 import torch
+
+sc.settings.n_jobs = -1
 ```
 
 ```python
@@ -200,6 +202,8 @@ sc.tl.leiden(rna, key_added=TOTALVI_CLUSTERS_KEY)
 
 ```python
 mdata.update()
+# mudata>=0.3 no longer pulls modality .obs into mdata.obs on update
+mdata.pull_obs()
 ```
 
 We can now use muon plotting functions which can pull data from either modality of the MuData object. We will show the umap of the model embeddings with leiden clusters (and batch inegration of the datasets if exists). Following that we will show the denoised protein values and the foreground probability of the 14 protein listed.

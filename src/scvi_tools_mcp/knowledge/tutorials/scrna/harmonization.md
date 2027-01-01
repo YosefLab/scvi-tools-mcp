@@ -23,6 +23,8 @@ import seaborn as sns
 import torch
 from rich import print
 from scib_metrics.benchmark import Benchmarker
+
+sc.settings.n_jobs = -1
 ```
 
 ```python

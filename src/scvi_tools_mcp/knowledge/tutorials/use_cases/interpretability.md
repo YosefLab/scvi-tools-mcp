@@ -24,6 +24,8 @@ import scvi
 import seaborn as sns
 import torch
 
+sc.settings.n_jobs = -1
+
 torch.set_float32_matmul_precision("high")
 ```
 
@@ -141,11 +143,11 @@ attributions.head(n_plot)
 df = attributions.head(n_plot)
 ci = 1.96 * df["attribution_std"] / np.sqrt(df["cells"])
 fig, ax = plt.subplots(nrows=1, ncols=1, figsize=(5, 2), dpi=200)
-sns.barplot(ax=ax, data=df, x="gene", y="attribution_mean", hue="gene", dodge=False)
+sns.barplot(ax=ax, data=df, x="feature", y="attribution_mean", hue="feature", dodge=False)
 ax.set_yticks([])
 plt.tick_params(axis="x", which="major", labelsize=8, labelrotation=90)
 ax.errorbar(
-    df["gene"].values,
+    df["feature"].values,
     df["attribution_mean"].values,
     yerr=ci,
     ecolor="black",
@@ -172,11 +174,11 @@ attributions_class.head(n_plot)
 df_class = attributions_class.head(n_plot)
 ci = 1.96 * df_class["attribution_std"] / np.sqrt(df_class["cells"])
 fig, ax = plt.subplots(nrows=1, ncols=1, figsize=(5, 2), dpi=200)
-sns.barplot(ax=ax, data=df_class, x="gene", y="attribution_mean", hue="gene", dodge=False)
+sns.barplot(ax=ax, data=df_class, x="feature", y="attribution_mean", hue="feature", dodge=False)
 ax.set_yticks([])
 plt.tick_params(axis="x", which="major", labelsize=8, labelrotation=90)
 ax.errorbar(
-    df_class["gene"].values,
+    df_class["feature"].values,
     df_class["attribution_mean"].values,
     yerr=ci,
     ecolor="black",
@@ -217,7 +219,7 @@ for idx, ct in enumerate(classes):
 
     sns.barplot(
         x="attribution_mean",
-        y="gene",
+        y="feature",
         hue="contribution",
         palette=["blue", "red"],
         data=avg,
@@ -238,7 +240,7 @@ And we can also show the positive contribution of each gene being aggregated per
 top_n = 20
 # Pivot the data so that each group becomes a column for stacking
 pivot_df = attributions_class_pos_agg.pivot_table(
-    index="gene", columns="class", values="attribution_mean", aggfunc="sum"
+    index="feature", columns="class", values="attribution_mean", aggfunc="sum"
 )
 
 # Sort by the total sum of each feature (sum across all groups)
@@ -265,145 +267,4 @@ plt.show()
 
 SHAP (SHapley Additive exPlanations) values are a popular interpretability technique based on cooperative game theory. The core idea is to fairly allocate the "credit" for a model's prediction to each feature, by considering all possible combinations of features and their impact on the prediction. SHAP values are additive, meaning the sum of the SHAP values for all features equals the difference between the model’s output and the average prediction. This method works for any model type, providing a consistent way to explain individual predictions, making it highly versatile and widely applicable. Deep SHAP is an extension of the SHAP method designed specifically for deep learning models, such as the ones in SCVI-Tools. For more information see [this](https://www.nature.com/articles/s41592-024-02511-3)
 
-Calcualtion of SHAP for SC data usually takes a lot of time. In SCVI-Tools we are running an approximation of FastSHAP in order to reduce runtime, where we train a shallow surrogate model to imitate the original model prediction and than run the SHAP over the surrogate model. See [this](https://arxiv.org/abs/2107.07436)
-
-```python
-import torch.nn as nn
-from scvi.utils import FastSHAP, Surrogate
-from scvi.utils.fastshap import KLDivLoss, MaskLayer1d
-```
-
-```python
-num_features = len(features)
-num_classes = len(classes)
-surr = nn.Sequential(
-    MaskLayer1d(value=0, append=True),
-    nn.Linear(2 * num_features, 128),
-    nn.ELU(inplace=True),
-    nn.Linear(128, 128),
-    nn.ELU(inplace=True),
-    nn.Linear(128, num_classes),
-).to(model.device)
-```
-
-```python
-# Set up surrogate object
-surrogate = Surrogate(surr, num_features)
-# Train Surrogate
-surrogate.train_original_model(
-    train_data=adata.X.toarray()[model.train_indices],
-    val_data=adata.X.toarray()[model.validation_indices],
-    original_model=model.shap_adata_predict,
-    batch_size=64,
-    max_epochs=10,
-    loss_fn=KLDivLoss(),
-    validation_samples=10,
-    validation_batch_size=10000,
-    verbose=True,
-)
-```
-
-```python
-# Train FastSHAP
-# Create explainer model
-explainer = nn.Sequential(
-    nn.Linear(num_features, 128),
-    nn.ReLU(inplace=True),
-    nn.Linear(128, 128),
-    nn.ReLU(inplace=True),
-    nn.Linear(128, num_classes * num_features),
-).to(model.device)
-```
-
-```python
-# Set up FastSHAP object
-fastshap = FastSHAP(explainer, surrogate, normalization="additive", link=nn.Softmax(dim=-1))
-# Train
-fastshap.train(
-    train_data=adata.X.toarray()[model.train_indices],
-    val_data=adata.X.toarray()[model.validation_indices],
-    batch_size=32,
-    num_samples=32,
-    max_epochs=100,
-    validation_samples=128,
-    verbose=True,
-)
-```
-
-We repeat the same figure plot like the previous case:
-
-```python
-classes = adata.obs.str_labels.cat.categories
-features = adata.var_names
-attributions_class_pos_agg = pd.DataFrame()
-n_cols = 3
-top_n = 5
-nrows = round(classes.size / n_cols)
-fig, ax = plt.subplots(nrows, n_cols, sharex=False, figsize=(20, 20))
-for idx, ct in enumerate(classes):
-    sum_shap_per_class = [0] * num_features
-    for ind in np.where(adata.obs.str_labels == ct)[0].tolist():
-        sum_shap_per_class += fastshap.shap_values(np.array([adata.X[ind].toarray()]))[0][:, 0]
-    attributions_class = pd.DataFrame(
-        {"gene": features, "mean_shap": sum_shap_per_class / num_features, "class": ct}
-    ).sort_values("mean_shap", ascending=False)
-
-    positive = attributions_class.head(top_n)
-    positive["contribution"] = "positive"
-    negative = attributions_class.tail(top_n)
-    negative["contribution"] = "negative"
-    avg = pd.concat([positive, negative])
-    title = f"IG importance for: {ct}"
-
-    # also keep the positive contributions
-    attributions_class_pos = attributions_class[attributions_class.mean_shap > 0]
-    attributions_class_pos["class"] = ct
-    attributions_class_pos_agg = pd.concat([attributions_class_pos_agg, attributions_class_pos])
-
-    sns.barplot(
-        x="mean_shap",
-        y="gene",
-        hue="contribution",
-        palette=["blue", "red"],
-        data=avg,
-        ax=ax[idx // n_cols, idx % n_cols],
-    )
-
-    ax[idx // n_cols, idx % n_cols].set_title(title)
-    ax[idx // n_cols, idx % n_cols].legend(title="SHAP Contribution", loc="lower right")
-
-_ = [fig.delaxes(ax_) for ax_ in ax.flatten() if not ax_.has_data()]
-
-fig.tight_layout()
-```
-
-```python
-top_n = 20
-# Pivot the data so that each group becomes a column for stacking
-pivot_df = attributions_class_pos_agg.pivot_table(
-    index="gene", columns="class", values="mean_shap", aggfunc="sum"
-)
-
-# Sort by the total sum of each feature (sum across all groups)
-pivot_df["total"] = pivot_df.sum(axis=1)  # Calculate the total sum for each feature
-pivot_df = pivot_df.sort_values(by="total", ascending=False)  # Sort by the total value
-pivot_df = pivot_df.head(top_n)  # Select the top 10 features
-
-# Plotting the horizontal stacked bar plot
-ax = pivot_df.drop("total", axis=1).plot(
-    kind="barh", stacked=True, figsize=(10, 6), colormap="tab20"
-)
-
-# Add labels and title
-ax.set_xlabel("SHAP Contribution Value")
-ax.set_ylabel("Gene")
-ax.set_title("Top 10 Stacked SHAP Contributions by Cell Type per Gene")
-
-# Display the plot
-plt.tight_layout()
-plt.show()
-```
-
-And we can see some overlapping genes from the 2 methods for this specific group of cells
-
-As for SCVI-tools v1.3 Work on SHAP is still in progress: please check back in the next release!
+SHAP-based attributions are not currently implemented in scvi-tools. For feature attributions, use Integrated Gradients as shown above.

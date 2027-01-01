@@ -26,6 +26,8 @@ import pooch
 import scanpy as sc
 import scvi
 import torch
+
+sc.settings.n_jobs = -1
 ```
 
 ```python

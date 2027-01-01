@@ -23,6 +23,8 @@ import scanpy as sc
 import scvi
 import seaborn as sns
 import torch
+
+sc.settings.n_jobs = -1
 ```
 
 ```python

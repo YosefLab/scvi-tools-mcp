@@ -34,6 +34,8 @@ import tiledbsoma as soma
 from cellxgene_census.experimental.pp import highly_variable_genes
 from scvi.dataloaders import TileDBDataModule
 
+sc.settings.n_jobs = -1
+
 warnings.filterwarnings("ignore")
 ```
 

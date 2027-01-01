@@ -25,6 +25,8 @@ import scanpy as sc
 import scvi
 from scvi.external import SysVI
 
+sc.settings.n_jobs = -1
+
 scvi.settings.seed = 0
 print("Last run with scvi-tools version:", scvi.__version__)
 ```

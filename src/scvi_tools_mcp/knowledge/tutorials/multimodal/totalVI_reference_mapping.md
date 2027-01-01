@@ -33,6 +33,8 @@ import torch
 import umap
 from scvi.model import TOTALVI
 from sklearn.ensemble import RandomForestClassifier
+
+sc.settings.n_jobs = -1
 ```
 
 ## Building a reference model
@@ -214,15 +216,15 @@ query = sc.read(
 First we remove any doublets from the query dataset using Scrublet. This has to be run per batch, which in this dataset is denoted with `"set"`.
 
 ```python
-query.obs["doublet_scores"] = 0
+query.obs["doublet_scores"] = 0.0
 query.obs["predicted_doublets"] = True
 for s in np.unique(query.obs["set"]):
     mask = query.obs["set"] == s
     counts_matrix = query[mask].X.copy()
     scrub = scr.Scrublet(counts_matrix)
     doublet_scores, predicted_doublets = scrub.scrub_doublets()
-    query.obs["doublet_scores"].iloc[mask] = doublet_scores
-    query.obs["predicted_doublets"].iloc[mask] = predicted_doublets
+    query.obs.loc[mask, "doublet_scores"] = doublet_scores
+    query.obs.loc[mask, "predicted_doublets"] = predicted_doublets
 ```
 
 Next we do the following:

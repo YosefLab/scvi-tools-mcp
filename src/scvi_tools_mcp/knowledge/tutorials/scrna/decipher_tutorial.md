@@ -21,6 +21,8 @@ import scanpy as sc
 import scvi
 from scvi.external import Decipher
 
+sc.settings.n_jobs = -1
+
 scvi.settings.seed = 0  # optional: ensures reproducibility
 print("Last run with scvi-tools version:", scvi.__version__)
 save_dir = tempfile.TemporaryDirectory()

@@ -28,6 +28,8 @@ import scvi
 import seaborn as sns
 import torch
 from scvi.external import METHYLVI
+
+sc.settings.n_jobs = -1
 ```
 
 ```python
@@ -59,6 +61,8 @@ mdata = mudata.read_h5mu(
         progressbar=True,
     )
 )
+# mudata>=0.3 does not pull modality .obs into mdata.obs automatically
+mdata.pull_obs()
 ```
 
 ```python

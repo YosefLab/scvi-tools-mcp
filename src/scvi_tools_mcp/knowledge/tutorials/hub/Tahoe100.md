@@ -22,6 +22,8 @@ import scvi
 import scvi.hub
 import seaborn as sns
 import torch
+
+sc.settings.n_jobs = -1
 ```
 
 ```python

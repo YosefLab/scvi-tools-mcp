@@ -42,6 +42,8 @@ import scanpy as sc
 import scipy.sparse as sp
 import scvi
 
+sc.settings.n_jobs = -1
+
 scvi.settings.seed = 0
 print("scvi-tools version:", scvi.__version__)
 save_dir = tempfile.TemporaryDirectory()

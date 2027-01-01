@@ -2,6 +2,7 @@
 
 ```python
 !pip install --quiet scvi-colab
+!pip install --quiet scvelo velovi
 from scvi_colab import install
 
 install()
@@ -16,6 +17,8 @@ import scvelo as scv
 import seaborn as sns
 import torch
 from velovi import VELOVI, preprocess_data
+
+sc.settings.n_jobs = -1
 ```
 
 ## Load and preprocess data
@@ -25,8 +28,14 @@ adata = scv.datasets.pancreas()
 ```
 
 ```python
-scv.pp.filter_and_normalize(adata, min_shared_counts=30, n_top_genes=2000)
-scv.pp.moments(adata, n_pcs=30, n_neighbors=30)
+# scvelo >= 0.3 no longer selects highly variable genes or log-transforms here
+scv.pp.filter_and_normalize(adata, min_shared_counts=30)
+sc.pp.log1p(adata)
+sc.pp.highly_variable_genes(adata, n_top_genes=2000, subset=True)
+# scvelo now expects the neighbor graph to come from scanpy
+sc.pp.pca(adata, n_comps=30)
+sc.pp.neighbors(adata, n_pcs=30, n_neighbors=30)
+scv.pp.moments(adata, n_pcs=None, n_neighbors=None)
 ```
 
 ```python
@@ -67,7 +76,7 @@ def add_velovi_outputs_to_adata(adata, vae):
     adata.var["fit_t_"] = (
         torch.nn.functional.softplus(vae.module.switch_time_unconstr).detach().cpu().numpy()
     ) * scaling
-    adata.layers["fit_t"] = latent_time.values * scaling[np.newaxis, :]
+    adata.layers["fit_t"] = latent_time.values * scaling.to_numpy()[np.newaxis, :]
     adata.var["fit_scaling"] = 1.0
 
 

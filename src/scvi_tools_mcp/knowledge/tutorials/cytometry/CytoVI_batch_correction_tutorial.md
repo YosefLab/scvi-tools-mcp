@@ -33,6 +33,8 @@ import torch  # type: ignore
 from rich import print  # type: ignore
 from scvi.external import cytovi  # type: ignore
 
+sc.settings.n_jobs = -1
+
 os.environ["SCIPY_ARRAY_API"] = "1"
 
 sc.set_figure_params(figsize=(4, 4))

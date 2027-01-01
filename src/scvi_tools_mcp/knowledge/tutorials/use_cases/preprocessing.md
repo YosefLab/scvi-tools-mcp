@@ -31,6 +31,8 @@ import scanpy as sc
 import scvi
 import seaborn as sns
 import torch
+
+sc.settings.n_jobs = -1
 ```
 
 ```python
@@ -440,85 +442,22 @@ mdata
 mdata.write("pbmc_multi_preprocessed.h5mu")
 ```
 
-## Spatial transciptomics
+## Spatial transcriptomics
 
-### Relevant Spatial transciptomics Tutorials
+Spatial models and their tutorials (DestVI, resolVI, gimVI, Tangram, Stereoscope, Cell2location and scVIVA) have moved to [scviva-tools](https://scviva-tools.readthedocs.io/en/stable/), which has its own [spatial preprocessing tutorial](https://scviva-tools.readthedocs.io/en/stable/tutorials/preprocessing.html).
 
-The following tutorial uses the exact preprocessed dataset that results from this section:
+The DestVI tutorial uses the exact preprocessed dataset produced by that tutorial:
 
-[Multi-resolution deconvolution of spatial transcriptomics](https://docs.scvi-tools.org/en/stable/tutorials/notebooks/spatial/DestVI_tutorial.html)
+[Multi-resolution deconvolution of spatial transcriptomics](https://scviva-tools.readthedocs.io/en/stable/tutorials/DestVI_tutorial.html)
 
-The following tutorials may not use the exact dataset, but the preprocessing steps should be very similar to what is covered in this section:
+The following tutorials may not use the exact dataset, but their preprocessing steps are very similar:
 
-[ResolVI to address noise and biases in spatial transcriptomics](https://docs.scvi-tools.org/en/stable/tutorials/notebooks/spatial/resolVI_tutorial.html)
+[ResolVI to address noise and biases in spatial transcriptomics](https://scviva-tools.readthedocs.io/en/stable/tutorials/resolVI_tutorial.html)
 
-[Introduction to gimVI](https://docs.scvi-tools.org/en/stable/tutorials/notebooks/spatial/gimvi_tutorial.html)
+[Introduction to gimVI](https://scviva-tools.readthedocs.io/en/stable/tutorials/gimvi_tutorial.html)
 
-[Spatial mapping with Tangram](https://docs.scvi-tools.org/en/stable/tutorials/notebooks/spatial/tangram_scvi_tools.html)
+[Spatial mapping with Tangram](https://scviva-tools.readthedocs.io/en/stable/tutorials/tangram_scvi_tools.html)
 
-[Stereoscope applied to left ventricule data](https://docs.scvi-tools.org/en/stable/tutorials/notebooks/spatial/stereoscope_heart_LV_tutorial.html)
+[Stereoscope applied to left ventricle data](https://scviva-tools.readthedocs.io/en/stable/tutorials/stereoscope_heart_LV_tutorial.html)
 
-[Mapping human lymph node cell types to 10X Visium with Cell2location](https://docs.scvi-tools.org/en/stable/tutorials/notebooks/spatial/cell2location_lymph_node_spatial_tutorial.html)
-
-### Preprocessing
-
-To demonstrate preprocessing for spatial transcriptomics, we use data from a comparative study of murine lymph nodes, comparing wild-type with a stimulation after injection of a mycobacteria. We have at disposal a 10x Visium dataset as well as a matching scRNA-seq dataset from the same tissue.
-
-```python
-url1 = "https://github.com/romain-lopez/DestVI-reproducibility/blob/master/lymph_node/deconvolution/ST-LN-compressed.h5ad?raw=true"
-url2 = "https://github.com/romain-lopez/DestVI-reproducibility/blob/master/lymph_node/deconvolution/scRNA-LN-compressed.h5ad?raw=true"
-out1 = "data/ST-LN-compressed.h5ad"
-out2 = "data/scRNA-LN-compressed.h5ad"
-```
-
-First, let’s load the single-cell data. We profiled immune cells from murine lymph nodes with 10x Chromium, as a control / case study to study the immune response to exposure to a mycobacteria (refer to DestVI paper for more info). It contains the raw counts (DestVI always takes raw counts as input).
-
-```python
-sc_adata = sc.read(out2, backup_url=url2)
-```
-
-```python
-# let us filter some genes
-G = 2000
-sc.pp.filter_genes(sc_adata, min_counts=10)
-
-sc_adata.layers["counts"] = sc_adata.X.copy()
-
-sc.pp.highly_variable_genes(
-    sc_adata, n_top_genes=G, subset=True, layer="counts", flavor="seurat_v3"
-)
-
-sc.pp.normalize_total(sc_adata, target_sum=10e4)
-sc.pp.log1p(sc_adata)
-sc_adata.raw = sc_adata
-```
-
-Load the spatial data
-
-```python
-st_adata = sc.read(out1, backup_url=url1)
-```
-
-```python
-st_adata.layers["counts"] = st_adata.X.copy()
-st_adata.obsm["spatial"] = st_adata.obsm["location"]
-
-sc.pp.normalize_total(st_adata, target_sum=10e4)
-sc.pp.log1p(st_adata)
-st_adata.raw = st_adata
-```
-
-Here we must ensure that the two datasets have a common gene subset.
-
-```python
-# filter genes to be the same on the spatial data
-intersect = np.intersect1d(sc_adata.var_names, st_adata.var_names)
-st_adata = st_adata[:, intersect].copy()
-sc_adata = sc_adata[:, intersect].copy()
-G = len(intersect)
-```
-
-```python
-st_adata.write_h5ad("st_lymph_node_preprocessed.h5ad")
-sc_adata.write_h5ad("sc_lymph_node_preprocessed.h5ad")
-```
+[Mapping human lymph node cell types to 10X Visium with Cell2location](https://scviva-tools.readthedocs.io/en/stable/tutorials/cell2location_lymph_node_spatial_tutorial.html)

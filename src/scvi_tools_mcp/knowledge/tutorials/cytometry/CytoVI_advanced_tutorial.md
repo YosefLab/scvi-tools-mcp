@@ -41,6 +41,8 @@ from scipy.stats import mannwhitneyu
 from scvi.external import cytovi  # type: ignore
 from sklearn.cluster import KMeans  # type: ignore
 
+sc.settings.n_jobs = -1
+
 os.environ["SCIPY_ARRAY_API"] = "1"
 
 sc.set_figure_params(figsize=(4, 4))
@@ -295,7 +297,11 @@ group_order = ["rLN", "DLBCL", "MCL", "FL", "MZL"]
 control_vals = res.loc[res["Entity"] == control, cluster_oi]
 
 plt.figure(figsize=(6, 4))
-sns.violinplot(res, x="Entity", y=cluster_oi, hue="Entity", inner="box", order=group_order)
+# dodge=False: with pandas 3, seaborn 0.13 dodges a categorical hue even when it equals x,
+# which draws each violin at 1/5 of its width.
+sns.violinplot(
+    res, x="Entity", y=cluster_oi, hue="Entity", inner="box", order=group_order, dodge=False
+)
 plt.ylim(0, None)
 plt.ylabel(f"Frequency of cluster {cluster_oi} (%)")
 

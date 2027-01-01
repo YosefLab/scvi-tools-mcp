@@ -44,6 +44,8 @@ import scvi
 import seaborn as sns
 import torch
 from scvi.hub import HubModel
+
+sc.settings.n_jobs = -1
 ```
 
 ```python
@@ -240,13 +242,17 @@ upregulated_genes = de_change.loc[
 Display generated counts from scVI model
 
 ```python
-census_model.adata[:, upregulated_genes["feature_id"]] = census_model.get_normalized_expression(
+# store the denoised expression of each gene in .obs so it can be plotted by name
+normalized_expression = census_model.get_normalized_expression(
     gene_list=list(upregulated_genes["feature_id"]), n_samples=10
 )
+for feature_id, feature_name in zip(
+    upregulated_genes["feature_id"], upregulated_genes["feature_name"], strict=True
+):
+    census_model.adata.obs[feature_name] = normalized_expression[feature_id].to_numpy()
 sc.pl.umap(
     census_model.adata,
-    color=upregulated_genes["feature_name"],
-    gene_symbols="feature_name",
+    color=list(upregulated_genes["feature_name"]),
     cmap="viridis",
 )
 ```

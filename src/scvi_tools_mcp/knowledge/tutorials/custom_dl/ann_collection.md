@@ -28,6 +28,8 @@ import torch
 from anndata.experimental import AnnCollection
 from scipy import sparse as sp
 from scvi.dataloaders import CollectionAdapter
+
+sc.settings.n_jobs = -1
 ```
 
 ```python

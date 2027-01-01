@@ -26,6 +26,8 @@ import seaborn as sns
 import torch
 from scvi.external import MRVI
 
+sc.settings.n_jobs = -1
+
 run_autotune = False
 ```
 

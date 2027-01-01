@@ -34,6 +34,8 @@ import scanpy as sc
 import scvi
 import seaborn as sns
 import torch
+
+sc.settings.n_jobs = -1
 ```
 
 ```python
@@ -117,20 +119,14 @@ gene_len.head()
 ```
 
 ```python
-scale = gene_len.iloc[:, 0].values
+# Match gene lengths to tm_facs genes by name; drop genes with no known length
+gene_len = gene_len.reindex(tm_facs.var_names).dropna()
+tm_facs = tm_facs[:, gene_len.index].copy()
+
+scale = gene_len.iloc[:, 0].to_numpy()
 med = np.median(scale)
 tm_facs.X = tm_facs.X.multiply(med / scale).tocsr()
 tm_facs.X.data = np.rint(tm_facs.X.data)
-```
-
-```python
-# gene_len = gene_len.reindex(tm_facs.var.index).dropna()
-# tm_facs = tm_facs[:, gene_len.index]
-# assert (tm_facs.var.index == gene_len.index).sum() == tm_facs.shape[1]
-# tm_facs.X = tm_facs.X / gene_len[1].values * np.median(gene_len[1].values)
-# tm_facs.X = tm_facs.X.tocsr()
-# # round to integer
-# tm_facs.X = np.rint(tm_facs.X)
 ```
 
 ### Dataset concatenation and gene selection
@@ -227,7 +223,9 @@ SCANVI_CELLTYPE_KEY = "celltype_scanvi"
 
 adata.obs[SCANVI_CELLTYPE_KEY] = "Unknown"
 ss2_mask = adata.obs["tech"] == "SS2"
-adata.obs[SCANVI_CELLTYPE_KEY][ss2_mask] = adata.obs.cell_ontology_class[ss2_mask].values
+adata.obs.loc[ss2_mask, SCANVI_CELLTYPE_KEY] = adata.obs.loc[
+    ss2_mask, "cell_ontology_class"
+].astype(str)
 ```
 
 ```python
@@ -286,7 +284,11 @@ sc.pl.umap(
 Now we can observe scANVI's performance using a confusion matrix.
 
 ```python
-df = adata.obs.groupby(["cell_ontology_class", SCANVI_PREDICTION_KEY]).size().unstack(fill_value=0)
+df = (
+    adata.obs.groupby(["cell_ontology_class", SCANVI_PREDICTION_KEY], observed=False)
+    .size()
+    .unstack(fill_value=0)
+)
 ```
 
 ```python

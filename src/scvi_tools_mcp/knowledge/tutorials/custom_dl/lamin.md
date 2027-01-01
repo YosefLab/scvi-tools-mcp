@@ -21,6 +21,8 @@ import time
 import scanpy as sc
 import scvi
 from scvi.dataloaders import MappedCollectionDataModule
+
+sc.settings.n_jobs = -1
 ```
 
 ```python
@@ -31,9 +33,10 @@ print("Last run with scvi-tools version:", scvi.__version__)
 Well start by init the lamindb backend and read the known PBMC data
 
 ```python
-# os.system("lamin init --storage ./lamindb_collection")
 import lamindb as ln
-# ln.setup.init()
+
+# create (or reconnect to) a local lamindb instance that stores this tutorial's artifacts
+ln.setup.init(storage="./lamindb_collection")
 ```
 
 ```python
@@ -45,6 +48,10 @@ pbmc_dataset = scvi.data.pbmc_dataset(
 
 ```python
 pbmc_seurat_v4_cite_seq = scvi.data.pbmc_seurat_v4_cite_seq(save_path=".")
+# anndata >= 0.13 refuses "/" in h5ad keys, and some protein names contain it (e.g. "CD66a/c/e")
+protein_counts = pbmc_seurat_v4_cite_seq.obsm["protein_counts"]
+protein_counts.columns = protein_counts.columns.str.replace("/", "_")
+pbmc_seurat_v4_cite_seq.obsm["protein_counts"] = protein_counts
 ```
 
 ## Preprocessing of the data

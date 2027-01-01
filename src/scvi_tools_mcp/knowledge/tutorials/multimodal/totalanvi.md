@@ -30,6 +30,8 @@ import torch
 from scib_metrics.benchmark import BatchCorrection, Benchmarker, BioConservation
 from scipy.spatial.distance import jensenshannon
 from scipy.stats import wasserstein_distance
+
+sc.settings.n_jobs = -1
 ```
 
 ```python

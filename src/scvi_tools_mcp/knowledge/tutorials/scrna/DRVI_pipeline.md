@@ -48,6 +48,8 @@ import scvi
 from matplotlib import pyplot as plt
 from scvi.external import DRVI
 
+sc.settings.n_jobs = -1
+
 scvi.settings.seed = 0
 print("Last run with scvi-tools version:", scvi.__version__)
 print("Last run with drvi version:", drvi.__version__)
