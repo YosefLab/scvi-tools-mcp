@@ -470,7 +470,7 @@ bm.plot_results_table(min_max_scale=False)
 
 resolVI-corrected expression can be passed directly to [Harreman](https://scviva-tools.readthedocs.io) (spatial gene modules with Hotspot, plus metabolic cell-cell communication) and VISION (spatial autocorrelation of gene signatures). Passing the model to `HarremanAnalysis` stores resolVI's denoised expression as `adata.layers["harreman_denoised"]`, which we use below to compare spatial autocorrelation and to score VISION signatures. Cell-cell communication is tested on the observed counts: on MERFISH data with simulated segmentation errors and background, the counts recovered the communication of the uncorrupted cells better than the denoised layer, which called many false cell-type pairs.
 
-resolVI keeps its non-amortized parameters in the pyro param store, so only the most recently trained model is valid. After query training that is `query_resolvi`, so we analyse the query hemisphere.  
+resolVI keeps its non-amortized parameters in the pyro param store, so only the most recently trained model is valid. After query training that is `query_resolvi`, so we analyse the query hemisphere.
 
 ```python
 from scviva.tools import HarremanAnalysis
@@ -493,9 +493,9 @@ ha.setup(
 ha
 ```
 
-### Spatial autocorrelation: raw vs. resolVI-corrected 
+### Spatial autocorrelation: raw vs. resolVI-corrected
 
-Segmentation errors spread transcripts into neighboring cells, which can inflate a gene's spatial autocorrelation. We compare Hotspot autocorrelation Z-scores on raw counts (DANB model) and on resolVI-denoised expression. 
+Segmentation errors spread transcripts into neighboring cells, which can inflate a gene's spatial autocorrelation. We compare Hotspot autocorrelation Z-scores on raw counts (DANB model) and on resolVI-denoised expression.
 
 ```python
 ha.hs.compute_local_autocorrelation(layer_key="resolvi_log_norm", model="none")
@@ -536,7 +536,7 @@ sc.pl.spatial(
 
 ### VISION signatures on resolVI-corrected expression
 
-We build one signature per resolVI-predicted cell type (top 15 markers), score it on the denoised expression, and test its spatial autocorrelation. We then link each signature to the Hotspot modules. 
+We build one signature per resolVI-predicted cell type (top 15 markers), score it on the denoised expression, and test its spatial autocorrelation. We then link each signature to the Hotspot modules.
 
 ```python
 sc.tl.rank_genes_groups(
@@ -565,8 +565,8 @@ sns.heatmap(stats_df, cmap="Reds", ax=ax, cbar_kws={"label": "log2(enrichment)"}
 plt.show()
 ```
 
-### Metabolic cell-cell communication 
-  
+### Metabolic cell-cell communication
+
 Communication scores are computed on the observed counts in `adata.X`, the default also with a resolVI model. We use the non-parametric (permutation) test; on counts the parametric test applies as well.
 
 The autocorrelation filter of `filter_genes` fits the `danb` count model on the database genes. Without `umi_counts_obs_key`, its library size is the sum over those genes only, and Harreman warns about it. Pass `umi_counts_obs_key="total_counts"` to use the full library size; on a 248-gene panel the two can differ substantially.
