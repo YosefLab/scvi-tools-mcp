@@ -25,6 +25,8 @@ import scvi
 import seaborn as sns
 import torch
 from scipy.stats import pearsonr
+
+sc.settings.n_jobs = -1
 ```
 
 ## Imports and data loading

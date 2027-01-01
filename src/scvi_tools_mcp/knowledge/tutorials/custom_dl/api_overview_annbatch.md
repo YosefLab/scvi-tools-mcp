@@ -34,6 +34,8 @@ import scvi
 import seaborn as sns
 import torch
 
+sc.settings.n_jobs = -1
+
 torch.cuda.empty_cache()
 gc.collect()
 ```

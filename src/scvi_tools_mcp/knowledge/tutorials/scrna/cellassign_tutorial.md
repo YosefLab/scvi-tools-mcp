@@ -32,6 +32,8 @@ import scvi
 import seaborn as sns
 import torch
 from scvi.external import CellAssign
+
+sc.settings.n_jobs = -1
 ```
 
 ```python
@@ -166,7 +168,7 @@ confusion_matrix = pd.crosstab(
     rownames=["cellassign_predictions"],
     colnames=["Original predictions"],
 )
-confusion_matrix /= confusion_matrix.sum(1).ravel().reshape(-1, 1)
+confusion_matrix = confusion_matrix.div(confusion_matrix.sum(1), axis=0)
 fig, ax = plt.subplots(figsize=(5, 4))
 sns.heatmap(
     confusion_matrix,
@@ -221,6 +223,11 @@ predictions.head()
 ```
 
 ```python
+import sys
+
+# scipy builds the dendrogram recursively; with thousands of near one-hot rows the tree is
+# deeper than Python's default recursion limit
+sys.setrecursionlimit(max(sys.getrecursionlimit(), 10 * len(predictions_hgsc)))
 sns.clustermap(predictions_hgsc, cmap="viridis")
 ```
 
@@ -250,7 +257,7 @@ confusion_matrix = pd.crosstab(
     rownames=["cellassign_predictions"],
     colnames=["Original predictions"],
 )
-confusion_matrix /= confusion_matrix.sum(1).ravel().reshape(-1, 1)
+confusion_matrix = confusion_matrix.div(confusion_matrix.sum(1), axis=0)
 fig, ax = plt.subplots(figsize=(5, 4))
 sns.heatmap(
     confusion_matrix,

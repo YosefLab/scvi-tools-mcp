@@ -33,6 +33,8 @@ import seaborn as sns
 import torch
 from scib_metrics.benchmark import Benchmarker
 
+sc.settings.n_jobs = -1
+
 scvi.settings.seed = 0
 sc.set_figure_params(figsize=(4, 4), frameon=False)
 %config InlineBackend.print_figure_kwargs={'facecolor' : "w"}

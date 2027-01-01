@@ -25,6 +25,8 @@ import scvi
 import seaborn as sns
 import torch
 from scvi.hub import HubMetadata, HubModel, HubModelCardHelper
+
+sc.settings.n_jobs = -1
 ```
 
 ```python

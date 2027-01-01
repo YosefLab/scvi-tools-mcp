@@ -16,6 +16,8 @@ from scvi.external import VIVS
 from scvi.external.vivs import plot_hier_importance
 from sklearn.neighbors import NearestNeighbors
 
+sc.settings.n_jobs = -1
+
 scvi.settings.seed = 0
 print("Last run with scvi-tools version:", scvi.__version__)
 ```

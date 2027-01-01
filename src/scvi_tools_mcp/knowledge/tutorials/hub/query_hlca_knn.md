@@ -34,6 +34,8 @@ import scvi
 import seaborn as sns
 import torch
 from scvi.hub import HubModel
+
+sc.settings.n_jobs = -1
 ```
 
 ```python
@@ -249,7 +251,7 @@ uncertainty_threshold = 0.2
 for l in label_keys:
     mask = query_emb.obs[l + "_uncertainty"] > 0.2
     print(f"{l}: {sum(mask) / len(mask)} unknown")
-    query_emb.obs[l + "_pred"].loc[mask] = "Unknown"
+    query_emb.obs.loc[mask, l + "_pred"] = "Unknown"
 ```
 
 ```python
@@ -268,7 +270,7 @@ query_emb
 ```
 
 ```python
-combined_emb = ref_emb.concatenate(query_emb)
+combined_emb = anndata.concat([ref_emb, query_emb], join="outer", label="batch", index_unique="-")
 ```
 
 ## Visualize embeddings and predictions

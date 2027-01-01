@@ -21,6 +21,8 @@ import time
 import scanpy as sc
 import scvi
 from scvi.dataloaders import MappedCollectionDataModule
+
+sc.settings.n_jobs = -1
 ```
 
 ```python
@@ -31,9 +33,10 @@ print("Last run with scvi-tools version:", scvi.__version__)
 Well start by init the lamindb backend and read the known PBMC data
 
 ```python
-# os.system("lamin init --storage ./lamindb_collection")
 import lamindb as ln
-# ln.setup.init()
+
+# create (or reconnect to) a local lamindb instance that stores this tutorial's artifacts
+ln.setup.init(storage="./lamindb_collection")
 ```
 
 ```python
@@ -45,6 +48,10 @@ pbmc_dataset = scvi.data.pbmc_dataset(
 
 ```python
 pbmc_seurat_v4_cite_seq = scvi.data.pbmc_seurat_v4_cite_seq(save_path=".")
+# anndata >= 0.13 refuses "/" in h5ad keys, and some protein names contain it (e.g. "CD66a/c/e")
+protein_counts = pbmc_seurat_v4_cite_seq.obsm["protein_counts"]
+protein_counts.columns = protein_counts.columns.str.replace("/", "_")
+pbmc_seurat_v4_cite_seq.obsm["protein_counts"] = protein_counts
 ```
 
 ## Preprocessing of the data
@@ -94,7 +101,7 @@ pbmc_dataset_filtered.obs.loc[
 pbmc_dataset_filtered
 ```
 
-The list of different cell types for the first dataaset can be seen
+The list of different cell types for the first dataaset can be seen 
 
 ```python
 pbmc_dataset_filtered.obs["cell_type"].value_counts()
@@ -365,7 +372,7 @@ plt.ylabel("Observed")
 
 ## Run regulary using adata and compare
 
-We will use the adata we already extracted and train an SCVI and SCANVI models under the
+We will use the adata we already extracted and train an SCVI and SCANVI models under the 
 same conditions as was done for Lamin, in order to compare the results
 
 ```python
@@ -513,6 +520,6 @@ bm.benchmark()
 bm.plot_results_table(min_max_scale=False)
 ```
 
-As expected SCANVI outperforms the SCVI using the labels data,
+As expected SCANVI outperforms the SCVI using the labels data, 
 however as can be seen the regular use of Anndataloader dataloader
 gives 5% better integration results comparing to the lamin dataloader
