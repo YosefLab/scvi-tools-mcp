@@ -11,8 +11,10 @@ Quantify the connectivity of the subgraph per cell type label.
 Parameters
 ----------
 X
-    Array of shape (n_cells, n_cells) with non-zero values
-    representing distances to exactly each cell's k nearest neighbors.
+    A :class:`~scib_metrics.nearest_neighbors.NeighborsResults` object.
+    Connected components are computed on its symmetric UMAP connectivities
+    graph (:attr:`~scib_metrics.nearest_neighbors.NeighborsResults.knn_graph_connectivities`),
+    matching the original scib implementation, which uses ``adata.obsp["connectivities"]``.
 labels
     Array of shape (n_cells,) representing label values
     for each cell.
