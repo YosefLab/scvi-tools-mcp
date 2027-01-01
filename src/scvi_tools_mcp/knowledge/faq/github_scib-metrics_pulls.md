@@ -1,16 +1,81 @@
 # YosefLab/scib-metrics GitHub Pull Requests
 
-63 pull requests (open, closed and merged, bots excluded) from YosefLab/scib-metrics with activity in the last 3 years, most recently active first. This snapshot accumulates across refreshes; PRs are only removed once they age out of that window.
+69 pull requests (open, closed and merged, bots excluded) from YosefLab/scib-metrics with activity in the last 3 years, most recently active first. This snapshot accumulates across refreshes; PRs are only removed once they age out of that window.
 
-## #259: feat: Spatial Conservation Metrics for scib-metrics
-**PR:** #259 | **Last activity:** 2026-11-29T09:31:01Z
-**State:** open | **Author:** @ori-kron-wis | **Comments:** 0 | **Created:** 2026-03-10 | **URL:** https://github.com/YosefLab/scib-metrics/pull/259
+## #325: Handle fully disabled metric groups in Benchmarker results and plots
+**PR:** #325 | **Last activity:** 2026-12-30T12:22:24Z
+**State:** open | **Author:** @ZiyanZhuang | **Comments:** 1 | **Created:** 2026-12-16 | **URL:** https://github.com/YosefLab/scib-metrics/pull/325
+
+Follow-up to #157 and #181. Passing None for a metric group already works. Passing a BioConservation or BatchCorrection instance with all metrics disabled still makes get_results() compute a weighted total using a missing column, so both reporting and plotting raise KeyError.
+
+Treat a fully disabled collection like None. With one active group the table sorts by that group and omits Total. With neither active the constructor raises the existing ValueError. The progress bar now counts enabled values using the same condition as the benchmark loop. It previously counted dataclass field names.
+
+The three regression cases fail on b3eebcf. With the change, python -m pytest tests/test_benchmarker.py passed all 14 cases (60 warnings, Linux, Python 3.12, pandas 3.0.6, Agg). Ruff 0.17.7 lint and format checks passed on both changed files. I also checked group selection for all 2,048 Boolean configurations and used stub scores to verify three progress updates and a 0.7 weighted total. I did not run the full repository suite.
+
+Codex assisted with reproduction, implementation and testing.
+
+**@ori-kron-wis:** @ZiyanZhuang, looks fine to me. Please add a changelog.
+
+## #329: docs: add scvi-tools ecosystem overview page
+**PR:** #329 | **Last activity:** 2026-12-29T13:46:24Z
+**State:** merged | **Author:** @ori-kron-wis | **Comments:** 0 | **Created:** 2026-12-29 | **URL:** https://github.com/YosefLab/scib-metrics/pull/329
+
+## #328: ci: fix all packages versions
+**PR:** #328 | **Last activity:** 2026-12-29T11:39:11Z
+**State:** merged | **Author:** @ori-kron-wis | **Comments:** 0 | **Created:** 2026-12-29 | **Labels:** cuda tests | **URL:** https://github.com/YosefLab/scib-metrics/pull/328
+
+## #322: ci:  build: drop Python 3.12 support, add Python 3.15 support
+**PR:** #322 | **Last activity:** 2026-12-08T13:00:03Z
+**State:** open | **Author:** @ori-kron-wis | **Comments:** 0 | **Created:** 2026-12-08 | **URL:** https://github.com/YosefLab/scib-metrics/pull/322
+
+- Require Python >=3.13 and drop the 3.12 classifier
+  - Run the hatch test matrix and the macOS/Windows workflows on Python 3.13, 3.14 and 3.15; move the pre-release dependency job to 3.15
+  - Install libhdf5-dev and pkg-config on Linux CI so h5py can build from source on Python 3.15 until it ships cp315 wheels
+  - Run the CUDA integration tests in the py3.14-cu13 scvi-tools image with jax[cuda13]
+  - Build the docs on Python 3.14
+  - Update the README and the changelog
+
+## #320: Fix `plot_results_table` coloring the label of a short aggregate bar for the bar instead of the background
+**PR:** #320 | **Last activity:** 2026-12-08T09:08:31Z
+**State:** merged | **Author:** @Marius1311 | **Comments:** 1 | **Created:** 2026-12-07 | **URL:** https://github.com/YosefLab/scib-metrics/pull/320
+
+`plot_results_table` colors each aggregate score's label to contrast with its bar (#287). plottable's `bar` places that label inside the bar only for values of at least half the axis; for shorter bars it places it after the bar, on the table background. Such labels were still colored for the bar, which can make them white on a white background. They now keep the default text color.
+
+Adds a test that checks both cases.
+
+**@ori-kron-wis:** @Marius1311 Thank you, an important addition.
+
+## #317: fix: avoid mutating diffusion_n_comps across labels in kbet_per_label
+**PR:** #317 | **Last activity:** 2026-12-07T08:44:46Z
+**State:** merged | **Author:** @chenyangsu | **Comments:** 1 | **Created:** 2026-12-01 | **URL:** https://github.com/YosefLab/scib-metrics/pull/317
+
+In `kbet_per_label()`, reassigning `diffusion_n_comps` inside the `np.unique(labels)` loop carries the clamped value into later clusters. With `diffusion_n_comps=50`, a 12-cell cluster sorted first causes subsequent 80-cell clusters to run `diffusion_nn` with `n_comps=11` and alters their kBET score when labels are renamed.
+
+Computing a local `n_comps = min(diffusion_n_comps, ...)` in both the single-component and multi-component branches keeps `diffusion_n_comps` constant across labels. Happy to keep `np.min` if you prefer.
+
+Testing: `pytest tests/test_metrics.py tests/test_neighbors.py tests/test_pcr_comparison.py tests/test_sbee.py` -> 40 passed (new test fails on main).
+
+**@ori-kron-wis:** Seems legit. @adamgayoso this spot in the code changed several times before; would you mind having a look as well?
 
 ## #313: Fix graph_connectivity to use the symmetric connectivities graph, maiching scib
-**PR:** #313 | **Last activity:** 2026-11-20T15:48:29Z
-**State:** open | **Author:** @ori-kron-wis | **Comments:** 0 | **Created:** 2026-11-15 | **URL:** https://github.com/YosefLab/scib-metrics/pull/313
+**PR:** #313 | **Last activity:** 2026-12-07T08:33:43Z
+**State:** merged | **Author:** @ori-kron-wis | **Comments:** 0 | **Created:** 2026-11-15 | **URL:** https://github.com/YosefLab/scib-metrics/pull/313
 
 close https://github.com/YosefLab/scib-metrics/issues/312
+
+## #319: Benchmarker.plot_results_table: optional `ax` to draw the table into
+**PR:** #319 | **Last activity:** 2026-12-06T08:56:24Z
+**State:** merged | **Author:** @Marius1311 | **Comments:** 0 | **Created:** 2026-12-04 | **URL:** https://github.com/YosefLab/scib-metrics/pull/319
+
+`Benchmarker.plot_results_table` always creates its own figure, so the results table cannot be placed as a panel of a larger figure. This adds an optional `ax`: when given, the table is drawn into it, no figure is created, and `show` and `save_dir` are ignored. Without `ax`, nothing changes.
+
+Test: `test_benchmarker_plot_results_table_into_ax` checks that the table is drawn into the given axes, no figure is opened and nothing is saved.
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
+
+## #259: feat: Spatial Conservation Metrics for scib-metrics
+**PR:** #259 | **Last activity:** 2026-12-01T07:26:18Z
+**State:** open | **Author:** @ori-kron-wis | **Comments:** 0 | **Created:** 2026-03-10 | **Labels:** cuda tests | **URL:** https://github.com/YosefLab/scib-metrics/pull/259
 
 ## #309: docs: move to scverse-doc on Sphinx 9 and adopt the shared scverse docs TOC
 **PR:** #309 | **Last activity:** 2026-11-03T15:29:37Z
@@ -687,69 +752,3 @@ new_dist = neigh_result.knn_graph_distances
 </details>
 
 **@adamgayoso:** @jan-engelmann  thanks! I will make a release soon
-
-## #128: Speedup `Benchmarker.prepare` (`compute_connectivities_umap`)
-**PR:** #128 | **Last activity:** 2023-12-29T12:19:11Z
-**State:** closed | **Author:** @jan-engelmann | **Comments:** 14 | **Created:** 2023-12-20 | **URL:** https://github.com/YosefLab/scib-metrics/pull/128
-
-Thanks for the great package!
-
-Unfortunately `Benchmarker.prepare()` is very slow due to currently released scanpy code:
-`sc.neighbors._compute_connectivities_umap` is highly inefficient (see [this monster](https://github.com/scverse/scanpy/blob/1.9.6/scanpy/neighbors/__init__.py#L355)).
-
-One iteration of the KNN calculation takes 2:30h for 7 Million cells. A large part of this time is spent in `sc.neighbors._compute_connectivities_umap`.
-
-I see two solutions:
-**A Use the approach proposed in this PR**
-**B Use new scanpy code not yet released but already on main**
-
-## A This PR
-The solution in this PR offers the following speedup:
-![image](https://github.com/YosefLab/scib-metrics/assets/43600842/d9282bf7-79b1-4bcb-b832-ec571da729ca)
-
-## B Unreleased Scanpy code
-The Neighbors scanpy code on main has been thoroughly refactored by @Zethson and likely offers a way to do this efficiently. For example `scanpy.neighbors._common._get_sparse_matrix_from_indices_distances` looks promising. I can look more into this if there's interest.
-
-What do you think @Zethson @adamgayoso
-
-**@Zethson:** I didn't touch the neighbors code. Maybe I merged a PR but that's about it.
-
-I'd rather lobby for a new scanpy release and bring any improvements upstream into scanpy.
-
-But cool work @jan-engelmann !
-
-**@adamgayoso on `src/scib_metrics/utils/_utils.py`:** Please add typing
-
-**@adamgayoso on `src/scib_metrics/utils/_utils.py`:** Can you put a more general docstring? Overview of the method and that it matches how connectivies are computed in scanpy?
-
-**@adamgayoso on `src/scib_metrics/utils/_utils.py`:** nit: I prefer using keywords everywhere
-
-**@adamgayoso on `tests/test_utils.py`:** nit: use `np.testing`
-
-**@adamgayoso on `tests/test_utils.py`:** I don't think this test is necessary if you add a reproducible script to this PR description
-
-**@adamgayoso on `src/scib_metrics/utils/_utils.py`:** is this bit still necessary? What's the lower bound for scanpy? If we merge this PR we will need to make umap a direct dependency, so please also add that and potentially remove this block.
-
-**@adamgayoso (review, commented):** Thanks for this! I think this should be added to the package so we don't rely on a private fn of scanpy. Also the fn is quite simple.
-
-**@adamgayoso:** Actually I would hold off on this PR. I see some redundancies in converting back and forth from sparse distance matrices that I'd like to address first. This should eliminate the need for building the sparse distance graph here
-
-**@adamgayoso:** @jan-engelmann feel free to give a review to #129
-
-**@adamgayoso:** Closed due to #129
-
-@jan-engelmann I will add you as an author on the PR
-
-**@jan-engelmann:** > But cool work @jan-engelmann !
-
-thanks @Zethson  :)
-
-**@jan-engelmann:** > Closed due to #129
->
-> @jan-engelmann I will add you as an author on the PR
-
-Thanks @adamgayoso I appreciate it! I like the refactoring. Very clean! 👍
-Left a review on #129 but did not request any changes.
-
-**@jan-engelmann:** Also thanks for the review! @adamgayoso
-Will keep these things in mind for the next time

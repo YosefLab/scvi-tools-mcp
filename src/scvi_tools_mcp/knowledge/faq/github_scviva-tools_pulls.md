@@ -1,10 +1,976 @@
 # YosefLab/scviva-tools GitHub Pull Requests
 
-58 pull requests (open, closed and merged, bots excluded) from YosefLab/scviva-tools with activity in the last 3 years, most recently active first. This snapshot accumulates across refreshes; PRs are only removed once they age out of that window.
+88 pull requests (open, closed and merged, bots excluded) from YosefLab/scviva-tools with activity in the last 3 years, most recently active first. This snapshot accumulates across refreshes; PRs are only removed once they age out of that window.
+
+## #112: feat: add AMICI to scviva.external
+**PR:** #112 | **Last activity:** 2026-12-31T16:10:46Z
+**State:** open | **Author:** @ori-kron-wis | **Comments:** 0 | **Created:** 2026-12-28 | **URL:** https://github.com/YosefLab/scviva-tools/pull/112
+
+Reimplement AMICI (Hong et al., 2025), a cross-attention model that infers
+  cell-cell interactions from spatial transcriptomics, on top of the
+  scvi-tools base classes and SpatialBaseModel.
+
+  - Model, module, neighbor data loader and attention penalty schedule
+  - Neighbor ablation scores, interaction matrix, counterfactual attention and length scales
+  - get_segmentation_test, to flag genes that may be segmentation artifacts
+  - Plots: pl.amici.plot_sender_genes and pl.amici.plot_length_scales
+  - Tests, user guide, API docs and a mouse cortex tutorial
+
+  With the same trained weights, the port reproduces the attention scores,
+  interaction matrix and segmentation test p-values of the original code
+  (azizilab/amici, commit 12e016d) on the mouse cortex tutorial data.
+
+  AMICI is patent pending; see the user guide for the notice. This replaces
+  the AMICI part of #12.
+
+## Description
+
+Brief description of changes and motivation.
+
+## Type of Change
+
+- [ ] Bug fix
+- [ ] New feature
+- [ ] Documentation update
+- [ ] Refactoring
+
+## Testing
+
+- [ ] Tests pass locally (`pytest tests/ -v`)
+- [ ] New tests added for new functionality
+
+## Checklist
+
+- [ ] Code follows project style (`ruff check src/ tests/`)
+- [ ] Documentation updated if needed
+- [ ] CHANGELOG.md updated
+
+## #114: feat(tools): add NOLAN spatial niches (scviva.tl.nolan)
+**PR:** #114 | **Last activity:** 2026-12-31T15:54:58Z
+**State:** open | **Author:** @ori-kron-wis | **Comments:** 0 | **Created:** 2026-12-28 | **Labels:** cuda tests | **URL:** https://github.com/YosefLab/scviva-tools/pull/114
+
+Port the default (radial) recipe of NOLAN 0.3.0 by Artemy Bakulin
+  (https://github.com/artemy-bakulin/NicheExplorer, commit 01f2b3e, MIT).
+  NOLAN averages a shared cell embedding over three nested disks around
+  every cell and clusters these descriptions jointly across slides with a
+  Gaussian mixture, so that niches are shared by all slides.
+
+  - find_niches: fit on an AnnData, write the niches to obs and the parameters to uns, and return the fitted Nolan model
+  - predict_niches: label new slides with a fitted model
+  - Nolan, RadialFeatures, TiedBlockMixture: array-based estimators
+  - "auto" selects CUDA or CPU; MPS is not used because it lacks float64
+  - Add a tutorial (Xenium mouse brain), a user guide page, API docs, README, changelog and reference entries, and tests
+  - Declare threadpoolctl, already required by scikit-learn, as a direct dependency
+
+  Labels, features and objectives are identical to the original package on
+  synthetic data (6 CPU settings, 1 CUDA). The "retained" recipe and the
+  legacy neural model are not included, and models saved with the nolan
+  package cannot be loaded.
+
+## Description
+
+Brief description of changes and motivation.
+
+## Type of Change
+
+- [ ] Bug fix
+- [ ] New feature
+- [ ] Documentation update
+- [ ] Refactoring
+
+## Testing
+
+- [ ] Tests pass locally (`pytest tests/ -v`)
+- [ ] New tests added for new functionality
+
+## Checklist
+
+- [ ] Code follows project style (`ruff check src/ tests/`)
+- [ ] Documentation updated if needed
+- [ …
+
+## #115: feat: document and test LLM annotation with LAMBDA
+**PR:** #115 | **Last activity:** 2026-12-31T15:50:12Z
+**State:** open | **Author:** @ori-kron-wis | **Comments:** 0 | **Created:** 2026-12-28 | **Labels:** cuda tests | **URL:** https://github.com/YosefLab/scviva-tools/pull/115
+
+LAMBDA (YosefLab/scLAMBDA) names cell types and spatial niches with an LLM.
+  It stays a separate, optional package: scviva-tools does not import it, and
+  the two exchange an .h5ad file and a table of labels.
+
+  - Add a user guide (installation, Claude Code plugin, Python API, reading the labels back, caveats), linked from the README, installation page, FAQ and downstream analysis page.
+  - Add optional LAMBDA sections to the scVIVA (niches) and resolVI (clusters) tutorials.
+  - Add a `lambda` dependency group, pinned to a scLAMBDA commit. It is not an extra because scLAMBDA is not on PyPI, and PyPI rejects extras that point to a git repository. It installs nothing on Python 3.13+, which scLAMBDA does not support yet.
+  - Add integration tests for scVIVA, DestVI and resolVI outputs with scripted LLM decisions, plus a `private` test that calls the Anthropic API. They run in a new `test-lambda` hatch environment and the test_lambda.yaml workflow, and are skipped where scLAMBDA is not installed.
+
+
+## Description
+
+Brief description of changes and motivation.
+
+## Type of Change
+
+- [ ] Bug fix
+- [ ] New feature
+- [ ] Documentation update
+- [ ] Refactoring
+
+## Testing
+
+- [ ] Tests pass locally (`pytest tests/ -v`)
+- [ ] New tests added for new functionality
+
+## Checklist
+
+- [ ] Code follows project style (`ruff check src/ tests/`)
+- [ ] Documentation updated if needed
+- [ ] CHANGELOG.md updated
+
+## #128: Harreman: gimVI imputed genes as posterior count draws
+**PR:** #128 | **Last activity:** 2026-12-31T15:46:05Z
+**State:** open | **Author:** @ori-kron-wis | **Comments:** 0 | **Created:** 2026-12-31 | **Labels:** cuda tests | **URL:** https://github.com/YosefLab/scviva-tools/pull/128
+
+## Description
+
+Use genes imputed by gimVI in Harreman, as posterior count draws instead of a single imputed value.
+
+- **`GIMVI.sample_imputed_counts`**: expected counts or count draws of the spatial cells for genes of the scRNA-seq reference, on the scale of the spatial counts. The dispersion comes from the scRNA-seq batches, because the spatial-batch dispersion of genes absent from the panel is never trained.
+- **`harreman.pp.setup_adata_from_gimvi`**: builds the spatial AnnData. Measured genes keep their counts; imputed genes get expected counts in `X` and integer draws in `layers["posterior_draw_<d>"]`, for `compute_cell_communication_posterior` and `compute_ct_cell_communication_posterior`.
+- The communication tests warn when imputed genes are tested on a single value.
+- User guide section, API entries (including the DestVI posterior functions from #104) and changelog.
+
+### Why draws
+
+From the hold-out benchmark in the user guide (MERFISH colon, database genes held out and imputed), cell type-aware non-parametric test:
+
+| Input | False-positive rate | Precision | Recall |
+|---|---|---|---|
+| Expected counts | 0.17 | 0.44 | 0.76 |
+| 10 count draws, Rubin's rules | 0.03 | 0.73 | 0.40 |
+
+## Type of Change
+
+- [ ] Bug fix
+- [x] New feature
+- [x] Documentation update
+- [ ] Refactoring
+
+## Testing
+
+- [x] New tests added for new functionality (`tests/tools/harreman/test_gimvi_setup.py`)
+- [x] Merges cleanly with current `main` (e0e2689, including the GIMVI save/load change of #1 …
+
+## #31: feat: CSDE
+**PR:** #31 | **Last activity:** 2026-12-31T15:43:37Z
+**State:** open | **Author:** @ori-kron-wis | **Comments:** 0 | **Created:** 2026-07-28 | **Labels:** cuda tests | **URL:** https://github.com/YosefLab/scviva-tools/pull/31
+
+## Description
+
+Adds **CSDE** (Corrected Spatial Differential Expression, [Boyeau et al. 2026](https://doi.org/10.64898/2026.01.15.699786)) as `scviva.tl.CSDEAnalysis`. CSDE compares one cell type between two regions of a tissue. It uses a small set of manually validated cells to correct for labeling and segmentation errors in the automated annotation, through prediction-powered inference.
+
+This is a PyTorch port of the statistical step of [YosefLab/CSDE](https://github.com/YosefLab/CSDE) (JAX). Exporting the image panels and the annotation interface stay in the original package. `CSDEAnalysis.from_spatialdata` reads its annotation folder.
+
+**What is included**
+- `CSDEAnalysis` and the functional `scviva.tools.csde.tl.run_csde`
+- Poisson and negative binomial noise models
+- Support for accept / correct / reject annotations (older true/false files also work)
+- User guide page, API entries, citation and tutorial
+
+**Changes in the latest commit (598b133), please review**
+- **Weights fix:** `from_spatialdata` passed the sampling weights as importance weights. It now passes their inverse, as the original does, so oversampled cells are weighted down.
+- **API change:** `gt_key` (true/false) is replaced by `gt_cell_pop_key` (the validated label), as in the original. In `run_csde` it now comes before `cell_pop_a` and `cell_pop_b`.
+- **Default optimizer:** now `lbfgs`, because `gd` can stop far from the optimum.
+- **New warning** for genes detected in fewer than 10 validated cells of t …
+
+## #129: feat: to_vision and to_harreman on DestVI, to_vision on ResolVI
+**PR:** #129 | **Last activity:** 2026-12-31T15:38:37Z
+**State:** merged | **Author:** @ori-kron-wis | **Comments:** 0 | **Created:** 2026-12-31 | **Labels:** cuda tests | **URL:** https://github.com/YosefLab/scviva-tools/pull/129
+
+Build the AnnData for VISION or Harreman from a trained model, with the
+  existing setup functions.
+
+## Description
+
+Brief description of changes and motivation.
+
+## Type of Change
+
+- [ ] Bug fix
+- [ ] New feature
+- [ ] Documentation update
+- [ ] Refactoring
+
+## Testing
+
+- [ ] Tests pass locally (`pytest tests/ -v`)
+- [ ] New tests added for new functionality
+
+## Checklist
+
+- [ ] Code follows project style (`ruff check src/ tests/`)
+- [ ] Documentation updated if needed
+- [ ] CHANGELOG.md updated
+
+## #127: refactor: clear contracts for the predictive and deconvolution mixins
+**PR:** #127 | **Last activity:** 2026-12-31T15:23:25Z
+**State:** merged | **Author:** @ori-kron-wis | **Comments:** 0 | **Created:** 2026-12-31 | **Labels:** cuda tests | **URL:** https://github.com/YosefLab/scviva-tools/pull/127
+
+- fix: get_proportions_df and plot_cell_type_map of DestVI and Stereoscope raise an error for spots the model was not trained on, instead of using the proportions of the training spots.
+  - Move the Pyro get_neighbor_abundance from SpatialPredictiveMixin to ResolVI.
+
+## Description
+
+Brief description of changes and motivation.
+
+## Type of Change
+
+- [ ] Bug fix
+- [ ] New feature
+- [ ] Documentation update
+- [ ] Refactoring
+
+## Testing
+
+- [ ] Tests pass locally (`pytest tests/ -v`)
+- [ ] New tests added for new functionality
+
+## Checklist
+
+- [ ] Code follows project style (`ruff check src/ tests/`)
+- [ ] Documentation updated if needed
+- [ ] CHANGELOG.md updated
+
+## #126: refactor: share the base of HarremanAnalysis and VisionAnalysis
+**PR:** #126 | **Last activity:** 2026-12-31T15:07:39Z
+**State:** merged | **Author:** @ori-kron-wis | **Comments:** 0 | **Created:** 2026-12-31 | **Labels:** cuda tests | **URL:** https://github.com/YosefLab/scviva-tools/pull/126
+
+Add AnalysisBase (AnnData check, step tracking) and AccessorBase. No change in behavior.
+
+## Description
+
+Brief description of changes and motivation.
+
+## Type of Change
+
+- [ ] Bug fix
+- [ ] New feature
+- [ ] Documentation update
+- [ ] Refactoring
+
+## Testing
+
+- [ ] Tests pass locally (`pytest tests/ -v`)
+- [ ] New tests added for new functionality
+
+## Checklist
+
+- [ ] Code follows project style (`ruff check src/ tests/`)
+- [ ] Documentation updated if needed
+- [ ] CHANGELOG.md updated
+
+## #125: refactor: share save/load of GIMVI and DIAGVI in MultiAnnDataMixin
+**PR:** #125 | **Last activity:** 2026-12-31T14:49:35Z
+**State:** merged | **Author:** @ori-kron-wis | **Comments:** 0 | **Created:** 2026-12-31 | **Labels:** cuda tests | **URL:** https://github.com/YosefLab/scviva-tools/pull/125
+
+- Files saved by earlier versions still load.
+  - fix: DIAGVI.save(save_anndata=False) no longer writes the training data into model.pt.
+  - DIAGVI.save accepts keyword arguments for AnnData.write.
+
+## Description
+
+Brief description of changes and motivation.
+
+## Type of Change
+
+- [ ] Bug fix
+- [ ] New feature
+- [ ] Documentation update
+- [ ] Refactoring
+
+## Testing
+
+- [ ] Tests pass locally (`pytest tests/ -v`)
+- [ ] New tests added for new functionality
+
+## Checklist
+
+- [ ] Code follows project style (`ruff check src/ tests/`)
+- [ ] Documentation updated if needed
+- [ ] CHANGELOG.md updated
+
+## #121: Harreman: test ResolVI communication on the counts; cell type-agnostic posterior combiner
+**PR:** #121 | **Last activity:** 2026-12-31T14:29:44Z
+**State:** merged | **Author:** @oieretxezarreta | **Comments:** 0 | **Created:** 2026-12-31 | **URL:** https://github.com/YosefLab/scviva-tools/pull/121
+
+## Summary
+- **Behaviour change:** `HarremanAnalysis(model=resolvi)` now tests cell-cell communication on the counts (`layer_key`, `adata.X` by default), like every other Harreman step already did. Before, it defaulted to ResolVI's denoised expression. The denoised layer is still attached as `adata.layers["harreman_denoised"]` (for plotting and VISION); choosing it for the non-parametric test now warns, and the parametric test on it still raises. **Results of existing ResolVI analyses will change.**
+- **New:** `compute_cell_communication_posterior`, the cell type-agnostic counterpart of `compute_ct_cell_communication_posterior` (#104). It combines posterior draws with Rubin's rules or the mean statistic. `compute_cell_communication(store_permutations=True)` supports it.
+- resolVI tutorial rerun with the new default.
+
+## Why: benchmark
+MERFISH colon, 127k cells. Transcripts were moved to neighbouring cells and background was added (median 14% / 38% foreign counts per cell); truth is Harreman on the uncorrupted cells.
+- The observed counts beat every ResolVI output (denoised layer, corrected-count mean, corrected-count posterior draws). This held for unsupervised and semi-supervised ResolVI, a 100 µm radius graph and a 10-nearest-neighbour graph, with and without cell types.
+- The denoised layer was the worst input: false-positive rate about 0.3 among null cell-type gene pairs, against 0.002–0.016 on counts.
+- ResolVI's cell-type labels did not beat a standard label transfer fo …
+
+## #119: VISION on ResolVI-corrected counts: remove neighbour spillover before testing signature autocorrelation
+**PR:** #119 | **Last activity:** 2026-12-31T14:11:15Z
+**State:** merged | **Author:** @oieretxezarreta | **Comments:** 0 | **Created:** 2026-12-31 | **Labels:** cuda tests | **URL:** https://github.com/YosefLab/scviva-tools/pull/119
+
+## Summary
+
+Adds ResolVI-corrected counts as an input for VISION. In a benchmark with simulated segmentation spillover, VISION on the raw counts calls the markers of neighbouring cell types as spatially organised within a cell type; the corrected counts remove most of these calls.
+
+## Changes
+
+- **`scviva.model.ResolVI.sample_corrected_counts`**: samples the share of each cell's observed counts that ResolVI attributes to the cell itself (spillover from spatial neighbours and background removed). It returns either expected counts or integer posterior draws, and with `reassign_diffusion=True` it gives diffused counts back to the neighbour they came from. This is the code that was dropped from the ResolVI Harreman PR (`feat/harreman-resolvi-posterior`), where raw counts worked better for Harreman. It is unchanged here and used only by VISION.
+- **`scviva.tools.vision.setup_adata_from_resolvi(adata, model, genes=None, n_samples=0, ...)`**: builds an AnnData for VISION with these layers, all normalized per cell and not log-transformed:
+  - `raw`: the observed counts.
+  - `corrected` (also `X`): the expected corrected counts.
+  - `corrected_draw_<d>`: posterior draws, to run through `compute_signatures_per_group(norm_data_key=[...])` and combine with `summarize_layers`.
+
+  `uns["vision_resolvi"]` records the layer names and settings.
+- **Docs**:
+  - The VISION user guide gains a section, "Inputs from spatial models":
+    - why decoded expression is a poor input (it is smooth, so th …
+
+## #124: feat: add SpatialNicheMixin to run NOLAN from a trained model
+**PR:** #124 | **Last activity:** 2026-12-31T14:01:00Z
+**State:** merged | **Author:** @ori-kron-wis | **Comments:** 0 | **Created:** 2026-12-31 | **Labels:** cuda tests | **URL:** https://github.com/YosefLab/scviva-tools/pull/124
+
+- ResolVI, SCVIVA, DestVI and SpatialStereoscope gain find_niches, predict_niches and plot_niche_composition. They use the latent space, or the cell type proportions for DestVI and Stereoscope.
+  - The methods raise NotImplementedError until NOLAN (#114) is merged.
+
+## Description
+
+Brief description of changes and motivation.
+
+## Type of Change
+
+- [ ] Bug fix
+- [ ] New feature
+- [ ] Documentation update
+- [ ] Refactoring
+
+## Testing
+
+- [ ] Tests pass locally (`pytest tests/ -v`)
+- [ ] New tests added for new functionality
+
+## Checklist
+
+- [ ] Code follows project style (`ruff check src/ tests/`)
+- [ ] Documentation updated if needed
+- [ ] CHANGELOG.md updated
+
+## #123: refactor: one spatial kNN for ResolVI, SCVIVA and compute_neighbors
+**PR:** #123 | **Last activity:** 2026-12-31T13:13:57Z
+**State:** merged | **Author:** @ori-kron-wis | **Comments:** 0 | **Created:** 2026-12-31 | **Labels:** cuda tests | **URL:** https://github.com/YosefLab/scviva-tools/pull/123
+
+## Description
+
+  - Add scviva.utils.spatial_knn: exact nearest neighbors within samples, with
+    scikit-learn or cuML. ResolVI, SCVIVA and SpatialNeighborhoodMixin use it.
+    Neighbors of ResolVI and SCVIVA are unchanged on the CPU, except that a
+    SCVIVA cell sharing its coordinates with another is no longer its own
+    ne …
+
+## #122: fix: from_spatialdata with region, DIAGVI gene check, ResolVI with few neighbors
+**PR:** #122 | **Last activity:** 2026-12-31T12:52:23Z
+**State:** merged | **Author:** @ori-kron-wis | **Comments:** 0 | **Created:** 2026-12-31 | **Labels:** cuda tests | **URL:** https://github.com/YosefLab/scviva-tools/pull/122
+
+- SpatialBaseModel.from_spatialdata always failed with `region`: it registered one copy of the region and built the model from another. setup_spatialdata now returns the AnnData it registered, and from_spatialdata builds the model from it. from_spatialdata also gains `setup_kwargs`, passed to setup_anndata (e.g. {"layer": "counts"}).
+  - DIAGVI.load compared the gene names of the data with themselves, so the mismatch warning was never raised. It now compares them with the names saved with the model.
+  - ResolVI failed on creation with fewer than 6 spatial neighbors. The default distance prior now uses the farthest neighbor in that case; it is unchanged for 6 or more.
+
+## Description
+
+Brief description of changes and motivation.
+
+## Type of Change
+
+- [ ] Bug fix
+- [ ] New feature
+- [ ] Documentation update
+- [ ] Refactoring
+
+## Testing
+
+- [ ] Tests pass locally (`pytest tests/ -v`)
+- [ ] New tests added for new functionality
+
+## Checklist
+
+- [ ] Code follows project style (`ruff check src/ tests/`)
+- [ ] Documentation updated if needed
+- [ ] CHANGELOG.md updated
+
+## #120: fix: train resolVI on panels of fewer than 50 genes
+**PR:** #120 | **Last activity:** 2026-12-31T09:12:00Z
+**State:** merged | **Author:** @ori-kron-wis | **Comments:** 0 | **Created:** 2026-12-31 | **URL:** https://github.com/YosefLab/scviva-tools/pull/120
+
+The default background prior averaged over `n_genes // 50 = 0` genes, giving a NaN Gamma rate in `train()`. It now uses at least one gene. Priors of larger panels are unchanged.
+
+
+Claude-Session: https://claude.ai/code/session_015qucSuV3uE2qAbZYzB9KTs
+
+## Description
+
+Brief description of changes and motivation.
+
+## Type of Change
+
+- [ ] Bug fix
+- [ ] New feature
+- [ ] Documentation update
+- [ ] Refactoring
+
+## Testing
+
+- [ ] Tests pass locally (`pytest tests/ -v`)
+- [ ] New tests added for new functionality
+
+## Checklist
+
+- [ ] Code follows project style (`ruff check src/ tests/`)
+- [ ] Documentation updated if needed
+- [ ] CHANGELOG.md updated
+
+## #113: VISION per cell type from DestVI: signature autocorrelation within each cell type, with a composition control
+**PR:** #113 | **Last activity:** 2026-12-29T14:19:19Z
+**State:** merged | **Author:** @oieretxezarreta | **Comments:** 0 | **Created:** 2026-12-28 | **Labels:** cuda tests | **URL:** https://github.com/YosefLab/scviva-tools/pull/113
+
+## Summary
+
+This PR adds a way to ask, after DestVI deconvolution, *which gene programs are spatially organized within one cell type*. Each (spot, cell type) pair becomes one observation. VISION then tests every signature on a spatial graph built among the spots that contain that cell type.
+
+## New API (`scviva.tools.vision`)
+
+- **`setup_adata_from_destvi(adata, model, ...)`**: one observation per (spot, cell type) whose proportion is above `proportion_threshold` (default 0.05). It stores:
+  - `layers["attributed"]`: the spot counts DestVI attributes to the cell type (posterior mean, normalized).
+  - `layers["attributed_draw_<d>"]`: `n_samples` posterior draws of the same.
+  - `layers["scale"]`: the cell type's decoded expression.
+  - `obsm["gamma"]`: the cell-type latent.
+  - `obsm["proportions"]`: all proportions of the spot.
+
+  Everything is computed in one pass at the posterior mean of the spot latent, so the output is deterministic. With amortized models, `get_proportions` / `get_gamma` / `get_scale_for_ct` sample the latent on every call, so the three would not match each other.
+- **`compute_signatures_per_group(adata, groupby, ...)`**: runs VISION separately for each group (for example each cell type). The graph is built within the group, and within each sample when `sample_key` is given. FDR is computed across groups. Options:
+  - `leakage_obsm_key`: reports the strongest correlation of each score with another cell type's proportion (`leakage_r`, `leakage_with`).
+  - …
+
+## #118: docs: add scvi-tools ecosystem overview page
+**PR:** #118 | **Last activity:** 2026-12-29T13:43:51Z
+**State:** merged | **Author:** @ori-kron-wis | **Comments:** 0 | **Created:** 2026-12-29 | **URL:** https://github.com/YosefLab/scviva-tools/pull/118
+
+## Description
+
+Brief description of changes and motivation.
+
+## Type of Change
+
+- [ ] Bug fix
+- [ ] New feature
+- [ ] Documentation update
+- [ ] Refactoring
+
+## Testing
+
+- [ ] Tests pass locally (`pytest tests/ -v`)
+- [ ] New tests added for new functionality
+
+## Checklist
+
+- [ ] Code follows project style (`ruff check src/ tests/`)
+- [ ] Documentation updated if needed
+- [ ] CHANGELOG.md updated
+
+## #117: ci: require numba>=0.63.0 to avoid incompatible numpy 2.6 pairing.
+**PR:** #117 | **Last activity:** 2026-12-29T11:38:59Z
+**State:** merged | **Author:** @ori-kron-wis | **Comments:** 0 | **Created:** 2026-12-29 | **Labels:** optional tests, cuda tests, private tests | **URL:** https://github.com/YosefLab/scviva-tools/pull/117
+
+Then fix all other packages version
+
+## Description
+
+Brief description of changes and motivation.
+
+## Type of Change
+
+- [ ] Bug fix
+- [ ] New feature
+- [ ] Documentation update
+- [ ] Refactoring
+
+## Testing
+
+- [ ] Tests pass locally (`pytest tests/ -v`)
+- [ ] New tests added for new functionality
+
+## Checklist
+
+- [ ] Code follows project style (`ruff check src/ tests/`)
+- [ ] Documentation updated if needed
+- [ ] CHANGELOG.md updated
+
+## #12: Ori adding starfysh amici
+**PR:** #12 | **Last activity:** 2026-12-28T07:07:12Z
+**State:** closed | **Author:** @ori-kron-wis | **Comments:** 1 | **Created:** 2026-06-01 | **Labels:** cuda tests | **URL:** https://github.com/YosefLab/scviva-tools/pull/12
+
+## Description
+
+Brief description of changes and motivation.
+
+## Type of Change
+
+- [ ] Bug fix
+- [ ] New feature
+- [ ] Documentation update
+- [ ] Refactoring
+
+## Testing
+
+- [ ] Tests pass locally (`pytest tests/ -v`)
+- [ ] New tests added for new functionality
+
+## Checklist
+
+- [ ] Code follows project style (`ruff check src/ tests/`)
+- [ ] Documentation updated if needed
+- [ ] CHANGELOG.md updated
+
+**@ori-kron-wis:** Closing this in favor of separate, model-specific PRs.
+
+This PR bundled two unrelated external models, AMICI and Starfysh, and has fallen far behind `main`. The AMICI wrapper here was also a compact approximation (a single attention head, MSE loss and no interpretation outputs) rather than a port of the published model.
+
+- **AMICI** continues on its own branch from current `main`, as a full port of the [original implementation](https://github.com/azizilab/amici) that is checked numerically against it. A new PR will follow, and we would welcome a review from the AMICI authors.
+- **Starfysh** is not part of that work. The code stays available on the `Ori-adding-starfysh-amici` branch, and can be picked up in its own PR later.
+
+## #111: fix: validate gene_likelihood and dispersion options across models
+**PR:** #111 | **Last activity:** 2026-12-27T13:32:55Z
+**State:** merged | **Author:** @ori-kron-wis | **Comments:** 0 | **Created:** 2026-12-27 | **URL:** https://github.com/YosefLab/scviva-tools/pull/111
+
+fix: validate gene_likelihood in SCVIVA, RESOLVI and GIMVI
+
+ The same problem as scvi-tools#4170:
+
+  - SCVIVA (nicheVAE): `gene_likelihood="negative_binomial"` raised UnboundLocalError in `generative`. Accept it as an alias for "nb" and raise a ValueError for other unsupported values.
+  - RESOLVI: any value other than "poisson" (including "zinb" and typos) was silently treated as NB. Accept "negative_binomial" as an alias and reject everything except "nb"/"poisson".
+  - GIMVI (JVAE): an unknown entry in `generative_distributions` left the reconstruction loss as None and failed later with a TypeError. Validate the entries at construction.
+
+  Add parametrized tests for each.
+
+## Description
+
+Brief description of changes and motivation.
+
+## Type of Change
+
+- [ ] Bug fix
+- [ ] New feature
+- [ ] Documentation update
+- [ ] Refactoring
+
+## Testing
+
+- [ ] Tests pass locally (`pytest tests/ -v`)
+- [ ] New tests added for new functionality
+
+## Checklist
+
+- [ ] Code follows project style (`ruff check src/ tests/`)
+- [ ] Documentation updated if needed
+- [ ] CHANGELOG.md updated
+
+## #110: feat(hub): load scvi-hub models of the spatial models through scviva.hub
+**PR:** #110 | **Last activity:** 2026-12-27T13:25:14Z
+**State:** merged | **Author:** @ori-kron-wis | **Comments:** 0 | **Created:** 2026-12-24 | **Labels:** private tests | **URL:** https://github.com/YosefLab/scviva-tools/pull/110
+
+scvi-tools 1.6 removed the spatial models, so scvi.hub.HubModel can no
+  longer load hub repositories recorded under scvi.model / scvi.external for
+  classes that now live in scviva-tools (e.g. the Tabula Sapiens
+  RNAStereoscope references).
+
+  - Add scviva.hub (imported explicitly, needs the `hub` extra):
+    - HubModel: subclass of scvi.hub.HubModel that loads such a repository with the scviva-tools class of the same name, also from a checkpoint saved by scvi-tools; all other models (e.g. CondSCVI) load as in scvi-tools. Scviva-tools models other than Stereoscope are pushed without a scvi-tools collection.
+    - HubMetadata.from_dir / HubModelCardHelper.from_dir record scviva.model or scviva.external as parent module of an uploaded scviva-tools model.
+    - resolve_model_parent_module.
+  - DestVI.from_rna_model accepts spatial data with a subset of the reference CondSCVI genes, in any order: genes are matched by name and the softmax of the reference decoder is restricted to them (0.1.9 raised a ValueError). match_reference_genes loses its allow_subset argument.
+  - Tests: tests/hub, with an offline test on a checkpoint saved by scvi-tools 1.5.2, internet tests on the trachea references (optional), and a push/pull round trip to the scvi-tools organization (new `private` marker, --private option and "Test (private)" workflow using HF_API_TOKEN).
+  - Docs: API page, hub snippets in the DestVI and Stereoscope tutorials, changelog.
+
+## Description
+
+Brief description of changes …
+
+## #106: fix: run Harreman, VISION and resolVI on Apple Silicon (MPS)
+**PR:** #106 | **Last activity:** 2026-12-24T12:02:38Z
+**State:** merged | **Author:** @ori-kron-wis | **Comments:** 0 | **Created:** 2026-12-20 | **Labels:** cuda tests, macos tests, mps tests, windows tests | **URL:** https://github.com/YosefLab/scviva-tools/pull/106
+
+MPS cannot hold sparse CSR tensors ("Could not run 'new_compressed_tensor'
+  from the 'mps:0' device"), and device="auto" picks MPS on a Mac.
+
+  - scviva.utils._device: to_torch_sparse() moves a scipy matrix to the device as sparse CSR, or as coalesced sparse COO where the device has no CSR support. to_compressed() is the same choice for a torch COO tensor. Support is checked once per device type with a tiny CSR tensor and cached, instead of comparing torch versions, so CSR comes back by itself once torch supports it on MPS. COO supports every sparse op used here on MPS.
+  - Harreman: local autocorrelation and correlation, module scores, and cell communication and interacting cell scores (cell type-aware or not) build their spatial weights with these helpers. All of them failed on MPS before; the results now match CPU to float32 precision. The private _to_torch_csr helper is removed.
+  - VISION: on MPS, signature scoring keeps the expression matrix sparse (COO) instead of making it dense, which could run out of GPU memory on lar
+
+## Description
+
+Brief description of changes and motivation.
+
+## Type of Change
+
+- [ ] Bug fix
+- [ ] New feature
+- [ ] Documentation update
+- [ ] Refactoring
+
+## Testing
+
+- [ ] Tests pass locally (`pytest tests/ -v`)
+- [ ] New tests added for new functionality
+
+## Checklist
+
+- [ ] Code follows project style (`ruff check src/ tests/`)
+- [ ] Documentation updated if needed
+- [ ] CHANGELOG.md updated
+
+## #8: feat: Graph dataloader in scviva-tools
+**PR:** #8 | **Last activity:** 2026-12-24T11:37:13Z
+**State:** open | **Author:** @ori-kron-wis | **Comments:** 0 | **Created:** 2026-05-06 | **URL:** https://github.com/YosefLab/scviva-tools/pull/8
+
+## Description
+
+Brief description of changes and motivation.
+
+## Type of Change
+
+- [ ] Bug fix
+- [ ] New feature
+- [ ] Documentation update
+- [ ] Refactoring
+
+## Testing
+
+- [ ] Tests pass locally (`pytest tests/ -v`)
+- [ ] New tests added for new functionality
+
+## Checklist
+
+- [ ] Code follows project style (`ruff check src/ tests/`)
+- [ ] Documentation updated if needed
+- [ ] CHANGELOG.md updated
+
+## #109: ci: cut test job time by caching numba JIT and trimming slow tests
+**PR:** #109 | **Last activity:** 2026-12-22T12:05:52Z
+**State:** merged | **Author:** @ori-kron-wis | **Comments:** 0 | **Created:** 2026-12-22 | **Labels:** cuda tests | **URL:** https://github.com/YosefLab/scviva-tools/pull/109
+
+The integration test job had grown to ~9 minutes. Per-test timings
+  rebuilt from the CI log showed most of it in a handful of places:
+  one-time numba JIT compilation under coverage tracing, tests that
+  start a fresh interpreter per case, and importance sampling over
+  more cells and groups than the assertions need.
+
+  Workflow (test.yaml):
+  - Cache numba's compiled output between runs, keyed on the same files as the uv cache.
+  - Use coverage's sys.monitoring core (COVERAGE_CORE=sysmon), w
+
+## Description
+
+Brief description of changes and motivation.
+
+## Type of Change
+
+- [ ] Bug fix
+- [ ] New feature
+- [ ] Documentation update
+- [ ] Refactoring
+
+## Testing
+
+- [ ] Tests pass locally (`pytest tests/ -v`)
+- [ ] New tests added for new functionality
+
+## Checklist
+
+- [ ] Code follows project style (`ruff check src/ tests/`)
+- [ ] Documentation updated if needed
+- [ ] CHANGELOG.md updated
+
+## #99: ci: v0.2.0: support for python 3.15
+**PR:** #99 | **Last activity:** 2026-12-20T16:34:57Z
+**State:** open | **Author:** @ori-kron-wis | **Comments:** 0 | **Created:** 2026-12-08 | **URL:** https://github.com/YosefLab/scviva-tools/pull/99
+
+## Description
+
+Brief description of changes and motivation.
+
+## Type of Change
+
+- [ ] Bug fix
+- [ ] New feature
+- [ ] Documentation update
+- [ ] Refactoring
+
+## Testing
+
+- [ ] Tests pass locally (`pytest tests/ -v`)
+- [ ] New tests added for new functionality
+
+## Checklist
+
+- [ ] Code follows project style (`ruff check src/ tests/`)
+- [ ] Documentation updated if needed
+- [ ] CHANGELOG.md updated
+
+## #104: feat(harreman): DestVI posterior sampling for cell type-aware communication on deconvolved data
+**PR:** #104 | **Last activity:** 2026-12-20T16:05:33Z
+**State:** merged | **Author:** @oieretxezarreta | **Comments:** 0 | **Created:** 2026-12-19 | **URL:** https://github.com/YosefLab/scviva-tools/pull/104
+
+## Harreman on deconvolved data: DestVI posterior draws and a spot-level neighbour graph
+
+### What changes
+- **`DestVI.sample_expression_for_ct`**: draws the counts of each spot attributed to each cell type from the model's posterior: a multinomial split of the observed counts, plus the spot latent when `n_latent_amortization` is set. Its mean is what `get_expression_for_ct` returns.
+- **`harreman.pp.setup_deconv_adata_from_destvi`**: builds the deconvolved AnnData straight from a trained DestVI model. There is one observation per (spot, cell type) with proportion above a threshold (0.05 by default). The posterior mean goes in `X` and the posterior draws in `layers["posterior_draw_<d>"]`, so the manual steps of the DestVI + Harreman tutorial are no longer needed.
+- **`harreman.tl.compute_ct_cell_communication_posterior`**: runs the cell type-aware test on every draw with the same permutations. It combines the draws with Rubin's rules (default), or as an exact permutation test of the draw-averaged score (`combine="mean_statistic"`).
+- **Neighbour graph for deconvolved data (behaviour change):** neighbours are now searched among the spots, and each spot edge connects all observations of the two spots, so `n_neighbors` counts neighbouring spots. Before, the search ran on the observations, and observations from the same spot (identical coordinates) took up the slots. On Visium colon, each observation reached 2.7 neighbouring spots instead of 5, and 351 of 7,356 reached none. `com …
+
+## #102: fix(harreman): ct-aware parametric null uses the permutation null's mean and variance
+**PR:** #102 | **Last activity:** 2026-12-20T15:41:37Z
+**State:** merged | **Author:** @oieretxezarreta | **Comments:** 0 | **Created:** 2026-12-19 | **URL:** https://github.com/YosefLab/scviva-tools/pull/102
+
+## Description
+
+The parametric test of `compute_ct_cell_communication` with the default null (`fix_ct=None`) used `EG = 0` and `EG2 = Σw²`. That is right only if the standardised values have mean 0 and variance 1 within each cell type. The per-cell-type models don't give that. The bernoulli model (Laplace-smoothed library-size bins, unweighted logit fit) is the worst: on Slide-seq lung the within-type means of the standardised values are about −0.1 (5th percentile −0.64), against about −0.01 for the per-sample fit the ct-agnostic tests use.
+
+The null mean of a score is then `ā·b̄·Σw`. Against an SD of `√Σw²`, that grows like √(number of edges). On Slide-seq lung (Fig S2 of the paper, radius-100 graph, about 71 neighbours) the permutation null sat 1.6–2.2 parametric SDs above 0. The z-test called 46% of the gene-pair tests significant, against 10% for the permutation test (Spearman of −log10 p: 0.27). The ct-agnostic tests in the same figure agree (Spearman 0.92–0.99), and so does ct-aware CCC on Visium colon (danb, 5-NN).
+
+### Change
+
+The default branch now uses the moments of its own permutation null (cells permuted within each cell type), computed from:
+- the within-type means, variances and covariances of the gene-pair sides;
+- the row and column sums of each cell-type-pair block of the weights.
+
+```
+S − ā b̄ W = ā Σ_j c_j b̃_j + b̄ Σ_i r_i ã_i + Σ_ij w_ij ã_i b̃_j      (uncorrelated for t ≠ u)
+EG  = ā b̄ W
+Var = ā² s_u(b) Γc + b̄² s_t(a) Γr + v_t(a) v_u(b) B
+```
+
+- `Γc`, …
+
+## #103: fix(deps): pin torch below 2.16 (pyro-ppl calls the removed torch.jit.script)
+**PR:** #103 | **Last activity:** 2026-12-20T15:35:50Z
+**State:** closed | **Author:** @oieretxezarreta | **Comments:** 2 | **Created:** 2026-12-19 | **URL:** https://github.com/YosefLab/scviva-tools/pull/103
+
+## Description
+
+torch 2.16.0 (released 2026-12-17) removed `torch.jit.script`. pyro-ppl 1.9.2, the latest release, still calls it when it is imported:
+
+```
+pyro/distributions/util.py:184
+    getattr(torch.jit, "_script_if_tracing", torch.jit.script),
+E   AttributeError: module 'torch.jit' has no attribute 'script'. Did you mean: '_script'?
+```
+
+`import scviva` imports pyro, so every test fails at collection and pytest exits with code 4. The **Test** workflow has failed on `main` since the scheduled run of 2026-12-18; the same commit, 34e1bb3, passed on 2026-12-17. Every open PR is red for the same reason (e.g. #102). The **Check Build** docs job imports scviva too.
+
+This pins `torch>=2,<2.16` until pyro supports torch 2.16. pyro's `dev` branch still calls `torch.jit.script` at import.
+
+## Type of Change
+
+- [x] Bug fix
+- [ ] New feature
+- [ ] Documentation update
+- [ ] Refactoring
+
+## Testing
+
+- [x] Reproduced the CI failure locally with CI's own command (`uvx hatch run hatch-test.py3.12:run-cov`): exit code 4, with the traceback above, on torch 2.16.0.
+- [x] With torch 2.15.0 in the same environment, scviva imports and `pytest tests/tools/harreman` passes (328 passed, 17 skipped). The rest of the suite will run in CI on this PR.
+- [x] `uv pip compile pyproject.toml` with the pin resolves to torch 2.15.0, pyro-ppl 1.9.2, scvi-tools 1.5.3, lightning 2.6.6.
+- [ ] New tests added (not applicable)
+
+## Checklist
+
+- [x] Code follows project style (pre-commit hooks pass)
+- [x] Docume …
+
+**@ori-kron-wis:** See: https://github.com/pyro-ppl/pyro/pull/3532
+But we cant pin down torch always as a solution of this.
+
+**@ori-kron-wis:** duplicate of the refactor made in: https://github.com/YosefLab/scviva-tools/pull/105
+
+## #105: refactor:  Prepare for scvi-tools 1.6 and torch 2.16
+**PR:** #105 | **Last activity:** 2026-12-20T15:26:48Z
+**State:** merged | **Author:** @ori-kron-wis | **Comments:** 0 | **Created:** 2026-12-20 | **URL:** https://github.com/YosefLab/scviva-tools/pull/105
+
+- Upstream regression tests: skip at module level when
+
+## Description
+
+Brief description of changes and motivation.
+
+## Type of Change
+
+- [ ] Bug fix
+- [ ] New feature
+- [ ] Documentation update
+- [ ] Refactoring
+
+## Testing
+
+- [ ] Tests pass locally (`pytest tests/ -v`)
+- [ ] New tests added for new functionality
+
+## Checklist
+
+- [ ] Code follows project style (`ruff check src/ tests/`)
+- [ ] Documentation updated if needed
+- [ ] CHANGELOG.md updated
+
+## #95: perf: ver 0.2.x: several performance updates
+**PR:** #95 | **Last activity:** 2026-12-08T12:14:41Z
+**State:** merged | **Author:** @ori-kron-wis | **Comments:** 0 | **Created:** 2026-12-01 | **Labels:** optional tests, cuda tests | **URL:** https://github.com/YosefLab/scviva-tools/pull/95
+
+## Description
+
+Brief description of changes and motivation.
+
+## Type of Change
+
+- [ ] Bug fix
+- [ ] New feature
+- [ ] Documentation update
+- [ ] Refactoring
+
+## Testing
+
+- [ ] Tests pass locally (`pytest tests/ -v`)
+- [ ] New tests added for new functionality
+
+## Checklist
+
+- [ ] Code follows project style (`ruff check src/ tests/`)
+- [ ] Documentation updated if needed
+- [ ] CHANGELOG.md updated
+
+## #98: fix(harreman): heterodimer direction codes; feat: transporter database supplied by the user
+**PR:** #98 | **Last activity:** 2026-12-08T09:28:05Z
+**State:** merged | **Author:** @oieretxezarreta | **Comments:** 0 | **Created:** 2026-12-08 | **URL:** https://github.com/YosefLab/scviva-tools/pull/98
+
+## Description
+
+Two Harreman changes, one commit each.
+
+**1. Fix: `compute_gene_pairs` crashed on heterodimers with mixed direction codes** (941c0b3)
+
+With `database="transporter"` and `use_directionality=True`, HarremanDB v2 gives SLC3A1/SLC7A9 different direction codes for L-lysine (SLC3A1 import+export, SLC7A9 import) and L-ornithine (the other way round). `extract_val()` returned a list for such a complex, and `compute_gene_pairs` failed with `ValueError: The truth value of an array with more than one element is ambiguous`. In HarremanDB v1 every gene was bidirectional, so this never happened.
+
+A new helper, `_complex_direction_code`, gives each complex one code from the nonzero codes of its subunits:
+
+- a single code: that code;
+- import or export together with import+export: the specific direction;
+- import together with export: import+export.
+
+SLC3A1/SLC7A9 is therefore an importer for L-lysine and L-ornithine, in mouse and human. Letting the SLC7 light chain set the direction would instead make L-ornithine import+export, because there the light chain is the subunit coded import+export. No other code path assumed one code per complex: the cell-type checks only test gene membership, and `build_transporter_matrix` works gene by gene.
+
+**2. Feature: transporter database supplied by the user** (1623b2d)
+
+`HarremanAnalysis.setup`, `extract_interaction_db` and `extract_transporter_info` take two new arguments:
+
+- `transporter_db`: a DataFrame or the path to a CSV file in the …
+
+## #96: fix(harreman): deterministic gene-pair order in compute_gene_pairs
+**PR:** #96 | **Last activity:** 2026-12-06T08:38:05Z
+**State:** merged | **Author:** @oieretxezarreta | **Comments:** 0 | **Created:** 2026-12-04 | **URL:** https://github.com/YosefLab/scviva-tools/pull/96
+
+## Description
+
+The transporter / receptor bubble plot in the Harreman tutorial (Visium colon) changed its gene order from run to run. In `compute_gene_pairs`, transporter gene pairs were built from a Python `set`. A set of strings is iterated in an order that depends on `PYTHONHASHSEED`, which is random in every new kernel. So the order of `uns["gene_pairs"]` and `uns["gene_pairs_per_metabolite"]` changed between runs, and with it the axis order of the tutorial plot.
+
+This PR removes duplicate pairs with `dict.fromkeys` instead, which keeps the database gene order. This applies to both the standard and cell-type-specific modes.
+
+## Type of Change
+
+- [x] Bug fix
+- [ ] New feature
+- [ ] Documentation update
+- [ ] Refactoring
+
+## Testing
+
+- [x] Tests pass locally (`pytest tests/tools/harreman`: 288 passed, 11 skipped)
+- [x] New tests added: `tests/tools/harreman/test_gene_pairs_order.py`
+  - It checks that pairs follow database order in both modes.
+  - It runs `compute_gene_pairs` in subprocesses with four different `PYTHONHASHSEED` values and checks they give the same output.
+  - All three tests fail on the previous code (4 seeds gave 4 different orders).
+
+## Checklist
+
+- [x] Code follows project style (pre-commit / ruff pass)
+- [ ] Documentation updated if needed (not needed)
+- [x] CHANGELOG.md updated
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
+
+## #80: DiagVI: LogitNorm classification loss (new default)
+**PR:** #80 | **Last activity:** 2026-12-03T07:05:10Z
+**State:** merged | **Author:** @WinterHannah | **Comments:** 1 | **Created:** 2026-11-26 | **URL:** https://github.com/YosefLab/scviva-tools/pull/80
+
+## Description
+
+**Behaviour change:** models trained with the new default differ from earlier releases. Pass `classification_loss="ce"` to reproduce previous training.
+
+## Type of Change
+
+- [x ] Bug fix
+- [x ] New feature
+- [ ] Documentation update
+- [ ] Refactoring
+
+## Testing
+
+- [ ] Tests pass locally (`pytest tests/ -v`)
+- [x ] New tests added for new functionality
+
+## Checklist
+
+- [ ] Code follows project style (`ruff check src/ tests/`)
+- [ ] Documentation updated if needed
+- [x ] CHANGELOG.md updated
+
+**@ori-kron-wis:** @WinterHannah is this PR ready to be merged?
+
+## #94: fix(harreman,vision): ICS permutation OOM, public API bugs, dead code
+**PR:** #94 | **Last activity:** 2026-12-01T15:34:31Z
+**State:** merged | **Author:** @ori-kron-wis | **Comments:** 0 | **Created:** 2026-12-01 | **Labels:** cuda tests | **URL:** https://github.com/YosefLab/scviva-tools/pull/94
+
+Non-parametric compute_interacting_cell_scores ran out of GPU memory on
+  real data: it held four cells x gene pairs x M permutation-score tensors
+  on the device (7 GiB each in the ResolVI tutorial) and copied them to
+  uns. The loop now keeps only per-cell exceedance counts and runs two
+  sparse products per permutation instead of four. Scores, p-values and
+  FDRs are bit-identical on CPU and CUDA; the unread perm_cs_a/perm_cs_b
+  entries of uns["interacting_cell_results"]["np"] are no longer stored.
+  At 30k cells, 60 pairs, M=1000: GPU OOM -> 2.6 s / 0.33 GB; CPU 99 s /
+  51 GB -> 53 s / 0.3 GB.
+
+  Public API fixes:
+  - plot_vision_de_results read uns keys nothing writes; it now plots the tables stored by compute_differential_expression.
+  - plot_ct_interacting_cell_scores(deconv_adata=...) raised KeyError; the deconvolved rows are summed per spot and adata is left unmodified.
+  - compute_interaction_module_correlation(only_sig_values=True) crashed; each interaction is correlated over its significant cells.
+  - figsize was ignored in both interacting-cell-score plots.
+  - compute_local_autocorrelation(accelerator=...) was silently ignored; it now emits a FutureWarning.
+  - uns["cor_method"] was shared by two analyses; each stores its own key.
+
+  Tests:
+  - Pin test_calculate_module_scores and the super-module score test to CPU: they compared a device="auto" result exactly with a CPU reference and failed on CUDA runners.
+  - Add regression tests for the fixes above.
+  - Re …
 
 ## #91: HarremanDB: add GEM-derived transporters, clean up entries, optional directionality
-**PR:** #91 | **Last activity:** 2026-11-30T17:14:39Z
-**State:** open | **Author:** @oieretxezarreta | **Comments:** 0 | **Created:** 2026-11-30 | **URL:** https://github.com/YosefLab/scviva-tools/pull/91
+**PR:** #91 | **Last activity:** 2026-12-01T11:50:55Z
+**State:** merged | **Author:** @oieretxezarreta | **Comments:** 0 | **Created:** 2026-11-30 | **URL:** https://github.com/YosefLab/scviva-tools/pull/91
 
 ## Summary
 
@@ -23,8 +989,8 @@ The new files are loaded from a versioned folder, `HarremanDB/v2/`. The current 
 | `Heterodimer_info_human.csv` (copy of the current file) | `e2e5f53a0 …
 
 ## #82: fix(tools): Harreman and VISION fixes, pandas 3 compatibility; 0.1.9
-**PR:** #82 | **Last activity:** 2026-11-30T16:53:24Z
-**State:** open | **Author:** @ori-kron-wis | **Comments:** 1 | **Created:** 2026-11-26 | **URL:** https://github.com/YosefLab/scviva-tools/pull/82
+**PR:** #82 | **Last activity:** 2026-12-01T07:28:37Z
+**State:** merged | **Author:** @ori-kron-wis | **Comments:** 1 | **Created:** 2026-11-26 | **URL:** https://github.com/YosefLab/scviva-tools/pull/82
 
 - HarremanAnalysis(adata, model=resolvi) uses the denoised layer as layer_key in all steps when none is given; document that the layer is normalized expression and needs test="non-parametric".
   - filter_genes() warns when no filter is enabled (defaults unchanged).
@@ -63,32 +1029,6 @@ filter_genes: the danb autocorrelation filter gives Z ~ 0 on it and drops every 
 Hotspot: compute_local_autocorrelation stored uns["layer_key"] = "harreman_denoised", so local correlation, modules and module scores ran count models on it;
 compute_gene_pairs: same all-positive expression filter;
 the default flow (compute_cell_communication(test="both"), then select_significant_interactions(test="parametric")) selected nothing and raised no error, because the parametr …
-
-## #12: Ori adding starfysh amici
-**PR:** #12 | **Last activity:** 2026-11-30T13:14:48Z
-**State:** open | **Author:** @ori-kron-wis | **Comments:** 0 | **Created:** 2026-06-01 | **Labels:** cuda tests | **URL:** https://github.com/YosefLab/scviva-tools/pull/12
-
-## Description
-
-Brief description of changes and motivation.
-
-## Type of Change
-
-- [ ] Bug fix
-- [ ] New feature
-- [ ] Documentation update
-- [ ] Refactoring
-
-## Testing
-
-- [ ] Tests pass locally (`pytest tests/ -v`)
-- [ ] New tests added for new functionality
-
-## Checklist
-
-- [ ] Code follows project style (`ruff check src/ tests/`)
-- [ ] Documentation updated if needed
-- [ ] CHANGELOG.md updated
 
 ## #89: Harreman/VISION cleanup for #82: bugs, docs that contradict the code, tests, dead code
 **PR:** #89 | **Last activity:** 2026-11-30T12:50:03Z
@@ -239,34 +1179,6 @@ Fix: every CSR × dense product in Hotspot goes through a small _spmm helper, wh
 
 Tests: tests/tools/harreman/test_spmm_split.py lowers the threshold to force the split path. It checks the helper against a single product, and checks autocorrelation and pairwise Z-scores (danb and bernoulli) against the unsplit run.
 
-## #80: DiagVI: LogitNorm classification loss (new default)
-**PR:** #80 | **Last activity:** 2026-11-29T11:24:18Z
-**State:** open | **Author:** @WinterHannah | **Comments:** 1 | **Created:** 2026-11-26 | **URL:** https://github.com/YosefLab/scviva-tools/pull/80
-
-## Description
-
-**Behaviour change:** models trained with the new default differ from earlier releases. Pass `classification_loss="ce"` to reproduce previous training.
-
-## Type of Change
-
-- [x ] Bug fix
-- [x ] New feature
-- [ ] Documentation update
-- [ ] Refactoring
-
-## Testing
-
-- [ ] Tests pass locally (`pytest tests/ -v`)
-- [x ] New tests added for new functionality
-
-## Checklist
-
-- [ ] Code follows project style (`ruff check src/ tests/`)
-- [ ] Documentation updated if needed
-- [x ] CHANGELOG.md updated
-
-**@ori-kron-wis:** @WinterHannah is this PR ready to be merged?
-
 ## #77: fix: batching + csr hotspot
 **PR:** #77 | **Last activity:** 2026-11-29T08:40:12Z
 **State:** merged | **Author:** @ilan-gold | **Comments:** 4 | **Created:** 2026-11-23 | **URL:** https://github.com/YosefLab/scviva-tools/pull/77
@@ -329,32 +1241,6 @@ SpatialStereoscope.from_rna_model now accepts spatial data whose genes
   - add scviva.utils.match_reference_genes
   - add tests for subset, unknown genes and gene mismatch
   - update CHANGELOG
-
-## Description
-
-Brief description of changes and motivation.
-
-## Type of Change
-
-- [ ] Bug fix
-- [ ] New feature
-- [ ] Documentation update
-- [ ] Refactoring
-
-## Testing
-
-- [ ] Tests pass locally (`pytest tests/ -v`)
-- [ ] New tests added for new functionality
-
-## Checklist
-
-- [ ] Code follows project style (`ruff check src/ tests/`)
-- [ ] Documentation updated if needed
-- [ ] CHANGELOG.md updated
-
-## #31: feat: CSDE
-**PR:** #31 | **Last activity:** 2026-11-19T14:22:29Z
-**State:** open | **Author:** @ori-kron-wis | **Comments:** 0 | **Created:** 2026-07-28 | **Labels:** cuda tests | **URL:** https://github.com/YosefLab/scviva-tools/pull/31
 
 ## Description
 
@@ -1209,32 +2095,6 @@ Brief description of changes and motivation.
 ## #13: feat: generalize ResolVIPredictiveMixin → SpatialPredictiveMixin; add SCVIVA predictive tests and DE tests
 **PR:** #13 | **Last activity:** 2026-07-02T07:49:03Z
 **State:** merged | **Author:** @ori-kron-wis | **Comments:** 0 | **Created:** 2026-06-07 | **URL:** https://github.com/YosefLab/scviva-tools/pull/13
-
-## Description
-
-Brief description of changes and motivation.
-
-## Type of Change
-
-- [ ] Bug fix
-- [ ] New feature
-- [ ] Documentation update
-- [ ] Refactoring
-
-## Testing
-
-- [ ] Tests pass locally (`pytest tests/ -v`)
-- [ ] New tests added for new functionality
-
-## Checklist
-
-- [ ] Code follows project style (`ruff check src/ tests/`)
-- [ ] Documentation updated if needed
-- [ ] CHANGELOG.md updated
-
-## #8: feat: Graph dataloader in scviva-tools
-**PR:** #8 | **Last activity:** 2026-05-28T08:46:02Z
-**State:** open | **Author:** @ori-kron-wis | **Comments:** 0 | **Created:** 2026-05-06 | **URL:** https://github.com/YosefLab/scviva-tools/pull/8
 
 ## Description
 

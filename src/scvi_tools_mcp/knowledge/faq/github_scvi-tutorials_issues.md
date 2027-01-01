@@ -1,6 +1,6 @@
 # scverse/scvi-tutorials GitHub Issues Q&A
 
-35 issues (open and closed, bots excluded) from scverse/scvi-tutorials with activity in the last 3 years, most recently active first. This snapshot accumulates across refreshes; issues are only removed once they age out of that window.
+32 issues (open and closed, bots excluded) from scverse/scvi-tutorials with activity in the last 3 years, most recently active first. This snapshot accumulates across refreshes; issues are only removed once they age out of that window.
 
 ## #273: Switch from using scrublet package to scanpy version
 **Issue:** #273 | **Last activity:** 2026-07-28T06:43:50Z
@@ -784,98 +784,3 @@ Thanks very much!
 ## #92: Write a CI workflow to ensure that notebooks only have one # level heading
 **Issue:** #92 | **Last activity:** 2024-01-22T19:50:17Z
 **State:** closed | **Author:** @adamgayoso | **Comments:** 0 | **Created:** 2023-01-13 | **URL:** https://github.com/scverse/scvi-tutorials/issues/92
-
-## #209: Release 1.1.0-rc.1
-**Issue:** #209 | **Last activity:** 2023-12-07T22:57:20Z
-**State:** closed | **Author:** @martinkim0 | **Comments:** 1 | **Created:** 2023-12-07 | **Labels:** releases | **URL:** https://github.com/scverse/scvi-tutorials/issues/209
-
-### atac
-
-- [x] PeakVI #165
-- [x] PoissonVI #179
-- [x] scbasset_batch #166
-- [ ] scbasset https://github.com/scverse/scvi-tutorials/actions/runs/7133507513
-
-### dev
-
-- [x] data_tutorial #180
-- [x] model_user_guide #167
-- [x] module_user_guide #168
-
-### hub
-
-- [x] minification #169
-- [ ] scvi_hub_intro_and_download #174
-- [x] scvi_hub_upload_and_large_files #170
-
-### multimodal
-
-- [x] cite_scrna_integration_w_totalVI #171
-- [x] MultVI_tutorial #172
-- [x] totalVI_reference_mapping #175
-- [x] totalVI #176
-
-### quick_start
-
-- [x] api_overview #177
-- [x] data_loading #178
-
-### scrna
-
-- [x] amortized_lda #181
-- [x] AutoZI_tutorial #182
-- [x] cellassign_tutorial #190
-- [x] contrastiveVI_tutorial #204
-- [x] harmonization #186
-- [x] linear_decoder #183
-- [x] query_hlca_knn #184
-- [ ] scarches_scvi_tools https://github.com/scverse/scvi-tutorials/actions/runs/7133671731/job/19426842721
-- [x] scVI_DE_worm #185
-- [x] seed_labeling #187
-- [x] tabula_muris #189
-
-### spatial
-
-- [ ] cell2location_lymph_node_spatial_tutorial https://github.com/scverse/scvi-tutorials/actions/runs/7122671576/job/19394075468
-- [ ] DestVI_tutorial https://github.com/scverse/scvi-tutorials/actions/runs/7122672392/job/19394077690
-- [x] gimvi_tutorial #199
-- [x] stereoscope_heart_LV_tutorial #197
-- [ ] tangram_scvi_tools https://github.com/scverse/scvi-tutorials/actions/runs/7122675417/job/19394086030
-
-### tuning
-
-- [x] autotune_new_mod …
-
-**@martinkim0:** Remaining tutorials will be fixed and rerun for either 1.1.0-rc.2 or 1.1.0
-
-## #132: Remove `use_gpu` in tutorials
-**Issue:** #132 | **Last activity:** 2023-12-07T19:54:40Z
-**State:** closed | **Author:** @martinkim0 | **Comments:** 0 | **Created:** 2023-07-07 | **Labels:** enhancement | **URL:** https://github.com/scverse/scvi-tutorials/issues/132
-
-## #123: Rerun scanvi tutorials that use subsampling
-**Issue:** #123 | **Last activity:** 2023-12-07T19:53:29Z
-**State:** closed | **Author:** @martinkim0 | **Comments:** 0 | **Created:** 2023-05-25 | **Labels:** bug | **URL:** https://github.com/scverse/scvi-tutorials/issues/123
-
-<!-- Describe the bug -->
-
-[TEXT HERE]
-
-<!-- To reproduce -->
-
-```python
-# Your code here
-```
-
-<!-- Put your Error output in this code block (if applicable, else delete the block): -->
-
-```pytb
-[Paste the error output produced by the above code here]
-```
-
-#### Versions:
-
-<!-- Output of scvi.__version__ -->
-
-> VERSION
-
-<!-- Relevant screenshots -->
