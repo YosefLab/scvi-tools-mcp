@@ -1,17 +1,9 @@
 # scverse/scvi-tutorials GitHub Pull Requests
 
-130 pull requests (open, closed and merged, bots excluded) from scverse/scvi-tutorials with activity in the last 3 years, most recently active first. This snapshot accumulates across refreshes; PRs are only removed once they age out of that window.
+126 pull requests (open, closed and merged, bots excluded) from scverse/scvi-tutorials with activity in the last 3 years, most recently active first. This snapshot accumulates across refreshes; PRs are only removed once they age out of that window.
 
-## #582: style: switch to panache markdown formatting
-**PR:** #582 | **Last activity:** 2026-11-12T17:46:06Z
-**State:** merged | **Author:** @flying-sheep | **Comments:** 0 | **Created:** 2026-11-12 | **URL:** https://github.com/scverse/scvi-tutorials/pull/582
-
-## #583: ci: switch from pre-commit.ci to autofix.ci
-**PR:** #583 | **Last activity:** 2026-11-12T16:32:21Z
-**State:** merged | **Author:** @flying-sheep | **Comments:** 0 | **Created:** 2026-11-12 | **URL:** https://github.com/scverse/scvi-tutorials/pull/583
-
-## #578: Update the default python version and add py 3.15
-**PR:** #578 | **Last activity:** 2026-11-10T11:33:33Z
+## #578: v1.6.x: Update the default python version and add py 3.15
+**PR:** #578 | **Last activity:** 2026-12-20T16:30:07Z
 **State:** open | **Author:** @ori-kron-wis | **Comments:** 3 | **Created:** 2026-10-26 | **URL:** https://github.com/scverse/scvi-tutorials/pull/578
 
 ## Formatting
@@ -34,6 +26,267 @@
 **@ori-kron-wis on `.github/workflows/run_linux_cuda.yml`:** Will fix it.
 
 **@ori-kron-wis on `.github/workflows/run_linux_cuda.yml`:** Same like in above
+
+## #640: update all tutorials with 'sc.settings.n_jobs = -1'
+**PR:** #640 | **Last activity:** 2026-12-08T13:35:15Z
+**State:** merged | **Author:** @ori-kron-wis | **Comments:** 0 | **Created:** 2026-12-08 | **URL:** https://github.com/scverse/scvi-tutorials/pull/640
+
+## Formatting
+
+- [ ] My tutorial has only one top-level (`#`) header
+
+## Reproducibility
+
+- [ ] My tutorial works on Google Colab
+- [ ] My tutorial sets `scvi.settings.seed = 0` at the beginning of the notebook
+- [ ] My tutorial has been run and includes outputs (e.g. plots, tables)
+
+## Other
+
+- [ ] Counts and normalized data should co-exist in the datasets, see the [API overview](https://docs.scvi-tools.org/en/stable/tutorials/notebooks/api_overview.html) for an example
+- [ ] For scRNA-seq data, normalization should be counts per median library size and then log1p transformed -- if not, a reason should be given
+
+## #557: Refactor [WIP]: v1.6.x: Removed the spatial folder from scvi-tutorials in v1.6
+**PR:** #557 | **Last activity:** 2026-12-08T12:13:36Z
+**State:** merged | **Author:** @ori-kron-wis | **Comments:** 0 | **Created:** 2026-07-09 | **URL:** https://github.com/scverse/scvi-tutorials/pull/557
+
+## Formatting
+
+- [ ] My tutorial has only one top-level (`#`) header
+
+## Reproducibility
+
+- [ ] My tutorial works on Google Colab
+- [ ] My tutorial sets `scvi.settings.seed = 0` at the beginning of the notebook
+- [ ] My tutorial has been run and includes outputs (e.g. plots, tables)
+
+## Other
+
+- [ ] Counts and normalized data should co-exist in the datasets, see the [API overview](https://docs.scvi-tools.org/en/stable/tutorials/notebooks/api_overview.html) for an example
+- [ ] For scRNA-seq data, normalization should be counts per median library size and then log1p transformed -- if not, a reason should be given
+
+## #637: Fix tutorials ci compat 10
+**PR:** #637 | **Last activity:** 2026-12-07T08:11:18Z
+**State:** merged | **Author:** @ori-kron-wis | **Comments:** 0 | **Created:** 2026-12-07 | **URL:** https://github.com/scverse/scvi-tutorials/pull/637
+
+## Formatting
+
+- [ ] My tutorial has only one top-level (`#`) header
+
+## Reproducibility
+
+- [ ] My tutorial works on Google Colab
+- [ ] My tutorial sets `scvi.settings.seed = 0` at the beginning of the notebook
+- [ ] My tutorial has been run and includes outputs (e.g. plots, tables)
+
+## Other
+
+- [ ] Counts and normalized data should co-exist in the datasets, see the [API overview](https://docs.scvi-tools.org/en/stable/tutorials/notebooks/api_overview.html) for an example
+- [ ] For scRNA-seq data, normalization should be counts per median library size and then log1p transformed -- if not, a reason should be given
+
+## #636: Fix velovi tutorial for pandas 3 Series indexing
+**PR:** #636 | **Last activity:** 2026-12-06T14:04:23Z
+**State:** merged | **Author:** @ori-kron-wis | **Comments:** 0 | **Created:** 2026-12-06 | **URL:** https://github.com/scverse/scvi-tutorials/pull/636
+
+## Formatting
+
+- [ ] My tutorial has only one top-level (`#`) header
+
+## Reproducibility
+
+- [ ] My tutorial works on Google Colab
+- [ ] My tutorial sets `scvi.settings.seed = 0` at the beginning of the notebook
+- [ ] My tutorial has been run and includes outputs (e.g. plots, tables)
+
+## Other
+
+- [ ] Counts and normalized data should co-exist in the datasets, see the [API overview](https://docs.scvi-tools.org/en/stable/tutorials/notebooks/api_overview.html) for an example
+- [ ] For scRNA-seq data, normalization should be counts per median library size and then log1p transformed -- if not, a reason should be given
+
+## #635: Fix interpretability, velovi and lamin
+**PR:** #635 | **Last activity:** 2026-12-06T13:21:29Z
+**State:** merged | **Author:** @ori-kron-wis | **Comments:** 0 | **Created:** 2026-12-06 | **URL:** https://github.com/scverse/scvi-tutorials/pull/635
+
+tutorials for scvi-tools IG columns, scanpy 1.13 and anndata 0.13
+
+## Formatting
+
+- [ ] My tutorial has only one top-level (`#`) header
+
+## Reproducibility
+
+- [ ] My tutorial works on Google Colab
+- [ ] My tutorial sets `scvi.settings.seed = 0` at the beginning of the notebook
+- [ ] My tutorial has been run and includes outputs (e.g. plots, tables)
+
+## Other
+
+- [ ] Counts and normalized data should co-exist in the datasets, see the [API overview](https://docs.scvi-tools.org/en/stable/tutorials/notebooks/api_overview.html) for an example
+- [ ] For scRNA-seq data, normalization should be counts per median library size and then log1p transformed -- if not, a reason should be given
+
+## #630: Fix AutoZI and velovi tutorials; bound tutorial runtime in CI
+**PR:** #630 | **Last activity:** 2026-12-06T08:18:41Z
+**State:** merged | **Author:** @ori-kron-wis | **Comments:** 0 | **Created:** 2026-12-06 | **URL:** https://github.com/scverse/scvi-tutorials/pull/630
+
+- AutoZI: pandas 3 string arrays cannot be reshaped; use to_numpy()
+  - velovi: scvelo >= 0.3 no longer selects HVGs or log-transforms in filter_and_normalize; do both with scanpy
+  - run_notebook: fail any cell that runs over 1 h and cap jobs at 3 h, so a stuck notebook no longer blocks the shared runner
+  - run_notebook_all: drop the atlas-scale query_hlca_knn and Tahoe100 tutorials (both hit the 10 h timeout); run them manually if needed
+
+## Formatting
+
+- [ ] My tutorial has only one top-level (`#`) header
+
+## Reproducibility
+
+- [ ] My tutorial works on Google Colab
+- [ ] My tutorial sets `scvi.settings.seed = 0` at the beginning of the notebook
+- [ ] My tutorial has been run and includes outputs (e.g. plots, tables)
+
+## Other
+
+- [ ] Counts and normalized data should co-exist in the datasets, see the [API overview](https://docs.scvi-tools.org/en/stable/tutorials/notebooks/api_overview.html) for an example
+- [ ] For scRNA-seq data, normalization should be counts per median library size and then log1p transformed -- if not, a reason should be given
+
+## #629: Fix lamin and cellassign tutorials; commit only the notebook in CI PRs
+**PR:** #629 | **Last activity:** 2026-12-05T07:21:42Z
+**State:** merged | **Author:** @ori-kron-wis | **Comments:** 0 | **Created:** 2026-12-05 | **URL:** https://github.com/scverse/scvi-tutorials/pull/629
+
+- run_notebook.yaml: limit create-pull-request to the executed notebook; data files written by notebooks (large .h5ad/.h5mu) made the push time out
+  - lamin: initialize a local lamindb instance; ln.track() fails without one
+  - cellassign: raise the recursion limit before clustermap; saturated predictions give a dendrogram deeper than Python's default limit
+
+## Formatting
+
+- [ ] My tutorial has only one top-level (`#`) header
+
+## Reproducibility
+
+- [ ] My tutorial works on Google Colab
+- [ ] My tutorial sets `scvi.settings.seed = 0` at the beginning of the notebook
+- [ ] My tutorial has been run and includes outputs (e.g. plots, tables)
+
+## Other
+
+- [ ] Counts and normalized data should co-exist in the datasets, see the [API overview](https://docs.scvi-tools.org/en/stable/tutorials/notebooks/api_overview.html) for an example
+- [ ] For scRNA-seq data, normalization should be counts per median library size and then log1p transformed -- if not, a reason should be given
+
+## #623: Fix pandas 3 / anndata 0.13 breakages in four tutorials
+**PR:** #623 | **Last activity:** 2026-12-04T16:17:02Z
+**State:** merged | **Author:** @ori-kron-wis | **Comments:** 0 | **Created:** 2026-12-04 | **URL:** https://github.com/scverse/scvi-tutorials/pull/623
+
+- totalVI_reference_mapping: replace chained .iloc assignment with .loc
+  - query_hlca_knn: AnnData.concatenate -> anndata.concat (outer join keeps prediction columns); fix no-op chained assignment for "Unknown" labels
+  - cellxgene_census_model: AnnData no longer supports item assignment; store normalized expression in .obs for plotting
+  - velovi: install scvelo and velovi, which are not in the tutorials extra
+
+## Formatting
+
+- [ ] My tutorial has only one top-level (`#`) header
+
+## Reproducibility
+
+- [ ] My tutorial works on Google Colab
+- [ ] My tutorial sets `scvi.settings.seed = 0` at the beginning of the notebook
+- [ ] My tutorial has been run and includes outputs (e.g. plots, tables)
+
+## Other
+
+- [ ] Counts and normalized data should co-exist in the datasets, see the [API overview](https://docs.scvi-tools.org/en/stable/tutorials/notebooks/api_overview.html) for an example
+- [ ] For scRNA-seq data, normalization should be counts per median library size and then log1p transformed -- if not, a reason should be given
+
+## #602: Fix pandas 3 breakages in cellassign and tabula_muris tutorials
+**PR:** #602 | **Last activity:** 2026-12-03T18:37:31Z
+**State:** merged | **Author:** @ori-kron-wis | **Comments:** 0 | **Created:** 2026-12-03 | **URL:** https://github.com/scverse/scvi-tutorials/pull/602
+
+- cellassign: Series.ravel() was removed in pandas 3; row-normalize the confusion matrix with DataFrame.div(..., axis=0) instead.
+  - tabula_muris: the chained assignment that sets scANVI labels for SS2 cells is a silent no-op under pandas 3 Copy-on-Write, leaving every cell "Unknown". Use .loc instead.
+
+## Formatting
+
+- [ ] My tutorial has only one top-level (`#`) header
+
+## Reproducibility
+
+- [ ] My tutorial works on Google Colab
+- [ ] My tutorial sets `scvi.settings.seed = 0` at the beginning of the notebook
+- [ ] My tutorial has been run and includes outputs (e.g. plots, tables)
+
+## Other
+
+- [ ] Counts and normalized data should co-exist in the datasets, see the [API overview](https://docs.scvi-tools.org/en/stable/tutorials/notebooks/api_overview.html) for an example
+- [ ] For scRNA-seq data, normalization should be counts per median library size and then log1p transformed -- if not, a reason should be given
+
+## #596: Fix tabula_muris gene-length alignment and contrastiveVI cell-cycle genes
+**PR:** #596 | **Last activity:** 2026-12-03T17:53:23Z
+**State:** merged | **Author:** @ori-kron-wis | **Comments:** 0 | **Created:** 2026-12-03 | **URL:** https://github.com/scverse/scvi-tutorials/pull/596
+
+- tabula_muris: gene lengths were applied to tm_facs positionally, but gene_len.txt has 20508 genes vs 22966 in the FACS data (now raises "inconsistent shapes"). Reindex by gene name and subset tm_facs to genes with a known length. Drop the commented-out duplicate cell.
+  - contrastiveVI: the scanpy_usage repo hosting regev_lab_cell_cycle_genes.txt is gone (404). Inline the same Tirosh et al. 2016 list (43 S + 54 G2/M genes, as in Seurat's cc.genes).
+
+## Formatting
+
+- [ ] My tutorial has only one top-level (`#`) header
+
+## Reproducibility
+
+- [ ] My tutorial works on Google Colab
+- [ ] My tutorial sets `scvi.settings.seed = 0` at the beginning of the notebook
+- [ ] My tutorial has been run and includes outputs (e.g. plots, tables)
+
+## Other
+
+- [ ] Counts and normalized data should co-exist in the datasets, see the [API overview](https://docs.scvi-tools.org/en/stable/tutorials/notebooks/api_overview.html) for an example
+- [ ] For scRNA-seq data, normalization should be counts per median library size and then log1p transformed -- if not, a reason should be given
+
+## #593: ci: Fix mudata>=0.3 obs pulling in tutorials; run all notebooks without fail-fast
+**PR:** #593 | **Last activity:** 2026-12-03T17:14:30Z
+**State:** merged | **Author:** @ori-kron-wis | **Comments:** 0 | **Created:** 2026-12-03 | **URL:** https://github.com/scverse/scvi-tutorials/pull/593
+
+- totalVI, MethylVI_batch: call mdata.pull_obs() so "mod:col" keys (e.g. rna_subset:leiden_totalVI, mCG:CoarseType) exist in mdata.obs. mudata>=0.3 no longer copies modality .obs on update/read, which caused KeyErrors in the plotting cells.
+  - run_notebook_all: set fail-fast: false so one failing notebook no longer cancels the rest, and a single run reports every failure.
+
+## Formatting
+
+- [ ] My tutorial has only one top-level (`#`) header
+
+## Reproducibility
+
+- [ ] My tutorial works on Google Colab
+- [ ] My tutorial sets `scvi.settings.seed = 0` at the beginning of the notebook
+- [ ] My tutorial has been run and includes outputs (e.g. plots, tables)
+
+## Other
+
+- [ ] Counts and normalized data should co-exist in the datasets, see the [API overview](https://docs.scvi-tools.org/en/stable/tutorials/notebooks/api_overview.html) for an example
+- [ ] For scRNA-seq data, normalization should be counts per median library size and then log1p transformed -- if not, a reason should be given
+
+## #591: ci: Another notebook CI fix
+**PR:** #591 | **Last activity:** 2026-12-03T16:50:27Z
+**State:** merged | **Author:** @ori-kron-wis | **Comments:** 0 | **Created:** 2026-12-03 | **URL:** https://github.com/scverse/scvi-tutorials/pull/591
+
+## Formatting
+
+- [ ] My tutorial has only one top-level (`#`) header
+
+## Reproducibility
+
+- [ ] My tutorial works on Google Colab
+- [ ] My tutorial sets `scvi.settings.seed = 0` at the beginning of the notebook
+- [ ] My tutorial has been run and includes outputs (e.g. plots, tables)
+
+## Other
+
+- [ ] Counts and normalized data should co-exist in the datasets, see the [API overview](https://docs.scvi-tools.org/en/stable/tutorials/notebooks/api_overview.html) for an example
+- [ ] For scRNA-seq data, normalization should be counts per median library size and then log1p transformed -- if not, a reason should be given
+
+## #582: style: switch to panache markdown formatting
+**PR:** #582 | **Last activity:** 2026-11-12T17:46:06Z
+**State:** merged | **Author:** @flying-sheep | **Comments:** 0 | **Created:** 2026-11-12 | **URL:** https://github.com/scverse/scvi-tutorials/pull/582
+
+## #583: ci: switch from pre-commit.ci to autofix.ci
+**PR:** #583 | **Last activity:** 2026-11-12T16:32:21Z
+**State:** merged | **Author:** @flying-sheep | **Comments:** 0 | **Created:** 2026-11-12 | **URL:** https://github.com/scverse/scvi-tutorials/pull/583
 
 ## #575: cytovi tutos updates
 **PR:** #575 | **Last activity:** 2026-10-14T07:25:43Z
@@ -120,25 +373,6 @@
 Solves #399
 
 Requires changes introduced in https://github.com/scverse/scvi-tools/pull/3146 to run properly.
-
-## #557: Refactor [WIP]: Removed the spatial folder from scvi-tutorials in v1.6
-**PR:** #557 | **Last activity:** 2026-07-27T11:33:33Z
-**State:** open | **Author:** @ori-kron-wis | **Comments:** 0 | **Created:** 2026-07-09 | **URL:** https://github.com/scverse/scvi-tutorials/pull/557
-
-## Formatting
-
-- [ ] My tutorial has only one top-level (`#`) header
-
-## Reproducibility
-
-- [ ] My tutorial works on Google Colab
-- [ ] My tutorial sets `scvi.settings.seed = 0` at the beginning of the notebook
-- [ ] My tutorial has been run and includes outputs (e.g. plots, tables)
-
-## Other
-
-- [ ] Counts and normalized data should co-exist in the datasets, see the [API overview](https://docs.scvi-tools.org/en/stable/tutorials/notebooks/api_overview.html) for an example
-- [ ] For scRNA-seq data, normalization should be counts per median library size and then log1p transformed -- if not, a reason should be given
 
 ## #491: refactor: updates to backend files to match scverse template cookiecutter
 **PR:** #491 | **Last activity:** 2026-07-26T12:45:31Z
@@ -1950,290 +2184,3 @@ Fixes #174
 **State:** closed | **Author:** @wukathy | **Comments:** 0 | **Created:** 2022-04-17 | **URL:** https://github.com/scverse/scvi-tutorials/pull/63
 
 draft of batch embedding / "scvi in large donor studies" tutorial (currently using the `batch_embedding` branch of scvi-tools)
-
-## #208: Add rerun release checklist
-**PR:** #208 | **Last activity:** 2023-12-07T20:24:29Z
-**State:** merged | **Author:** @martinkim0 | **Comments:** 0 | **Created:** 2023-12-07 | **URL:** https://github.com/scverse/scvi-tutorials/pull/208
-
-## Formatting
-
-- [ ] My tutorial has only one top-level (`#`) header
-
-## Reproducibility
-
-- [ ] My tutorial works on Google Colab
-- [ ] My tutorial sets `scvi.settings.seed = 0` at the beginning of the notebook
-- [ ] My tutorial has been run and includes outputs (e.g. plots, tables)
-
-## Other
-
-- [ ] Counts and normalized data should co-exist in the datasets, see the [API overview](https://docs.scvi-tools.org/en/stable/tutorials/notebooks/api_overview.html) for an example
-- [ ] For scRNA-seq data, normalization should be counts per median library size and then log1p transformed -- if not, a reason should be given
-
-## #207: Increase timeout minutes for workflows
-**PR:** #207 | **Last activity:** 2023-12-07T20:14:05Z
-**State:** merged | **Author:** @martinkim0 | **Comments:** 0 | **Created:** 2023-12-07 | **URL:** https://github.com/scverse/scvi-tutorials/pull/207
-
-## Formatting
-
-- [ ] My tutorial has only one top-level (`#`) header
-
-## Reproducibility
-
-- [ ] My tutorial works on Google Colab
-- [ ] My tutorial sets `scvi.settings.seed = 0` at the beginning of the notebook
-- [ ] My tutorial has been run and includes outputs (e.g. plots, tables)
-
-## Other
-
-- [ ] Counts and normalized data should co-exist in the datasets, see the [API overview](https://docs.scvi-tools.org/en/stable/tutorials/notebooks/api_overview.html) for an example
-- [ ] For scRNA-seq data, normalization should be counts per median library size and then log1p transformed -- if not, a reason should be given
-
-## #206: Increase workflow timeout minutes
-**PR:** #206 | **Last activity:** 2023-12-07T20:11:33Z
-**State:** closed | **Author:** @martinkim0 | **Comments:** 0 | **Created:** 2023-12-07 | **URL:** https://github.com/scverse/scvi-tutorials/pull/206
-
-## Formatting
-
-- [ ] My tutorial has only one top-level (`#`) header
-
-## Reproducibility
-
-- [ ] My tutorial works on Google Colab
-- [ ] My tutorial sets `scvi.settings.seed = 0` at the beginning of the notebook
-- [ ] My tutorial has been run and includes outputs (e.g. plots, tables)
-
-## Other
-
-- [ ] Counts and normalized data should co-exist in the datasets, see the [API overview](https://docs.scvi-tools.org/en/stable/tutorials/notebooks/api_overview.html) for an example
-- [ ] For scRNA-seq data, normalization should be counts per median library size and then log1p transformed -- if not, a reason should be given
-
-## #205: Increase workflow timeout
-**PR:** #205 | **Last activity:** 2023-12-07T20:10:15Z
-**State:** closed | **Author:** @martinkim0 | **Comments:** 0 | **Created:** 2023-12-07 | **URL:** https://github.com/scverse/scvi-tutorials/pull/205
-
-## Formatting
-
-- [ ] My tutorial has only one top-level (`#`) header
-
-## Reproducibility
-
-- [ ] My tutorial works on Google Colab
-- [ ] My tutorial sets `scvi.settings.seed = 0` at the beginning of the notebook
-- [ ] My tutorial has been run and includes outputs (e.g. plots, tables)
-
-## Other
-
-- [ ] Counts and normalized data should co-exist in the datasets, see the [API overview](https://docs.scvi-tools.org/en/stable/tutorials/notebooks/api_overview.html) for an example
-- [ ] For scRNA-seq data, normalization should be counts per median library size and then log1p transformed -- if not, a reason should be given
-
-## #203: Remove use_gpu from model user guide
-**PR:** #203 | **Last activity:** 2023-12-07T19:54:40Z
-**State:** merged | **Author:** @martinkim0 | **Comments:** 0 | **Created:** 2023-12-07 | **URL:** https://github.com/scverse/scvi-tutorials/pull/203
-
-## Formatting
-
-- [ ] My tutorial has only one top-level (`#`) header
-
-## Reproducibility
-
-- [ ] My tutorial works on Google Colab
-- [ ] My tutorial sets `scvi.settings.seed = 0` at the beginning of the notebook
-- [ ] My tutorial has been run and includes outputs (e.g. plots, tables)
-
-## Other
-
-- [ ] Counts and normalized data should co-exist in the datasets, see the [API overview](https://docs.scvi-tools.org/en/stable/tutorials/notebooks/api_overview.html) for an example
-- [ ] For scRNA-seq data, normalization should be counts per median library size and then log1p transformed -- if not, a reason should be given
-
-## #202: Fix contrastivevi tutorial
-**PR:** #202 | **Last activity:** 2023-12-07T19:42:46Z
-**State:** merged | **Author:** @martinkim0 | **Comments:** 0 | **Created:** 2023-12-07 | **URL:** https://github.com/scverse/scvi-tutorials/pull/202
-
-## Formatting
-
-- [ ] My tutorial has only one top-level (`#`) header
-
-## Reproducibility
-
-- [ ] My tutorial works on Google Colab
-- [ ] My tutorial sets `scvi.settings.seed = 0` at the beginning of the notebook
-- [ ] My tutorial has been run and includes outputs (e.g. plots, tables)
-
-## Other
-
-- [ ] Counts and normalized data should co-exist in the datasets, see the [API overview](https://docs.scvi-tools.org/en/stable/tutorials/notebooks/api_overview.html) for an example
-- [ ] For scRNA-seq data, normalization should be counts per median library size and then log1p transformed -- if not, a reason should be given
-
-## #200: Fix autotune tutorial
-**PR:** #200 | **Last activity:** 2023-12-07T19:29:00Z
-**State:** merged | **Author:** @martinkim0 | **Comments:** 0 | **Created:** 2023-12-07 | **URL:** https://github.com/scverse/scvi-tutorials/pull/200
-
-## Formatting
-
-- [ ] My tutorial has only one top-level (`#`) header
-
-## Reproducibility
-
-- [ ] My tutorial works on Google Colab
-- [ ] My tutorial sets `scvi.settings.seed = 0` at the beginning of the notebook
-- [ ] My tutorial has been run and includes outputs (e.g. plots, tables)
-
-## Other
-
-- [ ] Counts and normalized data should co-exist in the datasets, see the [API overview](https://docs.scvi-tools.org/en/stable/tutorials/notebooks/api_overview.html) for an example
-- [ ] For scRNA-seq data, normalization should be counts per median library size and then log1p transformed -- if not, a reason should be given
-
-## #198: Fix gimvi tutorial
-**PR:** #198 | **Last activity:** 2023-12-07T19:20:49Z
-**State:** merged | **Author:** @martinkim0 | **Comments:** 0 | **Created:** 2023-12-07 | **URL:** https://github.com/scverse/scvi-tutorials/pull/198
-
-## Formatting
-
-- [ ] My tutorial has only one top-level (`#`) header
-
-## Reproducibility
-
-- [ ] My tutorial works on Google Colab
-- [ ] My tutorial sets `scvi.settings.seed = 0` at the beginning of the notebook
-- [ ] My tutorial has been run and includes outputs (e.g. plots, tables)
-
-## Other
-
-- [ ] Counts and normalized data should co-exist in the datasets, see the [API overview](https://docs.scvi-tools.org/en/stable/tutorials/notebooks/api_overview.html) for an example
-- [ ] For scRNA-seq data, normalization should be counts per median library size and then log1p transformed -- if not, a reason should be given
-
-## #196: Fix stereoscope tutorial
-**PR:** #196 | **Last activity:** 2023-12-07T19:05:03Z
-**State:** merged | **Author:** @martinkim0 | **Comments:** 0 | **Created:** 2023-12-07 | **URL:** https://github.com/scverse/scvi-tutorials/pull/196
-
-## Formatting
-
-- [ ] My tutorial has only one top-level (`#`) header
-
-## Reproducibility
-
-- [ ] My tutorial works on Google Colab
-- [ ] My tutorial sets `scvi.settings.seed = 0` at the beginning of the notebook
-- [ ] My tutorial has been run and includes outputs (e.g. plots, tables)
-
-## Other
-
-- [ ] Counts and normalized data should co-exist in the datasets, see the [API overview](https://docs.scvi-tools.org/en/stable/tutorials/notebooks/api_overview.html) for an example
-- [ ] For scRNA-seq data, normalization should be counts per median library size and then log1p transformed -- if not, a reason should be given
-
-## #193: Fix autotune tutorial
-**PR:** #193 | **Last activity:** 2023-12-07T18:54:31Z
-**State:** merged | **Author:** @martinkim0 | **Comments:** 0 | **Created:** 2023-12-07 | **URL:** https://github.com/scverse/scvi-tutorials/pull/193
-
-## Formatting
-
-- [ ] My tutorial has only one top-level (`#`) header
-
-## Reproducibility
-
-- [ ] My tutorial works on Google Colab
-- [ ] My tutorial sets `scvi.settings.seed = 0` at the beginning of the notebook
-- [ ] My tutorial has been run and includes outputs (e.g. plots, tables)
-
-## Other
-
-- [ ] Counts and normalized data should co-exist in the datasets, see the [API overview](https://docs.scvi-tools.org/en/stable/tutorials/notebooks/api_overview.html) for an example
-- [ ] For scRNA-seq data, normalization should be counts per median library size and then log1p transformed -- if not, a reason should be given
-
-## #192: Fix stereoscope tutorial
-**PR:** #192 | **Last activity:** 2023-12-07T18:51:29Z
-**State:** merged | **Author:** @martinkim0 | **Comments:** 0 | **Created:** 2023-12-07 | **URL:** https://github.com/scverse/scvi-tutorials/pull/192
-
-## Formatting
-
-- [ ] My tutorial has only one top-level (`#`) header
-
-## Reproducibility
-
-- [ ] My tutorial works on Google Colab
-- [ ] My tutorial sets `scvi.settings.seed = 0` at the beginning of the notebook
-- [ ] My tutorial has been run and includes outputs (e.g. plots, tables)
-
-## Other
-
-- [ ] Counts and normalized data should co-exist in the datasets, see the [API overview](https://docs.scvi-tools.org/en/stable/tutorials/notebooks/api_overview.html) for an example
-- [ ] For scRNA-seq data, normalization should be counts per median library size and then log1p transformed -- if not, a reason should be given
-
-## #191: Fix contrastivevi tutorial
-**PR:** #191 | **Last activity:** 2023-12-07T18:44:03Z
-**State:** merged | **Author:** @martinkim0 | **Comments:** 0 | **Created:** 2023-12-07 | **URL:** https://github.com/scverse/scvi-tutorials/pull/191
-
-## Formatting
-
-- [ ] My tutorial has only one top-level (`#`) header
-
-## Reproducibility
-
-- [ ] My tutorial works on Google Colab
-- [ ] My tutorial sets `scvi.settings.seed = 0` at the beginning of the notebook
-- [ ] My tutorial has been run and includes outputs (e.g. plots, tables)
-
-## Other
-
-- [ ] Counts and normalized data should co-exist in the datasets, see the [API overview](https://docs.scvi-tools.org/en/stable/tutorials/notebooks/api_overview.html) for an example
-- [ ] For scRNA-seq data, normalization should be counts per median library size and then log1p transformed -- if not, a reason should be given
-
-## #173: Fix tutorials
-**PR:** #173 | **Last activity:** 2023-12-07T00:33:53Z
-**State:** merged | **Author:** @martinkim0 | **Comments:** 0 | **Created:** 2023-12-07 | **URL:** https://github.com/scverse/scvi-tutorials/pull/173
-
-## Formatting
-
-- [ ] My tutorial has only one top-level (`#`) header
-
-## Reproducibility
-
-- [ ] My tutorial works on Google Colab
-- [ ] My tutorial sets `scvi.settings.seed = 0` at the beginning of the notebook
-- [ ] My tutorial has been run and includes outputs (e.g. plots, tables)
-
-## Other
-
-- [ ] Counts and normalized data should co-exist in the datasets, see the [API overview](https://docs.scvi-tools.org/en/stable/tutorials/notebooks/api_overview.html) for an example
-- [ ] For scRNA-seq data, normalization should be counts per median library size and then log1p transformed -- if not, a reason should be given
-
-## #164: Update workflow
-**PR:** #164 | **Last activity:** 2023-12-06T19:48:33Z
-**State:** merged | **Author:** @martinkim0 | **Comments:** 0 | **Created:** 2023-12-06 | **URL:** https://github.com/scverse/scvi-tutorials/pull/164
-
-## Formatting
-
-- [ ] My tutorial has only one top-level (`#`) header
-
-## Reproducibility
-
-- [ ] My tutorial works on Google Colab
-- [ ] My tutorial sets `scvi.settings.seed = 0` at the beginning of the notebook
-- [ ] My tutorial has been run and includes outputs (e.g. plots, tables)
-
-## Other
-
-- [ ] Counts and normalized data should co-exist in the datasets, see the [API overview](https://docs.scvi-tools.org/en/stable/tutorials/notebooks/api_overview.html) for an example
-- [ ] For scRNA-seq data, normalization should be counts per median library size and then log1p transformed -- if not, a reason should be given
-
-## #162: contrastiveVI tutorial
-**PR:** #162 | **Last activity:** 2023-12-05T19:03:35Z
-**State:** merged | **Author:** @ethanweinberger | **Comments:** 1 | **Created:** 2023-12-02 | **URL:** https://github.com/scverse/scvi-tutorials/pull/162
-
-## Formatting
-
-- [x] My tutorial has only one top-level (`#`) header
-
-## Reproducibility
-
-- [x] My tutorial works on Google Colab
-- [x] My tutorial sets `scvi.settings.seed = 0` at the beginning of the notebook
-- [x] My tutorial has been run and includes outputs (e.g. plots, tables)
-
-## Other
-
-- [x] Counts and normalized data should co-exist in the datasets, see the [API overview](https://docs.scvi-tools.org/en/stable/tutorials/notebooks/api_overview.html) for an example
-- [x] For scRNA-seq data, normalization should be counts per median library size and then log1p transformed -- if not, a reason should be given
-
-**@martinkim0 (review, approved):** LGMT, thanks a lot!

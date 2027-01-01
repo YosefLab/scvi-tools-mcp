@@ -1,6 +1,6 @@
 # YosefLab/scib-metrics GitHub Issues Q&A
 
-32 issues (open and closed, bots excluded) from YosefLab/scib-metrics with activity in the last 3 years, most recently active first. This snapshot accumulates across refreshes; issues are only removed once they age out of that window.
+29 issues (open and closed, bots excluded) from YosefLab/scib-metrics with activity in the last 3 years, most recently active first. This snapshot accumulates across refreshes; issues are only removed once they age out of that window.
 
 ## #58: Error when there is only one batch
 **Issue:** #58 | **Last activity:** 2026-08-13T11:30:12Z
@@ -874,83 +874,3 @@ distances[new_row_idx, new_col_idx] = (distances[new_row_idx, new_col_idx] +
 > new_col_idx = col_idx[np.where(row_idx != indices[row_idx, col_idx])[0]]
 > distances[new_row_idx, new_col_idx] = (distances[new_row_idx, new_col_idx] +
 > …
-
-## #102: kBET colors are reversed?
-**Issue:** #102 | **Last activity:** 2023-12-28T16:28:29Z
-**State:** closed | **Author:** @andrewdchen | **Comments:** 1 | **Created:** 2023-08-15 | **Labels:** bug | **URL:** https://github.com/YosefLab/scib-metrics/issues/102
-
-### Report
-
-Thanks for putting this package together! I have been using it in my own analysis of scRNAseq data. I just noticed that the kBET colors in the plotted table should be reversed? ([Example](https://scib-metrics.readthedocs.io/en/stable/_images/a01bae5e038ea8764ac529f1d66cfe30be9ebcf2bdf65f396917f80a1c6007da.png))
-
-High values indicate high average rejection rate of the null hypothesis: batch distribution in a local neighborhood ~ batch distribution in a random neighborhood. So for a batch correction metric, low kbet values should be green instead of purple?
-
-### Version information
-
-_No response_
-
-**@adamgayoso:** In this package, we use the non-rejection rate (colloquially the acceptance rate, though you can only reject the null hypothesis). See here
-
-https://github.com/YosefLab/scib-metrics/blob/5681f7ef6b6d4cfd04fda90d1d33fab1dbe1bb50/src/scib_metrics/_kbet.py#L93
-
-and here
-
-https://github.com/YosefLab/scib-metrics/blob/5681f7ef6b6d4cfd04fda90d1d33fab1dbe1bb50/src/scib_metrics/_kbet.py#L131
-
-## #96: ARPACK error when running `metrics.benchmark`
-**Issue:** #96 | **Last activity:** 2023-12-28T16:27:59Z
-**State:** closed | **Author:** @mairi-mcclean | **Comments:** 1 | **Created:** 2023-07-06 | **Labels:** bug | **URL:** https://github.com/YosefLab/scib-metrics/issues/96
-
-### Report
-
-Hello! Not sure if "bug" is the correct label, but it's an error I've been dealing with for a few days.
-
-I am trying to optimise an scVI model for data integration, and using the `metrics.benchmark` to assess the different manifolds.
-
-When I run:
-
-```
-bm = Benchmarker(adata,
-                 batch_key="dataset",
-                 label_key=['Model_1', 'Model_2', 'Model_3'],
-                 embedding_obsm_keys=["X_scVI_1", "X_scVI_2", "X_scVI_3"],
-                 n_jobs=6,
-                 )
-bm.benchmark()
-```
-
-I get the following output:
-
-```
-** On entry to SLASCL parameter number  4 had an illegal value
- ** On entry to SLASCL parameter number  4 had an illegal value
-[/Users/mairi.mcclean/mambaforge/envs/scvi_sccaf_local/lib/python3.8/site-packages/scanpy/preprocessing/_pca.py:283](https://file+.vscode-resource.vscode-cdn.net/Users/mairi.mcclean/mambaforge/envs/scvi_sccaf_local/lib/python3.8/site-packages/scanpy/preprocessing/_pca.py:283): RuntimeWarning: invalid value encountered in subtract
-  return Xdot(x) - mdot(x)
- ** On entry to SLASCL parameter number  4 had an illegal value
- ** On entry to SLASCL parameter number  4 had an illegal value
- ** On entry to SLASCL parameter number  4 had an illegal value
- ** On entry to SLASCL parameter number  4 had an illegal value
- ** On entry to SLASCL parameter number  4 had an illegal value
- ** On entry to SLASCL parameter number  4 had an illegal value
- ** On entry to SLASCL parameter num …
-
-**@adamgayoso:** The issue has to do with scanpy pca. So I'd ensure scanpy pca works on your data
-
-## #126: How to check if scib is using GPU accelerator?
-**Issue:** #126 | **Last activity:** 2023-12-28T16:24:51Z
-**State:** closed | **Author:** @zhenxingjian | **Comments:** 1 | **Created:** 2023-11-29 | **Labels:** enhancement | **URL:** https://github.com/YosefLab/scib-metrics/issues/126
-
-### Description of feature
-
-I would like to ask how can we check if scib is using GPU?
-
-**@adamgayoso:** You can check utilization at the system level with `nvidia-smi`, but also if you run
-
-```
-import jax
-jax.devices()
-```
-
-you should see a cuda device.
-
-In general, if jax is using the gpu then this package will as well.
