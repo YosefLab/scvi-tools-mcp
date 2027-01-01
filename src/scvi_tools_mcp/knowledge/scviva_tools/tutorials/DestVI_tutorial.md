@@ -539,11 +539,12 @@ destvi_utils.plot_de_genes(
 
 ## Step 6 — Cell-type-aware metabolic crosstalk with Harreman
 
-Having deconvolved the spatial data with DestVI, we now use **Harreman** to infer *cell-type-aware* metabolic cell-cell communication (CCC). When a DestVI model is passed to `HarremanAnalysis`, Harreman automatically:
+Having deconvolved the spatial data with DestVI, we now use **Harreman** to infer *cell-type-aware* metabolic cell-cell communication (CCC). When a DestVI model is passed to `HarremanAnalysis`, Harreman:
 
 1. Retrieves cell-type proportions via `model.get_proportions()`.
-2. Constructs proportion-weighted, cell-type-specific expression layers for every cell type.
-3. Enables `ct_specific=True` mode, scoring interactions separately for each sending/receiving cell-type combination.
+2. Attaches proportion-weighted, cell-type-specific expression layers for every cell type (`adata.layers[cell_type]`), for your own use; the communication steps do not read them.
+
+Cell-type-aware scoring (`compute_gene_pairs(ct_specific=True)` and `mode="cell_type"`) uses the cell-type labels given as `cell_type_key`. Below, each spot is labelled with its dominant cell type from the DestVI proportions, and interactions are scored separately for each sending/receiving cell-type combination.
 
 This contrasts with the cell-type-agnostic mode used in the Visium colon tutorial, where all expressed genes contribute equally regardless of cell type.
 
@@ -587,8 +588,8 @@ ha.compute_gene_pairs(ct_specific=True)
 
 ```python
 # Infer cell-type-aware metabolic CCC:
-# mode="cell_type" uses proportion-weighted expression layers
-# Both parametric (DANB) and non-parametric (1000-permutation) tests are run
+# mode="cell_type" scores each pair of dominant cell types (cell_type_key) separately
+# Both the parametric and the non-parametric (1000-permutation) tests are run
 ha.compute_cell_communication(mode="cell_type",  n_permutations=1000, test="both")
 ```
 
@@ -597,7 +598,7 @@ assert ha.results.ct_cell_communication is not None  # ha.results reflects the r
 ```
 
 ```python
-# Retain interactions with FDR < 0.05 (non-parametric test by default)
+# Retain interactions with FDR < 0.05 (parametric test, the default of select_significant_interactions)
 ha.select_significant_interactions(fdr_threshold=0.05)
 ```
 
@@ -656,6 +657,34 @@ ha.tl.compute_interaction_module_correlation(
 
 ```python
 ha.pl.plot_interaction_module_correlation(threshold=0.1, figsize = (10, 80))
+```
+
+## Using a pretrained reference from scvi-hub
+
+Instead of training CondSCVI (Step 1), you can download a pretrained reference from [scvi-hub](https://huggingface.co/scvi-tools), which hosts a `CondSCVI` model for each Tabula Sapiens (human) tissue (`scvi-tools/tabula-sapiens-<tissue>-condscvi`). `scviva.hub.HubModel` (`pip install "scviva-tools[hub]"`) loads it as a `scvi.model.CondSCVI`.
+
+Two points differ from the workflow above:
+
+- The hub references are indexed by Ensembl gene IDs, so the spatial data must use the same identifiers (for Visium data, `var["gene_ids"]`).
+- The spatial data does not need all the genes of the reference. `DestVI.from_rna_model` matches the genes by name and restricts the softmax of the reference decoder to the genes of the spatial data, so the reference expression profiles are renormalized over the measured genes. Subset the spatial data to the reference genes; do not add the missing genes as zeros.
+
+`DestVI.from_rna_model` registers the spatial data with the setup arguments of the reference, which was trained on `layers["counts"]`, so the raw counts of the spatial data must be in a layer of that name.
+
+```python
+import scviva.hub
+
+hub_model = scviva.hub.HubModel.pull_from_huggingface_hub("scvi-tools/tabula-sapiens-lymph_node-condscvi")
+sc_model = hub_model.model  # a scvi.model.CondSCVI, with its training data in sc_model.adata
+
+st_adata = sc.datasets.visium_sge(sample_id="V1_Human_Lymph_Node")
+st_adata.var_names = st_adata.var["gene_ids"]  # Ensembl IDs, as in the reference
+st_adata = st_adata[:, st_adata.var_names.isin(sc_model.adata.var_names)].copy()
+st_adata.layers["counts"] = st_adata.X.copy()
+
+DestVI.setup_anndata(st_adata, layer="counts")
+st_model = DestVI.from_rna_model(st_adata, sc_model)
+st_model.train(max_epochs=2000)
+st_adata.obsm["proportions"] = st_model.get_proportions()
 ```
 
 ```python

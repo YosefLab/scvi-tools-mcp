@@ -1,22 +1,4975 @@
 # scverse/scvi-tools GitHub Pull Requests
 
-1328 pull requests (open, closed and merged, bots excluded) from scverse/scvi-tools with activity in the last 3 years, most recently active first. This snapshot accumulates across refreshes; PRs are only removed once they age out of that window.
+1530 pull requests (open, closed and merged, bots excluded) from scverse/scvi-tools with activity in the last 3 years, most recently active first. This snapshot accumulates across refreshes; PRs are only removed once they age out of that window.
 
-## #3997: build: drop Python 3.12 support, add Python 3.15 support
-**PR:** #3997 | **Last activity:** 2026-11-29T07:42:04Z
+## #4186: Backport PR #4181 on branch 1.5.x (fix: avoid overwriting rows in `PosteriorPredictiveCheck.differential_expression` summary)
+**PR:** #4186 | **Last activity:** 2026-12-30T12:13:44Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-12-30 | **Labels:** optional tests, on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/4186
+
+Backport PR #4181: fix: avoid overwriting rows in `PosteriorPredictiveCheck.differential_expression` summary
+
+## #4154: fix: marginal_ll draws exactly n_mc_samples; per-cell output for TOTALVI and CYTOVI
+**PR:** #4154 | **Last activity:** 2026-12-30T12:02:17Z
+**State:** open | **Author:** @olivia3395 | **Comments:** 1 | **Created:** 2026-12-12 | **Labels:** optional tests, on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/4154
+
+Three bugs in the module-level `marginal_ll` methods:
+
+- `VAE.marginal_ll` runs `ceil(n_mc_samples / n_mc_samples_per_pass)` passes of `n_mc_samples_per_pass` samples each, but normalizes the log-sum-exp by `log(n_mc_samples)`. When the pass size does not divide `n_mc_samples`, more samples are drawn than counted and the estimate is inflated by `log(n_drawn / n_mc_samples)`, e.g. `+log(12/10) = +0.18` nats per cell for `n_mc_samples=10, n_mc_samples_per_pass=4`. The last pass now draws only the remaining samples.
+- `TOTALVAE.marginal_ll(return_mean=False)` raises `UnboundLocalError` (`log_lkl` is only assigned when `return_mean=True`), so `TOTALVI.get_marginal_ll(return_mean=False)` fails. It now returns the per-cell tensor.
+- `CytoVAE.marginal_ll` has no `return_mean` argument, but `get_marginal_ll` always passes it, so `CYTOVI.get_marginal_ll` raises `TypeError`. It now accepts `return_mean` and returns the mean or the per-cell tensor like `VAE`.
+
+Tests: `tests/model/test_model_bug_fixes.py` (sample count with a non-dividing pass size; TOTALVI `return_mean=False`) and `tests/external/cytovi/test_cytovi.py` (CYTOVI `get_marginal_ll`).
+
+AI disclosure: Claude Code (Anthropic) found the bug and drafted the fix, the tests and this description; I reviewed the change and ran the tests locally.
+
+**@ori-kron-wis:** @olivia3395 thanks for this PR! The three fixes look correct. I pushed two commits to your branch: a merge of current `main`, and one additional CYTOVI fix (18189365).
+
+**What the extra fix does:** `CytoVAE.marginal_ll` scored the latent samples under a hardcoded standard normal prior, but CYTOVI uses a learned mixture prior by default (`prior_mixture=True`). The issue predates this PR, but was hidden because `get_marginal_ll` raised a `TypeError`. It now uses `generative_outputs["pz"]`, the prior the model is trained with.
+
+**Effect:** on synthetic data with default settings, the old prior overestimated the marginal log-likelihood by about 0.9–1.2 nats per cell on average. I also compared against numerical integration with a 1D latent space and a mixture prior shifted away from N(0, 1): t …
+
+## #4181: fix: avoid overwriting rows in `PosteriorPredictiveCheck.differential_expression` summary
+**PR:** #4181 | **Last activity:** 2026-12-30T12:01:33Z
+**State:** merged | **Author:** @zaydiscold | **Comments:** 1 | **Created:** 2026-12-29 | **Labels:** optional tests, on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/4181
+
+## Summary
+In `PosteriorPredictiveCheck.differential_expression()`, the `summary` DataFrame is pre-allocated with `len(groups) * len(models)` rows, but inside the nested `(group, model)` loop each entry was written to `df.loc[i, ...]` using only the outer `group` index `i`.
+
+When comparing 2 or more models, each subsequent model overwrote the earlier models' rows at indices `0 .. len(groups) - 1`, leaving only the last model in `ppc.metrics["diff_exp"]["summary"]` and filling the remaining `(len(models) - 1) * len(groups)` rows with `NaN`.
+
+## Changes
+- `src/scvi/criticism/_ppc.py`: Track a sequential `row_idx` across `(group, model)` iterations and assign each summary row to `df.loc[row_idx, ...]`.
+- `tests/criticism/test_criticism_fixes.py`: Add `test_ppc_de_summary_multiple_models` verifying that all `(group, model)` pairs are present in `ppc.metrics["diff_exp"]["summary"]` with no overwritten or `NaN` rows.
+
+## Verification
+- Verified `test_ppc_de_summary_multiple_models` fails on `main` (`model_a` missing; trailing rows all `NaN`).
+- Verified all criticism tests pass after the fix:
+  ```bash
+  pytest -v tests/criticism/test_criticism_fixes.py tests/criticism/test_criticism_audit_fixes.py tests/criticism/test_criticism.py -k "not test_ppc_init"
+  pytest -v --optional tests/criticism/test_criticism.py -k "test_ppc_de"
+  ```
+- Verified `git diff --check` is clean.
+
+**@ori-kron-wis:** @zaydiscold Thank you, approved.
+
+## #4185: Backport PR #4184 on branch 1.5.x (docs: add scvi-tools ecosystem overview page)
+**PR:** #4185 | **Last activity:** 2026-12-29T13:54:34Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-12-29 | **Labels:** on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/4185
+
+Backport PR #4184: docs: add scvi-tools ecosystem overview page
+
+## #4184: docs: add scvi-tools ecosystem overview page
+**PR:** #4184 | **Last activity:** 2026-12-29T13:44:45Z
+**State:** merged | **Author:** @ori-kron-wis | **Comments:** 0 | **Created:** 2026-12-29 | **Labels:** on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/4184
+
+## #4183: Backport PR #4182 on branch 1.5.x (ci: require numba>=0.63.0 to avoid incompatible numpy 2.6 pairing. )
+**PR:** #4183 | **Last activity:** 2026-12-29T12:17:42Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-12-29 | **Labels:** autotune, cuda tests, private tests, optional tests, internet tests, on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/4183
+
+Backport PR #4182: ci: require numba>=0.63.0 to avoid incompatible numpy 2.6 pairing.
+
+## #4182: ci: require numba>=0.63.0 to avoid incompatible numpy 2.6 pairing.
+**PR:** #4182 | **Last activity:** 2026-12-29T11:38:49Z
+**State:** merged | **Author:** @ori-kron-wis | **Comments:** 0 | **Created:** 2026-12-29 | **Labels:** autotune, cuda tests, private tests, optional tests, internet tests, on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/4182
+
+Then fix all other packages version
+
+## #4180: Backport PR #4177 on branch 1.5.x (build(deps): bump the actions-deps group with 2 updates)
+**PR:** #4180 | **Last activity:** 2026-12-28T13:45:55Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-12-28 | **Labels:** dependencies, on-merge: backport to 1.5.x, github_actions | **URL:** https://github.com/scverse/scvi-tools/pull/4180
+
+Backport PR #4177: build(deps): bump the actions-deps group with 2 updates
+
+## #4179: Backport PR #4178 on branch 1.5.x (build(deps): bump the pre-commit group with 3 updates)
+**PR:** #4179 | **Last activity:** 2026-12-28T13:40:07Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-12-28 | **Labels:** dependencies, on-merge: backport to 1.5.x, pre_commit | **URL:** https://github.com/scverse/scvi-tools/pull/4179
+
+Backport PR #4178: build(deps): bump the pre-commit group with 3 updates
+
+## #4176: docs: load MathJax from cdnjs so formulas render again
+**PR:** #4176 | **Last activity:** 2026-12-28T08:58:52Z
+**State:** closed | **Author:** @ori-kron-wis | **Comments:** 0 | **Created:** 2026-12-28 | **Labels:** on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/4176
+
+Formulas in the online docs showed up as raw LaTeX, e.g. \(\rho_n\).
+  Sphinx loads MathJax from jsDelivr by default, and jsDelivr can answer
+  browsers with a Cloudflare bot check (HTTP 503) instead of the script,
+  so MathJax never starts.
+
+  Set mathjax_path to MathJax 3.2.2 on cdnjs. Stay on v3 because v4 still
+  references jsDelivr for its fonts, even when the script is hosted
+  elsewhere.
+
+## #4175: Backport PR #4173 on branch 1.5.x (fix: validate gene_likelihood and dispersion options across models)
+**PR:** #4175 | **Last activity:** 2026-12-27T14:11:49Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-12-27 | **Labels:** on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/4175
+
+Backport PR #4173: fix: validate gene_likelihood and dispersion options across models
+
+## #4171: fix: handle unsupported gene_likelihood in MULTIVI and SCVI
+**PR:** #4171 | **Last activity:** 2026-12-27T14:04:16Z
+**State:** closed | **Author:** @Rusheel86 | **Comments:** 1 | **Created:** 2026-12-24 | **Labels:** on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/4171
+
+Closes #4170
+
+- `MULTIVI` and `SCVI` accept `"negative_binomial"` as an alias for `"nb"`.
+- Any other unsupported value raises a `ValueError`. Before, `MULTIVI` trained with an expression loss of 0.
+- The user guides now say `"nb"`.
+
+The `VAE` error is not raised in `__init__` because scAR and DRVI pass their own likelihood names through it.
+
+`MULTIVI` models already saved with `"negative_binomial"` will load as `"nb"`, but their RNA decoder was never trained, so they need retraining.
+
+AI use: written with Claude Opus 5.6 via Claude Code.
+
+**@ori-kron-wis:** thanks @Rusheel86 , I added this fix in another PR, as this problem seems to be duplicated across many models.
+
+## #4173: fix: validate gene_likelihood and dispersion options across models
+**PR:** #4173 | **Last activity:** 2026-12-27T14:03:52Z
+**State:** merged | **Author:** @ori-kron-wis | **Comments:** 1 | **Created:** 2026-12-27 | **Labels:** on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/4173
+
+- SysVI VarEncoder: remove the never-implemented `"linear"` mode from the
+
+    `Literal`.
+
+  Tests: parametrize MULTIVI, TOTALVI, LinearSCVI and AUTOZI over all
+  supported dispersion / likelihood / zero-inflation values, and check that
+  unsupported `gene-cell` raises and that fixed AutoZI priors are kept.
+
+    Includes scverse/scvi-tools#4171 (closes #4170):
+  - MULTIVI and SCVI accept "negative_binomial" as an alias for "nb" and raise a ValueError for unknown gene_likelihood values (MULTIVI used to train silently without the expression loss). User guides now say "nb".
+
+      - TOTALVI/TOTALANVI: any gene_likelihood other than "zinb" (including "poisson" and typos) was silently trained as NB; scAR raised UnboundLocalError for unknown values. Both now accept the "negative_binomial" alias and raise a ValueError otherwise.
+
+**@ori-kron-wis:** close https://github.com/scverse/scvi-tools/pull/4171
+
+## #4174: Backport PR #4172 on branch 1.5.x (fix: SCBASSET.get_tf_activity with pandas 3)
+**PR:** #4174 | **Last activity:** 2026-12-27T13:34:22Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-12-27 | **Labels:** optional tests, on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/4174
+
+Backport PR #4172: fix: SCBASSET.get_tf_activity with pandas 3
+
+## #4172: fix: SCBASSET.get_tf_activity with pandas 3
+**PR:** #4172 | **Last activity:** 2026-12-27T13:23:07Z
+**State:** merged | **Author:** @monlex13 | **Comments:** 0 | **Created:** 2026-12-25 | **Labels:** optional tests, on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/4172
+
+`SCBASSET.get_tf_activity` stops with pandas 3, because `DataFrame.applymap` was removed:
+
+```
+AttributeError: 'DataFrame' object has no attribute 'applymap'
+```
+
+pandas was only used here to turn the letters into codes, so I build the tensors directly. That works with any pandas version.
+
+There was no test for this method. The new one runs it on a small motif library in a temporary folder. It fails on `main` and passes with the fix (Python 3.13, pandas 3.1, CPU). `ruff check` and `ruff format --check` pass. I didn't run it with the real motif files.
+
+Claude found the bug, wrote the fix and ran these checks.
+
+## #4168: Backport PR #4167 on branch 1.5.x ( test: speed up the default test run)
+**PR:** #4168 | **Last activity:** 2026-12-22T13:13:33Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-12-22 | **Labels:** on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/4168
+
+Backport PR #4167:  test: speed up the default test run
+
+## #4167: test: speed up the default test run
+**PR:** #4167 | **Last activity:** 2026-12-22T13:05:37Z
+**State:** merged | **Author:** @ori-kron-wis | **Comments:** 0 | **Created:** 2026-12-22 | **Labels:** on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/4167
+
+Per-test timings rebuilt from the CI log showed a large share of the
+  ~5-7 min pytest step in a few places: one-time numba JIT compilation
+  triggered by the criticism report, the empirical protein background
+  prior fitted on every TOTALVI/TOTALANVI construction, and differential
+  expression repeated across all gene likelihoods.
+
+  - conftest: add a session fixture that fits the TOTALVI protein background prior on 10 sampled cells instead of 100. No test depends on the fitted values, and the code path stays covered.
+  - test_scvi: run the full matrix of differential_expression argument combinations for the zinb likelihood only; the other likelihoods keep one plain and one importance-weighted call.
+  - test_scvi_with_external_indices: drop the body copied from test_scvi and assert instead that the train/validation/test indices match the ones passed in.
+  - Mark test_prep_scvi_hub_model and test_ppc_de as optional. Together they took about 60s per CI job, nearly all of it first-use JIT of umap, sparse and scanpy.
+
+  create_criticism_report and PPC.differential_expression are now only
+  exercised with --optional.
+
+## #2979: Manual merge ruff and version fixes into 1.2
+**PR:** #2979 | **Last activity:** 2026-12-21T22:21:34Z
+**State:** closed | **Author:** @ori-kron-wis | **Comments:** 4 | **Created:** 2024-09-19 | **URL:** https://github.com/scverse/scvi-tools/pull/2979
+
+1.2 manual merge with main before release
+
+**@sc6498544-png:** <img width="1481" height="2560" alt="IMG-20261221-WA0009" src="https://github.com/user-attachments/assets/57bd7611-4d88-41e1-86d8-b3b57270a43c" />
+
+**@sc6498544-png:** تلاغثزبمل
+
+**@sc6498544-png:** Fyfste fyeu
+
+**@sc6498544-png:** Mohammad
+
+## #4166: Backport PR #4165 on branch 1.5.x (test: fix macOS CI failures in mlxSCVI save/load and add_dna_sequence tests)
+**PR:** #4166 | **Last activity:** 2026-12-21T21:09:45Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-12-21 | **Labels:** macos tests, on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/4166
+
+Backport PR #4165: test: fix macOS CI failures in mlxSCVI save/load and add_dna_sequence tests
+
+## #4165: test: fix macOS CI failures in mlxSCVI save/load and add_dna_sequence tests
+**PR:** #4165 | **Last activity:** 2026-12-21T20:54:00Z
+**State:** merged | **Author:** @ori-kron-wis | **Comments:** 0 | **Created:** 2026-12-21 | **Labels:** macos tests, on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/4165
+
+- test_mlx_scvi_save_load: pass prefix="mlx_" to view_setup_args. The test only passed when an earlier test had left an unprefixed model.pt in the session-scoped save_path; #3908 removed the tests that did so.
+  - test_add_dna_sequence_matches_per_nucleotide_encoding: stub the whole genomepy module instead of patching genomepy.Genome. Importing the real package fails on the macOS Python 3.14 runner, because its mysql-connector-python<=8.4 dependency uses ssl.PROTOCOL_TLSv1, which is missing there.
+
+## #4164: Backport PR #4163 on branch 1.5.x (build(deps): bump the pre-commit group with 3 updates)
+**PR:** #4164 | **Last activity:** 2026-12-21T15:40:41Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-12-21 | **Labels:** dependencies, on-merge: backport to 1.5.x, pre_commit | **URL:** https://github.com/scverse/scvi-tools/pull/4164
+
+Backport PR #4163: build(deps): bump the pre-commit group with 3 updates
+
+## #4162: Backport PR #4155 on branch 1.5.x (build(deps): bump the actions-deps group with 2 updates)
+**PR:** #4162 | **Last activity:** 2026-12-20T17:56:14Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-12-20 | **Labels:** dependencies, on-merge: backport to 1.5.x, github_actions | **URL:** https://github.com/scverse/scvi-tools/pull/4162
+
+Backport PR #4155: build(deps): bump the actions-deps group with 2 updates
+
+## #4161: Backport PR #3908 on branch 1.5.x (Refactor [WIP]: Removed the spatial models from scvi-tools in v1.6 and move them to scVIVA-Tools)
+**PR:** #4161 | **Last activity:** 2026-12-20T16:44:55Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-12-20 | **Labels:** autotune, cuda tests, private tests, optional tests, internet tests, on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/4161
+
+Backport PR #3908: Refactor [WIP]: Removed the spatial models from scvi-tools in v1.6 and move them to scVIVA-Tools
+
+## #3908: Refactor [WIP]: Removed the spatial models from scvi-tools in v1.6 and move them to scVIVA-Tools
+**PR:** #3908 | **Last activity:** 2026-12-20T16:27:18Z
+**State:** merged | **Author:** @ori-kron-wis | **Comments:** 0 | **Created:** 2026-07-09 | **Labels:** autotune, cuda tests, private tests, optional tests, internet tests, on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/3908
+
+inc all peripheral classes/functions that are no longer used
+
+## #3997: build: v1.6.x: drop Python 3.12 support, add Python 3.15 support
+**PR:** #3997 | **Last activity:** 2026-12-15T19:34:59Z
 **State:** open | **Author:** @ori-kron-wis | **Comments:** 1 | **Created:** 2026-09-06 | **Labels:** on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/3997
 
 **@ori-kron-wis:** depend on https://github.com/h5py/h5py/issues/2993
 
-## #4079: ci: install CPU-only torch on GitHub-hosted Ubuntu test runners
-**PR:** #4079 | **Last activity:** 2026-11-29T07:37:37Z
-**State:** closed | **Author:** @ori-kron-wis | **Comments:** 0 | **Created:** 2026-10-26 | **Labels:** on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/4079
+## #4153: Backport PR #4152 on branch 1.5.x (Fix typo in index.md)
+**PR:** #4153 | **Last activity:** 2026-12-15T01:55:24Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-12-09 | **Labels:** on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/4153
+
+Backport PR #4152: Fix typo in index.md
+
+## #4151: Backport PR #4150 on branch 1.5.x (docs: remove destvi in R link)
+**PR:** #4151 | **Last activity:** 2026-12-15T01:55:14Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-12-08 | **Labels:** on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/4151
+
+Backport PR #4150: docs: remove destvi in R link
+
+## #4149: Backport PR #4148 on branch 1.5.x (docs: automated update of tutorials)
+**PR:** #4149 | **Last activity:** 2026-12-15T01:55:04Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-12-08 | **Labels:** on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/4149
+
+Backport PR #4148: docs: automated update of tutorials
+
+## #4146: Backport PR #4144 on branch 1.5.x (build(deps): bump the pre-commit group with 3 updates)
+**PR:** #4146 | **Last activity:** 2026-12-15T01:54:54Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-12-07 | **Labels:** dependencies, on-merge: backport to 1.5.x, pre_commit | **URL:** https://github.com/scverse/scvi-tools/pull/4146
+
+Backport PR #4144: build(deps): bump the pre-commit group with 3 updates
+
+## #4145: Backport PR #4143 on branch 1.5.x (build(deps): bump aws-actions/configure-aws-credentials from 6.3.0 to 6.3.1 in the actions-deps group)
+**PR:** #4145 | **Last activity:** 2026-12-15T01:54:44Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-12-07 | **Labels:** dependencies, on-merge: backport to 1.5.x, github_actions | **URL:** https://github.com/scverse/scvi-tools/pull/4145
+
+Backport PR #4143: build(deps): bump aws-actions/configure-aws-credentials from 6.3.0 to 6.3.1 in the actions-deps group
+
+## #4142: Backport PR #4141 on branch 1.5.x (docs: automated update of tutorials)
+**PR:** #4142 | **Last activity:** 2026-12-15T01:54:34Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-12-07 | **Labels:** on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/4142
+
+Backport PR #4141: docs: automated update of tutorials
+
+## #4140: Backport PR #4139 on branch 1.5.x ( fix: bug fixes and dead-code cleanup from #4138, without the performance changes)
+**PR:** #4140 | **Last activity:** 2026-12-15T01:54:24Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-12-07 | **Labels:** autotune, cuda tests, private tests, optional tests, internet tests, on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/4140
+
+Backport PR #4139:  fix: bug fixes and dead-code cleanup from #4138, without the performance changes
+
+## #4147: Backport PR #4138 on branch 1.5.x (perf: v1.6.x: faster, lower-memory training, inference and DE; bug fixes)
+**PR:** #4147 | **Last activity:** 2026-12-15T01:54:14Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-12-08 | **Labels:** cuda tests, optional tests, on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/4147
+
+Backport PR #4138: perf: v1.6.x: faster, lower-memory training, inference and DE; bug fixes
+
+## #4135: Backport PR #4133 on branch 1.5.x (build(deps): bump the pre-commit group with 4 updates)
+**PR:** #4135 | **Last activity:** 2026-12-15T01:54:04Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-12-01 | **Labels:** dependencies, on-merge: backport to 1.5.x, pre_commit | **URL:** https://github.com/scverse/scvi-tools/pull/4135
+
+Backport PR #4133: build(deps): bump the pre-commit group with 4 updates
+
+## #4134: Backport PR #4132 on branch 1.5.x (build(deps): bump astral-sh/setup-uv from 10.3.3 to 10.4.0 in the actions-deps group)
+**PR:** #4134 | **Last activity:** 2026-12-15T01:53:54Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-12-01 | **Labels:** dependencies, on-merge: backport to 1.5.x, github_actions | **URL:** https://github.com/scverse/scvi-tools/pull/4134
+
+Backport PR #4132: build(deps): bump astral-sh/setup-uv from 10.3.3 to 10.4.0 in the actions-deps group
 
 ## #4125: Backport PR #4124 on branch 1.5.x (  fix(vivs): get_hier_importance works without fastcluster)
-**PR:** #4125 | **Last activity:** 2026-11-26T22:17:01Z
+**PR:** #4125 | **Last activity:** 2026-12-15T01:53:44Z
 **State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-11-26 | **Labels:** on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/4125
 
 Backport PR #4124:   fix(vivs): get_hier_importance works without fastcluster
+
+## #4123: Backport PR #4122 on branch 1.5.x (  fix(hub): load scvi.external models from the hub)
+**PR:** #4123 | **Last activity:** 2026-12-15T01:53:34Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-11-26 | **Labels:** on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/4123
+
+Backport PR #4122:   fix(hub): load scvi.external models from the hub
+
+## #4118: Backport PR #4117 on branch 1.5.x (build(deps): bump the pre-commit group with 2 updates)
+**PR:** #4118 | **Last activity:** 2026-12-15T01:53:24Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-11-23 | **Labels:** dependencies, on-merge: backport to 1.5.x, pre_commit | **URL:** https://github.com/scverse/scvi-tools/pull/4118
+
+Backport PR #4117: build(deps): bump the pre-commit group with 2 updates
+
+## #4119: Backport PR #4116 on branch 1.5.x (build(deps): bump peter-evans/create-pull-request from 8.1.2 to 8.1.3 in the actions-deps group)
+**PR:** #4119 | **Last activity:** 2026-12-15T01:53:14Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-11-23 | **Labels:** dependencies, on-merge: backport to 1.5.x, github_actions | **URL:** https://github.com/scverse/scvi-tools/pull/4119
+
+Backport PR #4116: build(deps): bump peter-evans/create-pull-request from 8.1.2 to 8.1.3 in the actions-deps group
+
+## #4120: Backport PR #4115 on branch 1.5.x (Adding quantile-based minmax scaling to cytovi.scale)
+**PR:** #4120 | **Last activity:** 2026-12-15T01:53:04Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 1 | **Created:** 2026-11-23 | **Labels:** on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/4120
+
+Backport PR #4115: Adding quantile-based minmax scaling to cytovi.scale
+
+**@florianingelfinger:** Thanks @ori-kron-wis and @NavidadK!
+
+## #4114: Backport PR #4113 on branch 1.5.x (docs: add citing section and missing core references)
+**PR:** #4114 | **Last activity:** 2026-12-15T01:52:54Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-11-17 | **Labels:** on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/4114
+
+Backport PR #4113: docs: add citing section and missing core references
+
+## #4111: Backport PR #4110 on branch 1.5.x (build(deps): bump peter-evans/create-pull-request from 8.1.1 to 8.1.2 in the actions-deps group)
+**PR:** #4111 | **Last activity:** 2026-12-15T01:52:44Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-11-16 | **Labels:** dependencies, on-merge: backport to 1.5.x, github_actions | **URL:** https://github.com/scverse/scvi-tools/pull/4111
+
+Backport PR #4110: build(deps): bump peter-evans/create-pull-request from 8.1.1 to 8.1.2 in the actions-deps group
+
+## #4112: Backport PR #4109 on branch 1.5.x (build(deps): bump https://github.com/biomejs/pre-commit from v2.6.5 to 2.6.6 in the pre-commit group)
+**PR:** #4112 | **Last activity:** 2026-12-15T01:52:34Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-11-16 | **Labels:** dependencies, on-merge: backport to 1.5.x, pre_commit | **URL:** https://github.com/scverse/scvi-tools/pull/4112
+
+Backport PR #4109: build(deps): bump https://github.com/biomejs/pre-commit from v2.6.5 to 2.6.6 in the pre-commit group
+
+## #4107: Backport PR #4104 on branch 1.5.x (build(deps): bump docker/login-action from 4.7.0 to 4.8.0 in the actions-deps group)
+**PR:** #4107 | **Last activity:** 2026-12-15T01:52:24Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-11-15 | **Labels:** dependencies, on-merge: backport to 1.5.x, github_actions | **URL:** https://github.com/scverse/scvi-tools/pull/4107
+
+Backport PR #4104: build(deps): bump docker/login-action from 4.7.0 to 4.8.0 in the actions-deps group
+
+## #4106: Backport PR #4103 on branch 1.5.x (build(deps): bump https://github.com/biomejs/pre-commit from v2.6.4 to 2.6.5 in the pre-commit group across 1 directory)
+**PR:** #4106 | **Last activity:** 2026-12-15T01:52:14Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-11-15 | **Labels:** dependencies, on-merge: backport to 1.5.x, pre_commit | **URL:** https://github.com/scverse/scvi-tools/pull/4106
+
+Backport PR #4103: build(deps): bump https://github.com/biomejs/pre-commit from v2.6.4 to 2.6.5 in the pre-commit group across 1 directory
+
+## #4100: Backport PR #4099 on branch 1.5.x ([pre-commit.ci] pre-commit autoupdate)
+**PR:** #4100 | **Last activity:** 2026-12-15T01:52:04Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-11-10 | **Labels:** on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/4100
+
+Backport PR #4099: [pre-commit.ci] pre-commit autoupdate
+
+## #4098: Backport PR #4097 on branch 1.5.x (build(deps): bump astral-sh/setup-uv from 10.3.2 to 10.3.3 in the actions-deps group)
+**PR:** #4098 | **Last activity:** 2026-12-15T01:51:54Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-11-09 | **Labels:** dependencies, on-merge: backport to 1.5.x, github_actions | **URL:** https://github.com/scverse/scvi-tools/pull/4098
+
+Backport PR #4097: build(deps): bump astral-sh/setup-uv from 10.3.2 to 10.3.3 in the actions-deps group
+
+## #4096: Backport PR #4095 on branch 1.5.x (docs: adapt to new scverse-doc feature)
+**PR:** #4096 | **Last activity:** 2026-12-15T01:51:44Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-11-05 | **Labels:** on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/4096
+
+Backport PR #4095: docs: adapt to new scverse-doc feature
+
+## #4093: Backport PR #4092 on branch 1.5.x ([pre-commit.ci] pre-commit autoupdate)
+**PR:** #4093 | **Last activity:** 2026-12-15T01:51:34Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-11-03 | **Labels:** on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/4093
+
+Backport PR #4092: [pre-commit.ci] pre-commit autoupdate
+
+## #4094: Backport PR #4091 on branch 1.5.x (docs: move to scverse-doc and adopt the shared scverse docs TOC)
+**PR:** #4094 | **Last activity:** 2026-12-15T01:51:24Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-11-03 | **Labels:** on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/4094
+
+Backport PR #4091: docs: move to scverse-doc and adopt the shared scverse docs TOC
+
+## #4090: Backport PR #4089 on branch 1.5.x (build(deps): bump the actions-deps group with 3 updates)
+**PR:** #4090 | **Last activity:** 2026-12-15T01:51:14Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-11-02 | **Labels:** dependencies, on-merge: backport to 1.5.x, github_actions | **URL:** https://github.com/scverse/scvi-tools/pull/4090
+
+Backport PR #4089: build(deps): bump the actions-deps group with 3 updates
+
+## #4088: Backport PR #4087 on branch 1.5.x (fix(distributions): stabilize float32 NB gradient with respect to mu)
+**PR:** #4088 | **Last activity:** 2026-12-15T01:51:04Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-11-01 | **Labels:** autotune, cuda tests, optional tests, windows tests, macos tests, on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/4088
+
+Backport PR #4087: fix(distributions): stabilize float32 NB gradient with respect to mu
+
+## #4085: Backport PR #4084 on branch 1.5.x (docs: automated update of tutorials)
+**PR:** #4085 | **Last activity:** 2026-12-15T01:50:54Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-10-28 | **Labels:** on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/4085
+
+Backport PR #4084: docs: automated update of tutorials
+
+## #4083: Backport PR #4082 on branch 1.5.x (release: v1.5.2)
+**PR:** #4083 | **Last activity:** 2026-12-15T01:50:44Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-10-28 | **Labels:** on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/4083
+
+Backport PR #4082: release: v1.5.2
+
+## #4081: Backport PR #4080 on branch 1.5.x ([pre-commit.ci] pre-commit autoupdate)
+**PR:** #4081 | **Last activity:** 2026-12-15T01:50:34Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-10-28 | **Labels:** on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/4081
+
+Backport PR #4080: [pre-commit.ci] pre-commit autoupdate
+
+## #4078: Backport PR #4077 on branch 1.5.x (docs: point spatial and DiagVI tutorial links to scVIVA-Tools)
+**PR:** #4078 | **Last activity:** 2026-12-15T01:50:24Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-10-25 | **Labels:** internet tests, on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/4078
+
+Backport PR #4077: docs: point spatial and DiagVI tutorial links to scVIVA-Tools
+
+## #4076: Backport PR #4075 on branch 1.5.x (fix(scbasset): compute training AUROC on CPU when the model is on MPS)
+**PR:** #4076 | **Last activity:** 2026-12-15T01:50:14Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-10-25 | **Labels:** macos tests, mps, on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/4076
+
+Backport PR #4075: fix(scbasset): compute training AUROC on CPU when the model is on MPS
+
+## #4067: Backport PR #4066 on branch 1.5.x (fix(scanvi): register from_scvi_model datamodule registry as SCANVI so the model can be reloaded)
+**PR:** #4067 | **Last activity:** 2026-12-15T01:50:04Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-10-22 | **Labels:** custom_dataloader, on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/4067
+
+Backport PR #4066: fix(scanvi): register from_scvi_model datamodule registry as SCANVI so the model can be reloaded
+
+## #4061: Backport PR #4060 on branch 1.5.x ([pre-commit.ci] pre-commit autoupdate)
+**PR:** #4061 | **Last activity:** 2026-12-15T01:49:54Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-10-20 | **Labels:** on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/4061
+
+Backport PR #4060: [pre-commit.ci] pre-commit autoupdate
+
+## #4062: Backport PR #4058 on branch 1.5.x (fix(data): pair pbmc_dataset counts with the right cell on barcode collision)
+**PR:** #4062 | **Last activity:** 2026-12-15T01:49:44Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-10-20 | **Labels:** on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/4062
+
+Backport PR #4058: fix(data): pair pbmc_dataset counts with the right cell on barcode collision
+
+## #4056: Backport PR #4054 on branch 1.5.x ([pre-commit.ci] pre-commit autoupdate)
+**PR:** #4056 | **Last activity:** 2026-12-15T01:49:34Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-10-14 | **Labels:** on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/4056
+
+Backport PR #4054: [pre-commit.ci] pre-commit autoupdate
+
+## #4065: Backport PR #4051 on branch 1.5.x ( fix: SCANVI registry, NB mixture sampling/theta2, MULTIVI protein covariates)
+**PR:** #4065 | **Last activity:** 2026-12-15T01:49:24Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-10-21 | **Labels:** on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/4065
+
+Backport PR #4051:  fix: SCANVI registry, NB mixture sampling/theta2, MULTIVI protein covariates
+
+## #4050: Backport PR #4049 on branch 1.5.x (perf: remove per-minibatch overhead in data loading and inference)
+**PR:** #4050 | **Last activity:** 2026-12-15T01:49:14Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-10-07 | **Labels:** on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/4050
+
+Backport PR #4049: perf: remove per-minibatch overhead in data loading and inference
+
+## #4053: Backport PR #4048 on branch 1.5.x (fix(cytovi): DE test mode, DA stability/alignment, posterior scale, supplied AnnData)
+**PR:** #4053 | **Last activity:** 2026-12-15T01:49:04Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-10-11 | **Labels:** on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/4053
+
+Backport PR #4048: fix(cytovi): DE test mode, DA stability/alignment, posterior scale, supplied AnnData
+
+## #4047: Backport PR #4046 on branch 1.5.x ([pre-commit.ci] pre-commit autoupdate)
+**PR:** #4047 | **Last activity:** 2026-12-15T01:48:54Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-10-06 | **Labels:** on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/4047
+
+Backport PR #4046: [pre-commit.ci] pre-commit autoupdate
+
+## #4043: Backport PR #4042 on branch 1.5.x ([pre-commit.ci] pre-commit autoupdate)
+**PR:** #4043 | **Last activity:** 2026-12-15T01:48:44Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-10-04 | **Labels:** on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/4043
+
+Backport PR #4042: [pre-commit.ci] pre-commit autoupdate
+
+## #4039: Backport PR #4038 on branch 1.5.x (fix: support for annbatch 0.3)
+**PR:** #4039 | **Last activity:** 2026-12-15T01:48:34Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-09-24 | **Labels:** cuda tests, custom_dataloader, on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/4039
+
+Backport PR #4038: fix: support for annbatch 0.3
+
+## #4121: Backport PR #4033 on branch 1.5.x (fix(totalvi): apply protein capture efficiency in posterior predictive samples)
+**PR:** #4121 | **Last activity:** 2026-12-15T01:48:24Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-11-23 | **Labels:** on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/4121
+
+Backport PR #4033: fix(totalvi): apply protein capture efficiency in posterior predictive samples
+
+## #4032: Backport PR #4030 on branch 1.5.x (build(deps): bump the actions-deps group with 2 updates)
+**PR:** #4032 | **Last activity:** 2026-12-15T01:48:14Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-09-23 | **Labels:** dependencies, on-merge: backport to 1.5.x, github_actions | **URL:** https://github.com/scverse/scvi-tools/pull/4032
+
+Backport PR #4030: build(deps): bump the actions-deps group with 2 updates
+
+## #4031: Backport PR #4021 on branch 1.5.x ([pre-commit.ci] pre-commit autoupdate)
+**PR:** #4031 | **Last activity:** 2026-12-15T01:48:04Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-09-23 | **Labels:** on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/4031
+
+Backport PR #4021: [pre-commit.ci] pre-commit autoupdate
+
+## #4045: Backport PR #4020 on branch 1.5.x (feat: Extract some methods of DRVI for easier extention + code improvement)
+**PR:** #4045 | **Last activity:** 2026-12-15T01:47:54Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-10-05 | **Labels:** on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/4045
+
+Backport PR #4020: feat: Extract some methods of DRVI for easier extention + code improvement
+
+## #4044: Backport PR #4019 on branch 1.5.x (feat: FCLayers residual and forward kwargs)
+**PR:** #4044 | **Last activity:** 2026-12-15T01:47:44Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-10-05 | **Labels:** on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/4044
+
+Backport PR #4019: feat: FCLayers residual and forward kwargs
+
+## #4016: Backport PR #4015 on branch 1.5.x (docs: automated update of tutorials)
+**PR:** #4016 | **Last activity:** 2026-12-15T01:47:34Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-09-10 | **Labels:** on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/4016
+
+Backport PR #4015: docs: automated update of tutorials
+
+## #4013: Backport PR #4012 on branch 1.5.x (fix(cytovi): fix subsample() groupby crash on pandas>=3.0)
+**PR:** #4013 | **Last activity:** 2026-12-15T01:47:24Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-09-10 | **Labels:** on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/4013
+
+Backport PR #4012: fix(cytovi): fix subsample() groupby crash on pandas>=3.0
+
+## #4010: Backport PR #4009 on branch 1.5.x (docs: automated update of tutorials)
+**PR:** #4010 | **Last activity:** 2026-12-15T01:47:14Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-09-09 | **Labels:** on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/4010
+
+Backport PR #4009: docs: automated update of tutorials
+
+## #4008: Backport PR #4007 on branch 1.5.x (fix(cytovi): avoid nan loss with beta likelihood on merged overlapping panels)
+**PR:** #4008 | **Last activity:** 2026-12-15T01:47:04Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-09-09 | **Labels:** on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/4008
+
+Backport PR #4007: fix(cytovi): avoid nan loss with beta likelihood on merged overlapping panels
+
+## #4005: Backport PR #4004 on branch 1.5.x (ci(windows): enable MSVC cl.exe so torch.compile tests can run)
+**PR:** #4005 | **Last activity:** 2026-12-15T01:46:54Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-09-08 | **Labels:** windows tests, on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/4005
+
+Backport PR #4004: ci(windows): enable MSVC cl.exe so torch.compile tests can run
+
+## #4003: Backport PR #4002 on branch 1.5.x ([pre-commit.ci] pre-commit autoupdate)
+**PR:** #4003 | **Last activity:** 2026-12-15T01:46:44Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-09-08 | **Labels:** on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/4003
+
+Backport PR #4002: [pre-commit.ci] pre-commit autoupdate
+
+## #4001: Backport PR #4000 on branch 1.5.x (build(deps): bump aws-actions/configure-aws-credentials from 6.2.3 to 6.2.4 in the actions-deps group)
+**PR:** #4001 | **Last activity:** 2026-12-15T01:46:34Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-09-07 | **Labels:** dependencies, on-merge: backport to 1.5.x, github_actions | **URL:** https://github.com/scverse/scvi-tools/pull/4001
+
+Backport PR #4000: build(deps): bump aws-actions/configure-aws-credentials from 6.2.3 to 6.2.4 in the actions-deps group
+
+## #3996: Backport PR #3995 on branch 1.5.x (fix(model): resolve BaseModelClass.view_registry  AttributeError and align _registry/registry access)
+**PR:** #3996 | **Last activity:** 2026-12-15T01:46:24Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-09-06 | **Labels:** on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/3996
+
+Backport PR #3995: fix(model): resolve BaseModelClass.view_registry  AttributeError and align _registry/registry access
+
+## #3994: Backport PR #3993 on branch 1.5.x (fix(data): handle nullable-string-array var index encoding when reading h5ad for annbatch)
+**PR:** #3994 | **Last activity:** 2026-12-15T01:46:14Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-09-06 | **Labels:** cuda tests, custom_dataloader, on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/3994
+
+Backport PR #3993: fix(data): handle nullable-string-array var index encoding when reading h5ad for annbatch
+
+## #3990: Backport PR #3989 on branch 1.5.x (Fix: MPS crash in multiVI)
+**PR:** #3990 | **Last activity:** 2026-12-15T01:46:04Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-09-03 | **Labels:** on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/3990
+
+Backport PR #3989: Fix: MPS crash in multiVI
+
+## #3988: Backport PR #3987 on branch 1.5.x (fix(data): retry transient connection errors when downloading built-in datasets)
+**PR:** #3988 | **Last activity:** 2026-12-15T01:45:54Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-09-02 | **Labels:** internet tests, on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/3988
+
+Backport PR #3987: fix(data): retry transient connection errors when downloading built-in datasets
+
+## #3986: Backport PR #3985 on branch 1.5.x ( fix(data): drop duplicated cd4_t_helper batch in purified_pbmc_dataset)
+**PR:** #3986 | **Last activity:** 2026-12-15T01:45:44Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-09-02 | **Labels:** on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/3986
+
+Backport PR #3985:  fix(data): drop duplicated cd4_t_helper batch in purified_pbmc_dataset
+
+## #3983: Backport PR #3982 on branch 1.5.x (build(deps): bump re-actors/alls-green from 1.2.2 to 1.3.0 in the actions-deps group)
+**PR:** #3983 | **Last activity:** 2026-12-15T01:45:34Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-09-02 | **Labels:** dependencies, on-merge: backport to 1.5.x, github_actions | **URL:** https://github.com/scverse/scvi-tools/pull/3983
+
+Backport PR #3982: build(deps): bump re-actors/alls-green from 1.2.2 to 1.3.0 in the actions-deps group
+
+## #3999: Backport PR #3981 on branch 1.5.x (Take the MPS CPU detour only when the torch build needs it)
+**PR:** #3999 | **Last activity:** 2026-12-15T01:45:24Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-09-07 | **Labels:** cuda tests, optional tests, macos tests, mps, on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/3999
+
+Backport PR #3981: Take the MPS CPU detour only when the torch build needs it
+
+## #3979: Backport PR #3978 on branch 1.5.x ([pre-commit.ci] pre-commit autoupdate)
+**PR:** #3979 | **Last activity:** 2026-12-15T01:45:14Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-09-01 | **Labels:** on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/3979
+
+Backport PR #3978: [pre-commit.ci] pre-commit autoupdate
+
+## #3975: Backport PR #3974 on branch 1.5.x ([pre-commit.ci] pre-commit autoupdate)
+**PR:** #3975 | **Last activity:** 2026-12-15T01:45:04Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-08-25 | **Labels:** on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/3975
+
+Backport PR #3974: [pre-commit.ci] pre-commit autoupdate
+
+## #3976: Backport PR #3973 on branch 1.5.x (build(deps): bump the actions-deps group with 2 updates)
+**PR:** #3976 | **Last activity:** 2026-12-15T01:44:54Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-08-25 | **Labels:** dependencies, on-merge: backport to 1.5.x, github_actions | **URL:** https://github.com/scverse/scvi-tools/pull/3976
+
+Backport PR #3973: build(deps): bump the actions-deps group with 2 updates
+
+## #3972: Backport PR #3971 on branch 1.5.x ([pre-commit.ci] pre-commit autoupdate)
+**PR:** #3972 | **Last activity:** 2026-12-15T01:44:44Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-08-18 | **Labels:** on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/3972
+
+Backport PR #3971: [pre-commit.ci] pre-commit autoupdate
+
+## #3969: Backport PR #3968 on branch 1.5.x (docs: Adding link to pertpy's scgen)
+**PR:** #3969 | **Last activity:** 2026-12-15T01:44:34Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-08-16 | **Labels:** on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/3969
+
+Backport PR #3968: docs: Adding link to pertpy's scgen
+
+## #3966: Backport PR #3965 on branch 1.5.x ([pre-commit.ci] pre-commit autoupdate)
+**PR:** #3966 | **Last activity:** 2026-12-15T01:44:24Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-08-11 | **Labels:** on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/3966
+
+Backport PR #3965: [pre-commit.ci] pre-commit autoupdate
+
+## #3964: Backport PR #3963 on branch 1.5.x (build(deps): bump the actions-deps group with 3 updates)
+**PR:** #3964 | **Last activity:** 2026-12-15T01:44:14Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-08-10 | **Labels:** dependencies, on-merge: backport to 1.5.x, github_actions | **URL:** https://github.com/scverse/scvi-tools/pull/3964
+
+Backport PR #3963: build(deps): bump the actions-deps group with 3 updates
+
+## #3970: Backport PR #3962 on branch 1.5.x (fix: crash extending batch categories with missing values at query time)
+**PR:** #3970 | **Last activity:** 2026-12-15T01:44:04Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-08-17 | **Labels:** on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/3970
+
+Backport PR #3962: fix: crash extending batch categories with missing values at query time
+
+## #3959: Backport PR #3958 on branch 1.5.x (fix: methylvi mudata updates)
+**PR:** #3959 | **Last activity:** 2026-12-15T01:43:54Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-08-04 | **Labels:** on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/3959
+
+Backport PR #3958: fix: methylvi mudata updates
+
+## #3957: Backport PR #3956 on branch 1.5.x ([pre-commit.ci] pre-commit autoupdate)
+**PR:** #3957 | **Last activity:** 2026-12-15T01:43:44Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-08-04 | **Labels:** on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/3957
+
+Backport PR #3956: [pre-commit.ci] pre-commit autoupdate
+
+## #3961: Backport PR #3955 on branch 1.5.x (build(deps): bump the actions-deps group with 2 updates)
+**PR:** #3961 | **Last activity:** 2026-12-15T01:43:34Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-08-05 | **Labels:** dependencies, on-merge: backport to 1.5.x, github_actions | **URL:** https://github.com/scverse/scvi-tools/pull/3961
+
+Backport PR #3955: build(deps): bump the actions-deps group with 2 updates
+
+## #4011: Backport PR #3954 on branch 1.5.x (Feat: VIVS: conditional-randomization-test model for gene-level variable selection against niche composition or other obsm responses)
+**PR:** #4011 | **Last activity:** 2026-12-15T01:43:24Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-09-09 | **Labels:** cuda tests, on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/4011
+
+Backport PR #3954: Feat: VIVS: conditional-randomization-test model for gene-level variable selection against niche composition or other obsm responses
+
+## #3953: Backport PR #3952 on branch 1.5.x (fix: defer requests import in scvi.hub._url to point of use)
+**PR:** #3953 | **Last activity:** 2026-12-15T01:43:14Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-07-29 | **Labels:** on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/3953
+
+Backport PR #3952: fix: defer requests import in scvi.hub._url to point of use
+
+## #3951: Backport PR #3950 on branch 1.5.x (fix: defer huggingface_hub import in scvi.hub to point of use)
+**PR:** #3951 | **Last activity:** 2026-12-15T01:43:04Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-07-29 | **Labels:** hub, private tests, internet tests, on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/3951
+
+Backport PR #3950: fix: defer huggingface_hub import in scvi.hub to point of use
+
+## #3945: Backport PR #3944 on branch 1.5.x (fix: GitHub withholds repo Actions secrets (CODECOV_TOKEN) from workow runs triggered by dependabot[bot])
+**PR:** #3945 | **Last activity:** 2026-12-15T01:42:54Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-07-28 | **Labels:** on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/3945
+
+Backport PR #3944: fix: GitHub withholds repo Actions secrets (CODECOV_TOKEN) from workow runs triggered by dependabot[bot]
+
+## #3946: Backport PR #3943 on branch 1.5.x (build(deps): bump the actions-deps group with 3 updates)
+**PR:** #3946 | **Last activity:** 2026-12-15T01:42:44Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-07-28 | **Labels:** dependencies, on-merge: backport to 1.5.x, github_actions | **URL:** https://github.com/scverse/scvi-tools/pull/3946
+
+Backport PR #3943: build(deps): bump the actions-deps group with 3 updates
+
+## #3941: Backport PR #3940 on branch 1.5.x ([pre-commit.ci] pre-commit autoupdate)
+**PR:** #3941 | **Last activity:** 2026-12-15T01:42:34Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-07-27 | **Labels:** on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/3941
+
+Backport PR #3940: [pre-commit.ci] pre-commit autoupdate
+
+## #3939: Backport PR #3938 on branch 1.5.x (docs: automated update of tutorials)
+**PR:** #3939 | **Last activity:** 2026-12-15T01:42:24Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-07-26 | **Labels:** on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/3939
+
+Backport PR #3938: docs: automated update of tutorials
+
+## #3936: Backport PR #3935 on branch 1.5.x (docs: Update docs with recent changes and RAPIDS comments)
+**PR:** #3936 | **Last activity:** 2026-12-15T01:42:14Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-07-22 | **Labels:** on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/3936
+
+Backport PR #3935: docs: Update docs with recent changes and RAPIDS comments
+
+## #3934: Backport PR #3933 on branch 1.5.x (fix: emit warnings that were silently discarded)
+**PR:** #3934 | **Last activity:** 2026-12-15T01:42:04Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-07-22 | **Labels:** on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/3934
+
+Backport PR #3933: fix: emit warnings that were silently discarded
+
+## #3932: Backport PR #3931 on branch 1.5.x (docs: Update changlog)
+**PR:** #3932 | **Last activity:** 2026-12-15T01:41:54Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-07-21 | **Labels:** on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/3932
+
+Backport PR #3931: docs: Update changlog
+
+## #3930: Backport PR #3928 on branch 1.5.x ([pre-commit.ci] pre-commit autoupdate)
+**PR:** #3930 | **Last activity:** 2026-12-15T01:41:44Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-07-21 | **Labels:** on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/3930
+
+Backport PR #3928: [pre-commit.ci] pre-commit autoupdate
+
+## #3929: Backport PR #3927 on branch 1.5.x (fix: saving mudata with ray autotune)
+**PR:** #3929 | **Last activity:** 2026-12-15T01:41:35Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-07-21 | **Labels:** autotune, on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/3929
+
+Backport PR #3927: fix: saving mudata with ray autotune
+
+## #3926: Backport PR #3925 on branch 1.5.x (docs: update to RTD)
+**PR:** #3926 | **Last activity:** 2026-12-15T01:41:24Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-07-20 | **Labels:** on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/3926
+
+Backport PR #3925: docs: update to RTD
+
+## #3924: Backport PR #3923 on branch 1.5.x (docs: taking care of docstring for methylvi and other RTD errors fixes)
+**PR:** #3924 | **Last activity:** 2026-12-15T01:41:14Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-07-20 | **Labels:** on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/3924
+
+Backport PR #3923: docs: taking care of docstring for methylvi and other RTD errors fixes
+
+## #3922: Backport PR #3921 on branch 1.5.x (docs: render de_silent docstring placeholder in model methods)
+**PR:** #3922 | **Last activity:** 2026-12-15T01:41:04Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-07-20 | **Labels:** on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/3922
+
+Backport PR #3921: docs: render de_silent docstring placeholder in model methods
+
+## #3919: Backport PR #3918 on branch 1.5.x ([pre-commit.ci] pre-commit autoupdate)
+**PR:** #3919 | **Last activity:** 2026-12-15T01:40:54Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-07-14 | **Labels:** on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/3919
+
+Backport PR #3918: [pre-commit.ci] pre-commit autoupdate
+
+## #3917: Backport PR #3916 on branch 1.5.x (ci: update github workflows)
+**PR:** #3917 | **Last activity:** 2026-12-15T01:40:44Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-07-12 | **Labels:** on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/3917
+
+Backport PR #3916: ci: update github workflows
+
+## #3915: Backport PR #3914 on branch 1.5.x (docs: Adding moving messages for diagvi)
+**PR:** #3915 | **Last activity:** 2026-12-15T01:40:34Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-07-12 | **Labels:** on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/3915
+
+Backport PR #3914: docs: Adding moving messages for diagvi
+
+## #3913: Backport PR #3912 on branch 1.5.x (docs: automated update of tutorials)
+**PR:** #3913 | **Last activity:** 2026-12-15T01:40:24Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-07-09 | **Labels:** on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/3913
+
+Backport PR #3912: docs: automated update of tutorials
+
+## #3911: Backport PR #3910 on branch 1.5.x (fix: Removed stacked-linear-from-DRVI)
+**PR:** #3911 | **Last activity:** 2026-12-15T01:40:14Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-07-09 | **Labels:** on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/3911
+
+Backport PR #3910: fix: Removed stacked-linear-from-DRVI
+
+## #3907: Backport PR #3906 on branch 1.5.x (docs: automated update of tutorials)
+**PR:** #3907 | **Last activity:** 2026-12-15T01:40:04Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-07-09 | **Labels:** on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/3907
+
+Backport PR #3906: docs: automated update of tutorials
+
+## #3905: Backport PR #3904 on branch 1.5.x (fix: remove local_mode from autotune)
+**PR:** #3905 | **Last activity:** 2026-12-15T01:39:54Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-07-08 | **Labels:** autotune, internet tests, on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/3905
+
+Backport PR #3904: fix: remove local_mode from autotune
+
+## #3902: Backport PR #3901 on branch 1.4.x (docs: automated update of tutorials)
+**PR:** #3902 | **Last activity:** 2026-12-15T01:39:44Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-07-07 | **URL:** https://github.com/scverse/scvi-tools/pull/3902
+
+Backport PR #3901: docs: automated update of tutorials
+
+## #3900: Backport PR #3899 on branch 1.4.x (fix: annbatch memory test)
+**PR:** #3900 | **Last activity:** 2026-12-15T01:39:34Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-07-05 | **Labels:** custom_dataloader | **URL:** https://github.com/scverse/scvi-tools/pull/3900
+
+Backport PR #3899: fix: annbatch memory test
+
+## #3896: Backport PR #3895 on branch 1.4.x ([pre-commit.ci] pre-commit autoupdate)
+**PR:** #3896 | **Last activity:** 2026-12-15T01:39:24Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-06-30 | **URL:** https://github.com/scverse/scvi-tools/pull/3896
+
+Backport PR #3895: [pre-commit.ci] pre-commit autoupdate
+
+## #3894: Backport PR #3893 on branch 1.4.x (docs: adding docs messages for spatial models  migration to scviva-tools)
+**PR:** #3894 | **Last activity:** 2026-12-15T01:39:14Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-06-29 | **Labels:** cuda tests | **URL:** https://github.com/scverse/scvi-tools/pull/3894
+
+Backport PR #3893: docs: adding docs messages for spatial models  migration to scviva-tools
+
+## #3891: Backport PR #3890 on branch 1.4.x (docs: automated update of tutorials)
+**PR:** #3891 | **Last activity:** 2026-12-15T01:39:05Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-06-28 | **URL:** https://github.com/scverse/scvi-tools/pull/3891
+
+Backport PR #3890: docs: automated update of tutorials
+
+## #3888: Backport PR #3887 on branch 1.4.x (fix(resolvi): reduce peak memory during RESOLVI.load())
+**PR:** #3888 | **Last activity:** 2026-12-15T01:38:54Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-06-28 | **Labels:** optional tests | **URL:** https://github.com/scverse/scvi-tools/pull/3888
+
+Backport PR #3887: fix(resolvi): reduce peak memory during RESOLVI.load()
+
+## #3889: Backport PR #3885 on branch 1.4.x (docs: updated docs of models with ref links)
+**PR:** #3889 | **Last activity:** 2026-12-15T01:38:44Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-06-28 | **URL:** https://github.com/scverse/scvi-tools/pull/3889
+
+Backport PR #3885: docs: updated docs of models with ref links
+
+## #3892: Backport PR #3883 on branch 1.4.x (feat: Add JointEmbeddingSCVI model)
+**PR:** #3892 | **Last activity:** 2026-12-15T01:38:34Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-06-29 | **URL:** https://github.com/scverse/scvi-tools/pull/3892
+
+Backport PR #3883: feat: Add JointEmbeddingSCVI model
+
+## #3882: Backport PR #3881 on branch 1.4.x (fix: support validation set in DestVI training and raise clear errors for unsupported validation in RESOLVI)
+**PR:** #3882 | **Last activity:** 2026-12-15T01:38:24Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-06-24 | **URL:** https://github.com/scverse/scvi-tools/pull/3882
+
+Backport PR #3881: fix: support validation set in DestVI training and raise clear errors for unsupported validation in RESOLVI
+
+## #3898: Backport PR #3880 on branch 1.4.x (Fix: Extract some methods from FCLayers for easier inheritance)
+**PR:** #3898 | **Last activity:** 2026-12-15T01:38:14Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-06-30 | **Labels:** cuda tests | **URL:** https://github.com/scverse/scvi-tools/pull/3898
+
+Backport PR #3880: Fix: Extract some methods from FCLayers for easier inheritance
+
+## #3897: Backport PR #3879 on branch 1.4.x (Fix: scArches query mapping for models using a batch embedding)
+**PR:** #3897 | **Last activity:** 2026-12-15T01:38:04Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-06-30 | **Labels:** cuda tests | **URL:** https://github.com/scverse/scvi-tools/pull/3897
+
+Backport PR #3879: Fix: scArches query mapping for models using a batch embedding
+
+## #3878: Backport PR #3877 on branch 1.4.x (docs: gimvi)
+**PR:** #3878 | **Last activity:** 2026-12-15T01:37:54Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-06-23 | **URL:** https://github.com/scverse/scvi-tools/pull/3878
+
+Backport PR #3877: docs: gimvi
+
+## #3876: Backport PR #3875 on branch 1.4.x ([pre-commit.ci] pre-commit autoupdate)
+**PR:** #3876 | **Last activity:** 2026-12-15T01:37:44Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-06-22 | **URL:** https://github.com/scverse/scvi-tools/pull/3876
+
+Backport PR #3875: [pre-commit.ci] pre-commit autoupdate
+
+## #3874: Backport PR #3873 on branch 1.4.x (docs: automated update of tutorials)
+**PR:** #3874 | **Last activity:** 2026-12-15T01:37:34Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-06-22 | **URL:** https://github.com/scverse/scvi-tools/pull/3874
+
+Backport PR #3873: docs: automated update of tutorials
+
+## #3872: Backport PR #3871 on branch 1.4.x (docs: add within-cluster differential expression example)
+**PR:** #3872 | **Last activity:** 2026-12-15T01:37:24Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-06-22 | **URL:** https://github.com/scverse/scvi-tools/pull/3872
+
+Backport PR #3871: docs: add within-cluster differential expression example
+
+## #3869: Backport PR #3868 on branch 1.4.x (docs: automated update of tutorials)
+**PR:** #3869 | **Last activity:** 2026-12-15T01:37:14Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-06-21 | **URL:** https://github.com/scverse/scvi-tools/pull/3869
+
+Backport PR #3868: docs: automated update of tutorials
+
+## #3870: Backport PR #3867 on branch 1.4.x (fix: mrvi sqrtm_batch to handle new scipy version)
+**PR:** #3870 | **Last activity:** 2026-12-15T01:37:04Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-06-22 | **Labels:** optional tests | **URL:** https://github.com/scverse/scvi-tools/pull/3870
+
+Backport PR #3867: fix: mrvi sqrtm_batch to handle new scipy version
+
+## #3903: Backport PR #3866 on branch 1.4.x (Add DRVI)
+**PR:** #3903 | **Last activity:** 2026-12-15T01:36:54Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-07-07 | **Labels:** cuda tests | **URL:** https://github.com/scverse/scvi-tools/pull/3903
+
+Backport PR #3866: Add DRVI
+
+## #3864: Backport PR #3863 on branch 1.4.x (fix: torchmrvi annbatch test)
+**PR:** #3864 | **Last activity:** 2026-12-15T01:36:44Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-06-18 | **Labels:** custom_dataloader | **URL:** https://github.com/scverse/scvi-tools/pull/3864
+
+Backport PR #3863: fix: torchmrvi annbatch test
+
+## #3862: Backport PR #3860 on branch 1.4.x (docs: automated update of tutorials)
+**PR:** #3862 | **Last activity:** 2026-12-15T01:36:34Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-06-18 | **URL:** https://github.com/scverse/scvi-tools/pull/3862
+
+Backport PR #3860: docs: automated update of tutorials
+
+## #3858: Backport PR #3857 on branch 1.4.x (fix: anndata0.14 integration mudata saving bug)
+**PR:** #3858 | **Last activity:** 2026-12-15T01:36:24Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-06-18 | **URL:** https://github.com/scverse/scvi-tools/pull/3858
+
+Backport PR #3857: fix: anndata0.14 integration mudata saving bug
+
+## #3851: Backport PR #3850 on branch 1.4.x (docs: automated update of tutorials)
+**PR:** #3851 | **Last activity:** 2026-12-15T01:36:14Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-06-17 | **URL:** https://github.com/scverse/scvi-tools/pull/3851
+
+Backport PR #3850: docs: automated update of tutorials
+
+## #3849: Backport PR #3848 on branch 1.4.x (fix mcp repolink)
+**PR:** #3849 | **Last activity:** 2026-12-15T01:36:04Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-06-16 | **URL:** https://github.com/scverse/scvi-tools/pull/3849
+
+Backport PR #3848: fix mcp repolink
+
+## #3847: Backport PR #3844 on branch 1.4.x ([pre-commit.ci] pre-commit autoupdate)
+**PR:** #3847 | **Last activity:** 2026-12-15T01:35:54Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-06-16 | **URL:** https://github.com/scverse/scvi-tools/pull/3847
+
+Backport PR #3844: [pre-commit.ci] pre-commit autoupdate
+
+## #3842: Backport PR #3841 on branch 1.4.x (fix:  conftest file changes to work with new pytest)
+**PR:** #3842 | **Last activity:** 2026-12-15T01:35:44Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-06-14 | **URL:** https://github.com/scverse/scvi-tools/pull/3842
+
+Backport PR #3841: fix:  conftest file changes to work with new pytest
+
+## #3837: Backport PR #3836 on branch 1.4.x ([pre-commit.ci] pre-commit autoupdate)
+**PR:** #3837 | **Last activity:** 2026-12-15T01:35:34Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-06-08 | **URL:** https://github.com/scverse/scvi-tools/pull/3837
+
+Backport PR #3836: [pre-commit.ci] pre-commit autoupdate
+
+## #3838: Backport PR #3835 on branch 1.4.x (ci: bump codecov-action to v6 and fail CI on upload error)
+**PR:** #3838 | **Last activity:** 2026-12-15T01:35:24Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-06-08 | **URL:** https://github.com/scverse/scvi-tools/pull/3838
+
+Backport PR #3835: ci: bump codecov-action to v6 and fail CI on upload error
+
+## #3832: Backport PR #3831 on branch 1.4.x (fix: scviva differential duplicates genes)
+**PR:** #3832 | **Last activity:** 2026-12-15T01:35:14Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-06-03 | **Labels:** optional tests | **URL:** https://github.com/scverse/scvi-tools/pull/3832
+
+Backport PR #3831: fix: scviva differential duplicates genes
+
+## #3861: Backport PR #3830 on branch 1.4.x (refactor(external): share cyclic loader for GIMVI and DIAGVI)
+**PR:** #3861 | **Last activity:** 2026-12-15T01:35:04Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-06-18 | **URL:** https://github.com/scverse/scvi-tools/pull/3861
+
+Backport PR #3830: refactor(external): share cyclic loader for GIMVI and DIAGVI
+
+## #3829: Backport PR #3828 on branch 1.4.x ([pre-commit.ci] pre-commit autoupdate)
+**PR:** #3829 | **Last activity:** 2026-12-15T01:34:54Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-06-01 | **URL:** https://github.com/scverse/scvi-tools/pull/3829
+
+Backport PR #3828: [pre-commit.ci] pre-commit autoupdate
+
+## #3826: Backport PR #3825 on branch 1.4.x ([pre-commit.ci] pre-commit autoupdate)
+**PR:** #3826 | **Last activity:** 2026-12-15T01:34:44Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-05-25 | **URL:** https://github.com/scverse/scvi-tools/pull/3826
+
+Backport PR #3825: [pre-commit.ci] pre-commit autoupdate
+
+## #3853: Backport PR #3821 on branch 1.4.x (feat: add rapids singlecell support for cytovi)
+**PR:** #3853 | **Last activity:** 2026-12-15T01:34:34Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-06-17 | **Labels:** optional tests | **URL:** https://github.com/scverse/scvi-tools/pull/3853
+
+Backport PR #3821: feat: add rapids singlecell support for cytovi
+
+## #3820: Backport PR #3818 on branch 1.4.x ([pre-commit.ci] pre-commit autoupdate)
+**PR:** #3820 | **Last activity:** 2026-12-15T01:34:24Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-05-19 | **URL:** https://github.com/scverse/scvi-tools/pull/3820
+
+Backport PR #3818: [pre-commit.ci] pre-commit autoupdate
+
+## #3817: Backport PR #3816 on branch 1.4.x (Fix: list of metrics to be recorded in autotune as well as removal of MLX from CUDA installation)
+**PR:** #3817 | **Last activity:** 2026-12-15T01:34:14Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-05-17 | **Labels:** autotune, macos tests | **URL:** https://github.com/scverse/scvi-tools/pull/3817
+
+Backport PR #3816: Fix: list of metrics to be recorded in autotune as well as removal of MLX from CUDA installation
+
+## #3812: Backport PR #3811 on branch 1.4.x (feat: support for rapids singlecell in scvi-tools)
+**PR:** #3812 | **Last activity:** 2026-12-15T01:34:04Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-05-13 | **URL:** https://github.com/scverse/scvi-tools/pull/3812
+
+Backport PR #3811: feat: support for rapids singlecell in scvi-tools
+
+## #3809: Backport PR #3805 on branch 1.4.x (Fix: grouped-label classification when use_labels_groups=True need to use logits =false.)
+**PR:** #3809 | **Last activity:** 2026-12-15T01:33:55Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-05-12 | **URL:** https://github.com/scverse/scvi-tools/pull/3809
+
+Backport PR #3805: Fix: grouped-label classification when use_labels_groups=True need to use logits =false.
+
+## #3808: Backport PR #3803 on branch 1.4.x (fix: updates for mudata, scarches tests for anndata 13)
+**PR:** #3808 | **Last activity:** 2026-12-15T01:33:45Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-05-12 | **URL:** https://github.com/scverse/scvi-tools/pull/3808
+
+Backport PR #3803: fix: updates for mudata, scarches tests for anndata 13
+
+## #3807: Backport PR #3797 on branch 1.4.x (feat: Add mudata support for TOTALANVI)
+**PR:** #3807 | **Last activity:** 2026-12-15T01:33:34Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-05-12 | **URL:** https://github.com/scverse/scvi-tools/pull/3807
+
+Backport PR #3797: feat: Add mudata support for TOTALANVI
+
+## #3796: Backport PR #3795 on branch 1.4.x (docs: automated update of tutorials)
+**PR:** #3796 | **Last activity:** 2026-12-15T01:33:24Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-04-29 | **URL:** https://github.com/scverse/scvi-tools/pull/3796
+
+Backport PR #3795: docs: automated update of tutorials
+
+## #3794: Backport PR #3793 on branch 1.4.x ([pre-commit.ci] pre-commit autoupdate)
+**PR:** #3794 | **Last activity:** 2026-12-15T01:33:15Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-04-28 | **URL:** https://github.com/scverse/scvi-tools/pull/3794
+
+Backport PR #3793: [pre-commit.ci] pre-commit autoupdate
+
+## #3813: Backport PR #3789 on branch 1.4.x (fix: differential abundance and aggregated posterior computations)
+**PR:** #3813 | **Last activity:** 2026-12-15T01:33:04Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-05-13 | **URL:** https://github.com/scverse/scvi-tools/pull/3813
+
+Backport PR #3789: fix: differential abundance and aggregated posterior computations
+
+## #3790: Backport PR #3788 on branch 1.4.x ([pre-commit.ci] pre-commit autoupdate)
+**PR:** #3790 | **Last activity:** 2026-12-15T01:32:54Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-04-23 | **URL:** https://github.com/scverse/scvi-tools/pull/3790
+
+Backport PR #3788: [pre-commit.ci] pre-commit autoupdate
+
+## #3859: Backport PR #3786 on branch 1.4.x (refactor: Dropping Jax from scvi-tools)
+**PR:** #3859 | **Last activity:** 2026-12-15T01:32:44Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-06-18 | **Labels:** cuda tests | **URL:** https://github.com/scverse/scvi-tools/pull/3859
+
+Backport PR #3786: refactor: Dropping Jax from scvi-tools
+
+## #3787: Backport PR #3783 on branch 1.4.x (fix: adding sysvi DE option and test.)
+**PR:** #3787 | **Last activity:** 2026-12-15T01:32:35Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-04-19 | **Labels:** autotune | **URL:** https://github.com/scverse/scvi-tools/pull/3787
+
+Backport PR #3783: fix: adding sysvi DE option and test.
+
+## #3781: Backport PR #3780 on branch 1.4.x ([pre-commit.ci] pre-commit autoupdate)
+**PR:** #3781 | **Last activity:** 2026-12-15T01:32:24Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-04-14 | **URL:** https://github.com/scverse/scvi-tools/pull/3781
+
+Backport PR #3780: [pre-commit.ci] pre-commit autoupdate
+
+## #3791: Backport PR #3778 on branch 1.4.x (refactor: Warning messages for scviva tools spatial models in scvi-tools)
+**PR:** #3791 | **Last activity:** 2026-12-15T01:32:14Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-04-23 | **URL:** https://github.com/scverse/scvi-tools/pull/3791
+
+Backport PR #3778: refactor: Warning messages for scviva tools spatial models in scvi-tools
+
+## #3777: Backport PR #3776 on branch 1.4.x (fix: AttributeError after rich upgrade and MultiVI errors after Mudata upgrade)
+**PR:** #3777 | **Last activity:** 2026-12-15T01:32:04Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-04-12 | **URL:** https://github.com/scverse/scvi-tools/pull/3777
+
+Backport PR #3776: fix: AttributeError after rich upgrade and MultiVI errors after Mudata upgrade
+
+## #3771: Backport PR #3768 on branch 1.4.x ([pre-commit.ci] pre-commit autoupdate)
+**PR:** #3771 | **Last activity:** 2026-12-15T01:31:54Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-04-09 | **URL:** https://github.com/scverse/scvi-tools/pull/3771
+
+Backport PR #3768: [pre-commit.ci] pre-commit autoupdate
+
+## #3767: Backport PR #3766 on branch 1.4.x (docs: updated for mlx)
+**PR:** #3767 | **Last activity:** 2026-12-15T01:31:44Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-04-03 | **URL:** https://github.com/scverse/scvi-tools/pull/3767
+
+Backport PR #3766: docs: updated for mlx
+
+## #3765: Backport PR #3764 on branch 1.4.x ([pre-commit.ci] pre-commit autoupdate)
+**PR:** #3765 | **Last activity:** 2026-12-15T01:31:35Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-03-31 | **URL:** https://github.com/scverse/scvi-tools/pull/3765
+
+Backport PR #3764: [pre-commit.ci] pre-commit autoupdate
+
+## #3761: Backport PR #3760 on branch 1.4.x ([pre-commit.ci] pre-commit autoupdate)
+**PR:** #3761 | **Last activity:** 2026-12-15T01:31:24Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-03-24 | **URL:** https://github.com/scverse/scvi-tools/pull/3761
+
+Backport PR #3760: [pre-commit.ci] pre-commit autoupdate
+
+## #3758: Backport PR #3756 on branch 1.4.x (fix: use persistent=False for n_obs_per_sample buffer in TorchMRVAE to avoid state_dict conflict on load of custom dataloader module)
+**PR:** #3758 | **Last activity:** 2026-12-15T01:31:14Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-03-22 | **Labels:** custom_dataloader | **URL:** https://github.com/scverse/scvi-tools/pull/3758
+
+Backport PR #3756: fix: use persistent=False for n_obs_per_sample buffer in TorchMRVAE to avoid state_dict conflict on load of custom dataloader module
+
+## #3753: Backport PR #3752 on branch 1.4.x (ci: Update for codecov definitions with carry‑forward flags.)
+**PR:** #3753 | **Last activity:** 2026-12-15T01:31:04Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-03-17 | **URL:** https://github.com/scverse/scvi-tools/pull/3753
+
+Backport PR #3752: ci: Update for codecov definitions with carry‑forward flags.
+
+## #3751: Backport PR #3750 on branch 1.4.x ([pre-commit.ci] pre-commit autoupdate)
+**PR:** #3751 | **Last activity:** 2026-12-15T01:30:55Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-03-16 | **URL:** https://github.com/scverse/scvi-tools/pull/3751
+
+Backport PR #3750: [pre-commit.ci] pre-commit autoupdate
+
+## #3755: Backport PR #3749 on branch 1.4.x (fix: PyTorch MRVI to match JAX implementation and work on GPU)
+**PR:** #3755 | **Last activity:** 2026-12-15T01:30:44Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-03-19 | **Labels:** jax, nonJAX | **URL:** https://github.com/scverse/scvi-tools/pull/3755
+
+Backport PR #3749: fix: PyTorch MRVI to match JAX implementation and work on GPU
+
+## #3747: Backport PR #3746 on branch 1.4.x ([pre-commit.ci] pre-commit autoupdate)
+**PR:** #3747 | **Last activity:** 2026-12-15T01:30:35Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-03-09 | **URL:** https://github.com/scverse/scvi-tools/pull/3747
+
+Backport PR #3746: [pre-commit.ci] pre-commit autoupdate
+
+## #3745: Backport PR #3743 on branch 1.4.x (tests: change download files from github repo of scvi-data to scverse s3)
+**PR:** #3745 | **Last activity:** 2026-12-15T01:30:24Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-03-09 | **Labels:** autotune, internet tests | **URL:** https://github.com/scverse/scvi-tools/pull/3745
+
+Backport PR #3743: tests: change download files from github repo of scvi-data to scverse s3
+
+## #3772: Backport PR #3741 on branch 1.4.x (docs: added docs for LLM agent integration with scvi-tools)
+**PR:** #3772 | **Last activity:** 2026-12-15T01:30:15Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-04-09 | **Labels:** macos tests | **URL:** https://github.com/scverse/scvi-tools/pull/3772
+
+Backport PR #3741: docs: added docs for LLM agent integration with scvi-tools
+
+## #3740: Backport PR #3739 on branch 1.4.x (docs: automated update of tutorials)
+**PR:** #3740 | **Last activity:** 2026-12-15T01:30:05Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-03-03 | **URL:** https://github.com/scverse/scvi-tools/pull/3740
+
+Backport PR #3739: docs: automated update of tutorials
+
+## #3737: Backport PR #3736 on branch 1.4.x ([pre-commit.ci] pre-commit autoupdate)
+**PR:** #3737 | **Last activity:** 2026-12-15T01:29:54Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-03-02 | **URL:** https://github.com/scverse/scvi-tools/pull/3737
+
+Backport PR #3736: [pre-commit.ci] pre-commit autoupdate
+
+## #3735: Backport PR #3733 on branch 1.4.x (fix: scvi-hub tests)
+**PR:** #3735 | **Last activity:** 2026-12-15T01:29:45Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-03-02 | **Labels:** private tests | **URL:** https://github.com/scverse/scvi-tools/pull/3735
+
+Backport PR #3733: fix: scvi-hub tests
+
+## #3731: Backport PR #3730 on branch 1.4.x (docs: automated update of tutorials)
+**PR:** #3731 | **Last activity:** 2026-12-15T01:29:34Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-02-26 | **URL:** https://github.com/scverse/scvi-tools/pull/3731
+
+Backport PR #3730: docs: automated update of tutorials
+
+## #3732: Backport PR #3728 on branch 1.4.x (release: Prepare for release 1.4.2)
+**PR:** #3732 | **Last activity:** 2026-12-15T01:29:24Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-02-26 | **URL:** https://github.com/scverse/scvi-tools/pull/3732
+
+Backport PR #3728: release: Prepare for release 1.4.2
+
+## #3779: Backport PR #3727 on branch 1.4.x (docs: add documentation for new differential abundance method)
+**PR:** #3779 | **Last activity:** 2026-12-15T01:29:14Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-04-13 | **Labels:** user guide | **URL:** https://github.com/scverse/scvi-tools/pull/3779
+
+Backport PR #3727: docs: add documentation for new differential abundance method
+
+## #3726: Backport PR #3725 on branch 1.4.x ([pre-commit.ci] pre-commit autoupdate)
+**PR:** #3726 | **Last activity:** 2026-12-15T01:29:04Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-02-24 | **URL:** https://github.com/scverse/scvi-tools/pull/3726
+
+Backport PR #3725: [pre-commit.ci] pre-commit autoupdate
+
+## #3729: Backport PR #3722 on branch 1.4.x (feat: MLX SCVI addons)
+**PR:** #3729 | **Last activity:** 2026-12-15T01:28:54Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-02-26 | **Labels:** macos tests | **URL:** https://github.com/scverse/scvi-tools/pull/3729
+
+Backport PR #3722: feat: MLX SCVI addons
+
+## #3721: Backport PR #3720 on branch 1.4.x (tests: adding scheduled flag to work only from scverse/scvi-tools repo)
+**PR:** #3721 | **Last activity:** 2026-12-15T01:28:44Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-02-22 | **URL:** https://github.com/scverse/scvi-tools/pull/3721
+
+Backport PR #3720: tests: adding scheduled flag to work only from scverse/scvi-tools repo
+
+## #3718: Backport PR #3717 on branch 1.4.x (feat: Added support for MutliGPU & covariates in JaxSCVI, and put MRVI default to Torch instread of JAX)
+**PR:** #3718 | **Last activity:** 2026-12-15T01:28:34Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-02-19 | **Labels:** jax | **URL:** https://github.com/scverse/scvi-tools/pull/3718
+
+Backport PR #3717: feat: Added support for MutliGPU & covariates in JaxSCVI, and put MRVI default to Torch instread of JAX
+
+## #3716: Backport PR #3715 on branch 1.4.x ([pre-commit.ci] pre-commit autoupdate)
+**PR:** #3716 | **Last activity:** 2026-12-15T01:28:24Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-02-17 | **URL:** https://github.com/scverse/scvi-tools/pull/3716
+
+Backport PR #3715: [pre-commit.ci] pre-commit autoupdate
+
+## #3714: Backport PR #3712 on branch 1.4.x (fix: in mlflow, add index to tables for better aggregations and visualizations)
+**PR:** #3714 | **Last activity:** 2026-12-15T01:28:14Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-02-16 | **Labels:** mlflow | **URL:** https://github.com/scverse/scvi-tools/pull/3714
+
+Backport PR #3712: fix: in mlflow, add index to tables for better aggregations and visualizations
+
+## #3710: Backport PR #3708 on branch 1.4.x (fix: update for the resolvi IS again)
+**PR:** #3710 | **Last activity:** 2026-12-15T01:28:04Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-02-11 | **Labels:** optional tests | **URL:** https://github.com/scverse/scvi-tools/pull/3710
+
+Backport PR #3708: fix: update for the resolvi IS again
+
+## #3706: Backport PR #3705 on branch 1.4.x ([pre-commit.ci] pre-commit autoupdate)
+**PR:** #3706 | **Last activity:** 2026-12-15T01:27:54Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-02-09 | **URL:** https://github.com/scverse/scvi-tools/pull/3706
+
+Backport PR #3705: [pre-commit.ci] pre-commit autoupdate
+
+## #3704: Backport PR #3703 on branch 1.4.x (refactor: improve slow tests in scvi-tools and put all jax tests under new flag)
+**PR:** #3704 | **Last activity:** 2026-12-15T01:27:44Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-02-09 | **URL:** https://github.com/scverse/scvi-tools/pull/3704
+
+Backport PR #3703: refactor: improve slow tests in scvi-tools and put all jax tests under new flag
+
+## #3723: Backport PR #3701 on branch 1.4.x (feat: Resolvi fix)
+**PR:** #3723 | **Last activity:** 2026-12-15T01:27:34Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-02-23 | **Labels:** windows tests | **URL:** https://github.com/scverse/scvi-tools/pull/3723
+
+Backport PR #3701: feat: Resolvi fix
+
+## #3707: Backport PR #3697 on branch 1.4.x (fix: Revert the resolvi flag of IS)
+**PR:** #3707 | **Last activity:** 2026-12-15T01:27:24Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-02-10 | **Labels:** optional tests | **URL:** https://github.com/scverse/scvi-tools/pull/3707
+
+Backport PR #3697: fix: Revert the resolvi flag of IS
+
+## #3695: Backport PR #3694 on branch 1.4.x (Fix: Numpyro updates for dist.Normal that affects MrVI JAX)
+**PR:** #3695 | **Last activity:** 2026-12-15T01:27:14Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-02-01 | **Labels:** optional tests, nonJAX | **URL:** https://github.com/scverse/scvi-tools/pull/3695
+
+Backport PR #3694: Fix: Numpyro updates for dist.Normal that affects MrVI JAX
+
+## #3692: Backport PR #3691 on branch 1.4.x (Fix: case of loading a minified adata into a non-minified-model)
+**PR:** #3692 | **Last activity:** 2026-12-15T01:27:04Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-02-01 | **Labels:** hub, private tests, optional tests, internet tests | **URL:** https://github.com/scverse/scvi-tools/pull/3692
+
+Backport PR #3691: Fix: case of loading a minified adata into a non-minified-model
+
+## #3693: Backport PR #3690 on branch 1.4.x (Feat: Add support for running scVI-Tools on TPU)
+**PR:** #3693 | **Last activity:** 2026-12-15T01:26:54Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-02-01 | **Labels:** cuda tests, nonJAX | **URL:** https://github.com/scverse/scvi-tools/pull/3693
+
+Backport PR #3690: Feat: Add support for running scVI-Tools on TPU
+
+## #3686: Backport PR #3685 on branch 1.4.x ([pre-commit.ci] pre-commit autoupdate)
+**PR:** #3686 | **Last activity:** 2026-12-15T01:26:44Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-01-26 | **URL:** https://github.com/scverse/scvi-tools/pull/3686
+
+Backport PR #3685: [pre-commit.ci] pre-commit autoupdate
+
+## #3681: Backport PR #3680 on branch 1.4.x ([pre-commit.ci] pre-commit autoupdate)
+**PR:** #3681 | **Last activity:** 2026-12-15T01:26:34Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-01-21 | **URL:** https://github.com/scverse/scvi-tools/pull/3681
+
+Backport PR #3680: [pre-commit.ci] pre-commit autoupdate
+
+## #3696: Backport PR #3679 on branch 1.4.x (fix: Adding a flag of whether to run Importance Sampling in RESOLVI Differential Experssion)
+**PR:** #3696 | **Last activity:** 2026-12-15T01:26:24Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-02-01 | **Labels:** cuda tests, optional tests | **URL:** https://github.com/scverse/scvi-tools/pull/3696
+
+Backport PR #3679: fix: Adding a flag of whether to run Importance Sampling in RESOLVI Differential Experssion
+
+## #3678: Backport PR #3677 on branch 1.4.x (Tests: Added dispersion tests, including for scviva (+support))
+**PR:** #3678 | **Last activity:** 2026-12-15T01:26:14Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-01-18 | **URL:** https://github.com/scverse/scvi-tools/pull/3678
+
+Backport PR #3677: Tests: Added dispersion tests, including for scviva (+support)
+
+## #3671: Backport PR #3670 on branch 1.4.x ([pre-commit.ci] pre-commit autoupdate)
+**PR:** #3671 | **Last activity:** 2026-12-15T01:26:04Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-01-12 | **URL:** https://github.com/scverse/scvi-tools/pull/3671
+
+Backport PR #3670: [pre-commit.ci] pre-commit autoupdate
+
+## #3668: Backport PR #3667 on branch 1.4.x (refactor: Changing figshare storage to SCVERSE S3)
+**PR:** #3668 | **Last activity:** 2026-12-15T01:25:54Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-01-08 | **Labels:** internet tests | **URL:** https://github.com/scverse/scvi-tools/pull/3668
+
+Backport PR #3667: refactor: Changing figshare storage to SCVERSE S3
+
+## #3675: Backport PR #3666 on branch 1.4.x (feat: Introduce plan/trainer config objects with merge helpers. (#2904))
+**PR:** #3675 | **Last activity:** 2026-12-15T01:25:44Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-01-15 | **Labels:** autotune, hub, cuda tests, custom_dataloader, optional tests, internet tests, nonJAX, mlflow | **URL:** https://github.com/scverse/scvi-tools/pull/3675
+
+Backport PR #3666: feat: Introduce plan/trainer config objects with merge helpers. (#2904)
+
+## #3661: Backport PR #3660 on branch 1.4.x (fix: IG gets cont and categ covs in the reverse order)
+**PR:** #3661 | **Last activity:** 2026-12-15T01:25:34Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-12-31 | **URL:** https://github.com/scverse/scvi-tools/pull/3661
+
+Backport PR #3660: fix: IG gets cont and categ covs in the reverse order
+
+## #3659: Backport PR #3658 on branch 1.4.x (Fix: Resolvi module lognormal calculation)
+**PR:** #3659 | **Last activity:** 2026-12-15T01:25:24Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-12-28 | **URL:** https://github.com/scverse/scvi-tools/pull/3659
+
+Backport PR #3658: Fix: Resolvi module lognormal calculation
+
+## #3657: Backport PR #3656 on branch 1.4.x ([pre-commit.ci] pre-commit autoupdate)
+**PR:** #3657 | **Last activity:** 2026-12-15T01:25:14Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-12-22 | **URL:** https://github.com/scverse/scvi-tools/pull/3657
+
+Backport PR #3656: [pre-commit.ci] pre-commit autoupdate
+
+## #3652: Backport PR #3651 on branch 1.4.x (Fix: checkpointing for TOTALVI)
+**PR:** #3652 | **Last activity:** 2026-12-15T01:25:04Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-12-18 | **URL:** https://github.com/scverse/scvi-tools/pull/3652
+
+Backport PR #3651: Fix: checkpointing for TOTALVI
+
+## #3654: Backport PR #3649 on branch 1.4.x (Fix bug in computing MRVI stratifications for adata other than self.adata)
+**PR:** #3654 | **Last activity:** 2026-12-15T01:24:54Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-12-18 | **URL:** https://github.com/scverse/scvi-tools/pull/3654
+
+Backport PR #3649: Fix bug in computing MRVI stratifications for adata other than self.adata
+
+## #3653: Backport PR #3648 on branch 1.4.x ([pre-commit.ci] pre-commit autoupdate)
+**PR:** #3653 | **Last activity:** 2026-12-15T01:24:44Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-12-18 | **URL:** https://github.com/scverse/scvi-tools/pull/3653
+
+Backport PR #3648: [pre-commit.ci] pre-commit autoupdate
+
+## #3646: Backport PR #3643 on branch 1.4.x (release: prepare files for release v1.4.1)
+**PR:** #3646 | **Last activity:** 2026-12-15T01:24:34Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-12-10 | **Labels:** autotune, cuda tests, private tests, resolution tests, custom_dataloader, optional tests, internet tests, macos tests, nonJAX, mlflow | **URL:** https://github.com/scverse/scvi-tools/pull/3646
+
+Backport PR #3643: release: prepare files for release v1.4.1
+
+## #3642: Backport PR #3641 on branch 1.4.x (fix: issue with mrvi in lamin custom dataloader)
+**PR:** #3642 | **Last activity:** 2026-12-15T01:24:24Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-12-09 | **Labels:** custom_dataloader, optional tests, nonJAX | **URL:** https://github.com/scverse/scvi-tools/pull/3642
+
+Backport PR #3641: fix: issue with mrvi in lamin custom dataloader
+
+## #3640: Backport PR #3639 on branch 1.4.x ([pre-commit.ci] pre-commit autoupdate)
+**PR:** #3640 | **Last activity:** 2026-12-15T01:24:14Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-12-08 | **URL:** https://github.com/scverse/scvi-tools/pull/3640
+
+Backport PR #3639: [pre-commit.ci] pre-commit autoupdate
+
+## #3689: Backport PR #3638 on branch 1.4.x (refactor: pandas3 support)
+**PR:** #3689 | **Last activity:** 2026-12-15T01:24:04Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-01-28 | **Labels:** autotune, cuda tests, private tests, custom_dataloader, optional tests, internet tests, nonJAX, mlflow | **URL:** https://github.com/scverse/scvi-tools/pull/3689
+
+Backport PR #3638: refactor: pandas3 support
+
+## #3633: Backport PR #3632 on branch 1.4.x (build: support for ray 2.51+, igraph 1.0.0+)
+**PR:** #3633 | **Last activity:** 2026-12-15T01:23:54Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-12-08 | **Labels:** autotune, internet tests, windows tests | **URL:** https://github.com/scverse/scvi-tools/pull/3633
+
+Backport PR #3632: build: support for ray 2.51+, igraph 1.0.0+
+
+## #3631: Backport PR #3630 on branch 1.4.x ([pre-commit.ci] pre-commit autoupdate)
+**PR:** #3631 | **Last activity:** 2026-12-15T01:23:44Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-12-02 | **URL:** https://github.com/scverse/scvi-tools/pull/3631
+
+Backport PR #3630: [pre-commit.ci] pre-commit autoupdate
+
+## #3634: Backport PR #3629 on branch 1.4.x (Fix: batch size setting problem in ContrastiveVI)
+**PR:** #3634 | **Last activity:** 2026-12-15T01:23:34Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-12-08 | **URL:** https://github.com/scverse/scvi-tools/pull/3634
+
+Backport PR #3629: Fix: batch size setting problem in ContrastiveVI
+
+## #3637: Backport PR #3628 on branch 1.4.x (Fix: loading a model with adata=None and adata not exists)
+**PR:** #3637 | **Last activity:** 2026-12-15T01:23:24Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-12-08 | **URL:** https://github.com/scverse/scvi-tools/pull/3637
+
+Backport PR #3628: Fix: loading a model with adata=None and adata not exists
+
+## #3635: Backport PR #3622 on branch 1.4.x (fix: use the modality name and not hard coded "rna" or "atac" in multivi)
+**PR:** #3635 | **Last activity:** 2026-12-15T01:23:14Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-12-08 | **URL:** https://github.com/scverse/scvi-tools/pull/3635
+
+Backport PR #3622: fix: use the modality name and not hard coded "rna" or "atac" in multivi
+
+## #3852: Backport PR #3620 on branch 1.4.x (feat: Adding support for Annbatch)
+**PR:** #3852 | **Last activity:** 2026-12-15T01:23:04Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-06-17 | **Labels:** custom_dataloader | **URL:** https://github.com/scverse/scvi-tools/pull/3852
+
+Backport PR #3620: feat: Adding support for Annbatch
+
+## #3724: Backport PR #3618 on branch 1.4.x (feat: add differential abundance for scvi-tools models)
+**PR:** #3724 | **Last activity:** 2026-12-15T01:22:54Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-02-23 | **URL:** https://github.com/scverse/scvi-tools/pull/3724
+
+Backport PR #3618: feat: add differential abundance for scvi-tools models
+
+## #3619: Backport PR #3617 on branch 1.4.x ([pre-commit.ci] pre-commit autoupdate)
+**PR:** #3619 | **Last activity:** 2026-12-15T01:22:44Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-11-25 | **URL:** https://github.com/scverse/scvi-tools/pull/3619
+
+Backport PR #3617: [pre-commit.ci] pre-commit autoupdate
+
+## #3636: Backport PR #3615 on branch 1.4.x (fix: loading mechanism for new mrvi)
+**PR:** #3636 | **Last activity:** 2026-12-15T01:22:34Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-12-08 | **URL:** https://github.com/scverse/scvi-tools/pull/3636
+
+Backport PR #3615: fix: loading mechanism for new mrvi
+
+## #3614: Backport PR #3613 on branch 1.4.x (fix: reduce number of default mc_samples in DE so vmap will work for pytorch MRVI with GPU)
+**PR:** #3614 | **Last activity:** 2026-12-15T01:22:24Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-11-20 | **URL:** https://github.com/scverse/scvi-tools/pull/3614
+
+Backport PR #3613: fix: reduce number of default mc_samples in DE so vmap will work for pytorch MRVI with GPU
+
+## #3610: Backport PR #3609 on branch 1.4.x (docs: mrvi reference)
+**PR:** #3610 | **Last activity:** 2026-12-15T01:22:14Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-11-19 | **URL:** https://github.com/scverse/scvi-tools/pull/3610
+
+Backport PR #3609: docs: mrvi reference
+
+## #3942: Backport PR #3607 on branch 1.5.x (refactor: use the scverse cookiecutter template)
+**PR:** #3942 | **Last activity:** 2026-12-15T01:22:04Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-07-28 | **Labels:** autotune, hub, cuda tests, custom_dataloader, optional tests, internet tests, windows tests, macos tests, mlflow, on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/3942
+
+Backport PR #3607: refactor: use the scverse cookiecutter template
+
+## #3608: Backport PR #3606 on branch 1.4.x (docs: adding scvi-hub reference)
+**PR:** #3608 | **Last activity:** 2026-12-15T01:21:54Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-11-18 | **URL:** https://github.com/scverse/scvi-tools/pull/3608
+
+Backport PR #3606: docs: adding scvi-hub reference
+
+## #3604: Backport PR #3603 on branch 1.4.x (Update contributing guide link in README.md)
+**PR:** #3604 | **Last activity:** 2026-12-15T01:21:44Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-11-18 | **URL:** https://github.com/scverse/scvi-tools/pull/3604
+
+Backport PR #3603: Update contributing guide link in README.md
+
+## #3605: Backport PR #3602 on branch 1.4.x ([pre-commit.ci] pre-commit autoupdate)
+**PR:** #3605 | **Last activity:** 2026-12-15T01:21:34Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-11-18 | **URL:** https://github.com/scverse/scvi-tools/pull/3605
+
+Backport PR #3602: [pre-commit.ci] pre-commit autoupdate
+
+## #3612: Backport PR #3601 on branch 1.4.x (fix: Added a fix to all models that fail using external indices w/o test indices)
+**PR:** #3612 | **Last activity:** 2026-12-15T01:21:24Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-11-19 | **Labels:** private tests | **URL:** https://github.com/scverse/scvi-tools/pull/3612
+
+Backport PR #3601: fix: Added a fix to all models that fail using external indices w/o test indices
+
+## #3719: Backport PR #3598 on branch 1.4.x (feat: Support for MLX in scvi model)
+**PR:** #3719 | **Last activity:** 2026-12-15T01:21:14Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-02-19 | **Labels:** macos tests | **URL:** https://github.com/scverse/scvi-tools/pull/3719
+
+Backport PR #3598: feat: Support for MLX in scvi model
+
+## #3597: Backport PR #3596 on branch 1.4.x (docs: additional typos fix by AI for docstrings of functions)
+**PR:** #3597 | **Last activity:** 2026-12-15T01:21:04Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-11-12 | **URL:** https://github.com/scverse/scvi-tools/pull/3597
+
+Backport PR #3596: docs: additional typos fix by AI for docstrings of functions
+
+## #3591: Backport PR #3588 on branch 1.4.x ([pre-commit.ci] pre-commit autoupdate)
+**PR:** #3591 | **Last activity:** 2026-12-15T01:20:54Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-11-11 | **URL:** https://github.com/scverse/scvi-tools/pull/3591
+
+Backport PR #3588: [pre-commit.ci] pre-commit autoupdate
+
+## #3590: Backport PR #3587 on branch 1.4.x (docs: Fixes to docs that were done using AI agent)
+**PR:** #3590 | **Last activity:** 2026-12-15T01:20:45Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-11-11 | **URL:** https://github.com/scverse/scvi-tools/pull/3590
+
+Backport PR #3587: docs: Fixes to docs that were done using AI agent
+
+## #3592: Backport PR #3586 on branch 1.4.x (fix: torch mrvi inference on gpu)
+**PR:** #3592 | **Last activity:** 2026-12-15T01:20:34Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-11-11 | **URL:** https://github.com/scverse/scvi-tools/pull/3592
+
+Backport PR #3586: fix: torch mrvi inference on gpu
+
+## #3584: Backport PR #3583 on branch 1.4.x (docs: automated update of tutorials)
+**PR:** #3584 | **Last activity:** 2026-12-15T01:20:24Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-11-06 | **URL:** https://github.com/scverse/scvi-tools/pull/3584
+
+Backport PR #3583: docs: automated update of tutorials
+
+## #3582: Backport PR #3581 on branch 1.4.x ([pre-commit.ci] pre-commit autoupdate)
+**PR:** #3582 | **Last activity:** 2026-12-15T01:20:14Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-11-04 | **URL:** https://github.com/scverse/scvi-tools/pull/3582
+
+Backport PR #3581: [pre-commit.ci] pre-commit autoupdate
+
+## #3594: Backport PR #3580 on branch 1.4.x (feat: Add configurable mudata filename during autotune run)
+**PR:** #3594 | **Last activity:** 2026-12-15T01:20:04Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-11-11 | **Labels:** autotune | **URL:** https://github.com/scverse/scvi-tools/pull/3594
+
+Backport PR #3580: feat: Add configurable mudata filename during autotune run
+
+## #3593: Backport PR #3579 on branch 1.4.x (Feat: Adding get_normalized_expression to mrvi in torch)
+**PR:** #3593 | **Last activity:** 2026-12-15T01:19:54Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-11-11 | **URL:** https://github.com/scverse/scvi-tools/pull/3593
+
+Backport PR #3579: Feat: Adding get_normalized_expression to mrvi in torch
+
+## #3577: Backport PR #3576 on branch 1.4.x ([pre-commit.ci] pre-commit autoupdate)
+**PR:** #3577 | **Last activity:** 2026-12-15T01:19:44Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-10-28 | **URL:** https://github.com/scverse/scvi-tools/pull/3577
+
+Backport PR #3576: [pre-commit.ci] pre-commit autoupdate
+
+## #3810: Backport PR #3575 on branch 1.4.x (Model: DiagVI (new))
+**PR:** #3810 | **Last activity:** 2026-12-15T01:19:34Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-05-12 | **URL:** https://github.com/scverse/scvi-tools/pull/3810
+
+Backport PR #3575: Model: DiagVI (new)
+
+## #3595: Backport PR #3573 on branch 1.4.x (Feat: ML FLow integration)
+**PR:** #3595 | **Last activity:** 2026-12-15T01:19:24Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-11-11 | **Labels:** mlflow | **URL:** https://github.com/scverse/scvi-tools/pull/3595
+
+Backport PR #3573: Feat: ML FLow integration
+
+## #3569: Backport PR #3568 on branch 1.4.x ([pre-commit.ci] pre-commit autoupdate)
+**PR:** #3569 | **Last activity:** 2026-12-15T01:19:14Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-10-21 | **URL:** https://github.com/scverse/scvi-tools/pull/3569
+
+Backport PR #3568: [pre-commit.ci] pre-commit autoupdate
+
+## #3567: Backport PR #3566 on branch 1.4.x (docs: automated update of tutorials)
+**PR:** #3567 | **Last activity:** 2026-12-15T01:19:04Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-10-20 | **URL:** https://github.com/scverse/scvi-tools/pull/3567
+
+Backport PR #3566: docs: automated update of tutorials
+
+## #3565: Backport PR #3564 on branch 1.4.x (release: Release 1.4.0.post1)
+**PR:** #3565 | **Last activity:** 2026-12-15T01:18:54Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-10-20 | **URL:** https://github.com/scverse/scvi-tools/pull/3565
+
+Backport PR #3564: release: Release 1.4.0.post1
+
+## #3757: Backport PR #3563 on branch 1.4.x (build: Adding support for python3.14)
+**PR:** #3757 | **Last activity:** 2026-12-15T01:18:44Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-03-22 | **Labels:** jax, autotune, hub, cuda tests, private tests, resolution tests, custom_dataloader, optional tests, internet tests, windows tests, macos tests, nonJAX, mlflow | **URL:** https://github.com/scverse/scvi-tools/pull/3757
+
+Backport PR #3563: build: Adding support for python3.14 [WIP]
+
+## #3562: Backport PR #3561 on branch 1.4.x (Fix: Update totalvi legacy load function with new state_dict parameters)
+**PR:** #3562 | **Last activity:** 2026-12-15T01:18:34Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-10-19 | **URL:** https://github.com/scverse/scvi-tools/pull/3562
+
+Backport PR #3561: Fix: Update totalvi legacy load function with new state_dict parameters
+
+## #3559: Backport PR #3558 on branch 1.4.x (test: removing jax from test-suite)
+**PR:** #3559 | **Last activity:** 2026-12-15T01:18:24Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-10-19 | **Labels:** nonJAX | **URL:** https://github.com/scverse/scvi-tools/pull/3559
+
+Backport PR #3558: test: removing jax from test-suite
+
+## #3560: Backport PR #3556 on branch 1.4.x (Fix: Elaborate on exception during training start crash)
+**PR:** #3560 | **Last activity:** 2026-12-15T01:18:14Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-10-19 | **Labels:** jax | **URL:** https://github.com/scverse/scvi-tools/pull/3560
+
+Backport PR #3556: Fix: Elaborate on exception during training start crash
+
+## #3553: Backport PR #3551 on branch 1.4.x ([pre-commit.ci] pre-commit autoupdate)
+**PR:** #3553 | **Last activity:** 2026-12-15T01:18:04Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-10-15 | **URL:** https://github.com/scverse/scvi-tools/pull/3553
+
+Backport PR #3551: [pre-commit.ci] pre-commit autoupdate
+
+## #3550: Backport PR #3548 on branch 1.4.x ([pre-commit.ci] pre-commit autoupdate)
+**PR:** #3550 | **Last activity:** 2026-12-15T01:17:54Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-09-30 | **URL:** https://github.com/scverse/scvi-tools/pull/3550
+
+Backport PR #3548: [pre-commit.ci] pre-commit autoupdate
+
+## #3555: Backport PR #3545 on branch 1.4.x (feat: Adding support for mudata in scib-metrics optimization)
+**PR:** #3555 | **Last activity:** 2026-12-15T01:17:44Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-10-15 | **Labels:** autotune | **URL:** https://github.com/scverse/scvi-tools/pull/3555
+
+Backport PR #3545: feat: Adding support for mudata in scib-metrics optimization
+
+## #3544: Backport PR #3543 on branch 1.4.x (Fix in non multiGPU training to have history saved in memory, and not on disk by default)
+**PR:** #3544 | **Last activity:** 2026-12-15T01:17:34Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-09-28 | **Labels:** cuda tests | **URL:** https://github.com/scverse/scvi-tools/pull/3544
+
+Backport PR #3543: Fix in non multiGPU training to have history saved in memory, and not on disk by default
+
+## #3542: Backport PR #3540 on branch 1.4.x ([pre-commit.ci] pre-commit autoupdate)
+**PR:** #3542 | **Last activity:** 2026-12-15T01:17:24Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-09-25 | **URL:** https://github.com/scverse/scvi-tools/pull/3542
+
+Backport PR #3540: [pre-commit.ci] pre-commit autoupdate
+
+## #3547: Backport PR #3538 on branch 1.4.x (fix: UnboundLocalError for sliced_data in AnnTorchDataset.__getitem__)
+**PR:** #3547 | **Last activity:** 2026-12-15T01:17:14Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-09-29 | **Labels:** custom_dataloader, optional tests | **URL:** https://github.com/scverse/scvi-tools/pull/3547
+
+Backport PR #3538: fix: UnboundLocalError for sliced_data in AnnTorchDataset.__getitem__
+
+## #3554: Backport PR #3534 on branch 1.4.x (test: fixing lamin tests)
+**PR:** #3554 | **Last activity:** 2026-12-15T01:17:04Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-10-15 | **Labels:** custom_dataloader | **URL:** https://github.com/scverse/scvi-tools/pull/3554
+
+Backport PR #3534: test: fixing lamin tests
+
+## #3533: Backport PR #3532 on branch 1.4.x ([pre-commit.ci] pre-commit autoupdate)
+**PR:** #3533 | **Last activity:** 2026-12-15T01:16:54Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-09-16 | **URL:** https://github.com/scverse/scvi-tools/pull/3533
+
+Backport PR #3532: [pre-commit.ci] pre-commit autoupdate
+
+## #3531: Backport PR #3530 on branch 1.4.x (docs: automated update of tutorials)
+**PR:** #3531 | **Last activity:** 2026-12-15T01:16:44Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-09-14 | **URL:** https://github.com/scverse/scvi-tools/pull/3531
+
+Backport PR #3530: docs: automated update of tutorials
+
+## #3529: Backport PR #3527 on branch 1.4.x (docs: automated update of tutorials)
+**PR:** #3529 | **Last activity:** 2026-12-15T01:16:34Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-09-14 | **URL:** https://github.com/scverse/scvi-tools/pull/3529
+
+Backport PR #3527: docs: automated update of tutorials
+
+## #3528: Backport PR #3526 on branch 1.4.x (release: v1.4)
+**PR:** #3528 | **Last activity:** 2026-12-15T01:16:24Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-09-14 | **URL:** https://github.com/scverse/scvi-tools/pull/3528
+
+Backport PR #3526: release: v1.4
+
+## #3525: Backport PR #3524 on branch 1.3.x (feat: expose solver paramter to becnhmarker during autotune)
+**PR:** #3525 | **Last activity:** 2026-12-15T01:16:14Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-09-14 | **URL:** https://github.com/scverse/scvi-tools/pull/3525
+
+Backport PR #3524: feat: expose solver paramter to becnhmarker during autotune
+
+## #3519: Backport PR #3517 on branch 1.3.x (docs: automated update of tutorials)
+**PR:** #3519 | **Last activity:** 2026-12-15T01:16:04Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-09-11 | **URL:** https://github.com/scverse/scvi-tools/pull/3519
+
+Backport PR #3517: docs: automated update of tutorials
+
+## #3518: Backport PR #3516 on branch 1.3.x (Fix: Added missing model history in case of MultiGPU and able to log on step)
+**PR:** #3518 | **Last activity:** 2026-12-15T01:15:54Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-09-11 | **Labels:** autotune, hub, cuda tests, private tests, custom_dataloader, optional tests, internet tests, cuda optional tests | **URL:** https://github.com/scverse/scvi-tools/pull/3518
+
+Backport PR #3516: Fix: Added missing model history in case of MultiGPU and able to log on step
+
+## #3511: Backport PR #3510 on branch 1.3.x (test: update test files with py313 pre stage)
+**PR:** #3511 | **Last activity:** 2026-12-15T01:15:44Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-09-09 | **URL:** https://github.com/scverse/scvi-tools/pull/3511
+
+Backport PR #3510: test: update test files with py313 pre stage
+
+## #3509: Backport PR #3508 on branch 1.3.x (docs: automated update of tutorials)
+**PR:** #3509 | **Last activity:** 2026-12-15T01:15:34Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-09-09 | **URL:** https://github.com/scverse/scvi-tools/pull/3509
+
+Backport PR #3508: docs: automated update of tutorials
+
+## #3515: Backport PR #3506 on branch 1.3.x (tests: change the tests to be on py3.13 by default)
+**PR:** #3515 | **Last activity:** 2026-12-15T01:15:24Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-09-10 | **Labels:** autotune, hub, cuda tests, private tests, custom_dataloader, optional tests, internet tests, cuda optional tests | **URL:** https://github.com/scverse/scvi-tools/pull/3515
+
+Backport PR #3506: tests: change the tests to be on py3.13 by default
+
+## #3505: Backport PR #3504 on branch 1.3.x ([pre-commit.ci] pre-commit autoupdate)
+**PR:** #3505 | **Last activity:** 2026-12-15T01:15:14Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-09-09 | **URL:** https://github.com/scverse/scvi-tools/pull/3505
+
+Backport PR #3504: [pre-commit.ci] pre-commit autoupdate
+
+## #3503: Backport PR #3502 on branch 1.3.x (docs: automated update of tutorials)
+**PR:** #3503 | **Last activity:** 2026-12-15T01:15:04Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-09-07 | **URL:** https://github.com/scverse/scvi-tools/pull/3503
+
+Backport PR #3502: docs: automated update of tutorials
+
+## #3513: Backport PR #3501 on branch 1.3.x (feat: add a checkpoint to trainer fit)
+**PR:** #3513 | **Last activity:** 2026-12-15T01:14:54Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-09-10 | **URL:** https://github.com/scverse/scvi-tools/pull/3513
+
+Backport PR #3501: feat: add a checkpoint to trainer fit
+
+## #3514: Backport PR #3498 on branch 1.3.x (feat: mrVI backend parameter for torch or jax implementation)
+**PR:** #3514 | **Last activity:** 2026-12-15T01:14:44Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-09-10 | **Labels:** optional tests | **URL:** https://github.com/scverse/scvi-tools/pull/3514
+
+Backport PR #3498: feat: mrVI backend parameter for torch or jax implementation
+
+## #3496: Backport PR #3495 on branch 1.3.x (update CytoVI docstrings/ fix RTD rendering issues)
+**PR:** #3496 | **Last activity:** 2026-12-15T01:14:34Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-09-03 | **URL:** https://github.com/scverse/scvi-tools/pull/3496
+
+Backport PR #3495: update CytoVI docstrings/ fix RTD rendering issues
+
+## #3523: Backport PR #3494 on branch 1.3.x (feat: scviva scarches)
+**PR:** #3523 | **Last activity:** 2026-12-15T01:14:24Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-09-12 | **URL:** https://github.com/scverse/scvi-tools/pull/3523
+
+Backport PR #3494: feat: scviva scarches
+
+## #3493: Backport PR #3492 on branch 1.3.x (docs: more docs updates v2)
+**PR:** #3493 | **Last activity:** 2026-12-15T01:14:14Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-09-02 | **URL:** https://github.com/scverse/scvi-tools/pull/3493
+
+Backport PR #3492: docs: more docs updates v2
+
+## #3491: Backport PR #3489 on branch 1.3.x ([pre-commit.ci] pre-commit autoupdate)
+**PR:** #3491 | **Last activity:** 2026-12-15T01:14:04Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-09-01 | **URL:** https://github.com/scverse/scvi-tools/pull/3491
+
+Backport PR #3489: [pre-commit.ci] pre-commit autoupdate
+
+## #3490: Backport PR #3488 on branch 1.3.x (docs: more docs links update)
+**PR:** #3490 | **Last activity:** 2026-12-15T01:13:54Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-09-01 | **URL:** https://github.com/scverse/scvi-tools/pull/3490
+
+Backport PR #3488: docs: more docs links update
+
+## #3487: Backport PR #3484 on branch 1.3.x ([pre-commit.ci] pre-commit autoupdate)
+**PR:** #3487 | **Last activity:** 2026-12-15T01:13:44Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-09-01 | **URL:** https://github.com/scverse/scvi-tools/pull/3487
+
+Backport PR #3484: [pre-commit.ci] pre-commit autoupdate
+
+## #3480: Backport PR #3478 on branch 1.3.x (test: additional tests for scviva DE)
+**PR:** #3480 | **Last activity:** 2026-12-15T01:13:34Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-08-20 | **URL:** https://github.com/scverse/scvi-tools/pull/3480
+
+Backport PR #3478: additional tests for scviva DE
+
+## #3479: Backport PR #3477 on branch 1.3.x (feat: Fix scarches surgery in SysVI)
+**PR:** #3479 | **Last activity:** 2026-12-15T01:13:24Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-08-19 | **URL:** https://github.com/scverse/scvi-tools/pull/3479
+
+Backport PR #3477: feat: Fix scarches surgery in SysVI
+
+## #3476: Backport PR #3474 on branch 1.3.x (docs: change location of mrvi,tahoe100,custom_dl new tutorials)
+**PR:** #3476 | **Last activity:** 2026-12-15T01:13:14Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-08-19 | **URL:** https://github.com/scverse/scvi-tools/pull/3476
+
+Backport PR #3474: docs: change location of mrvi,tahoe100,custom_dl new tutorials
+
+## #3475: Backport PR #3473 on branch 1.3.x (Fix: update several models' differential_accessibility issues)
+**PR:** #3475 | **Last activity:** 2026-12-15T01:13:04Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-08-19 | **URL:** https://github.com/scverse/scvi-tools/pull/3475
+
+Backport PR #3473: Fix: update several models' differential_accessibility issues
+
+## #3471: Backport PR #3469 on branch 1.3.x ([pre-commit.ci] pre-commit autoupdate)
+**PR:** #3471 | **Last activity:** 2026-12-15T01:12:54Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-08-19 | **URL:** https://github.com/scverse/scvi-tools/pull/3471
+
+Backport PR #3469: [pre-commit.ci] pre-commit autoupdate
+
+## #3464: Backport PR #3463 on branch 1.3.x ([pre-commit.ci] pre-commit autoupdate)
+**PR:** #3464 | **Last activity:** 2026-12-15T01:12:44Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-08-12 | **URL:** https://github.com/scverse/scvi-tools/pull/3464
+
+Backport PR #3463: [pre-commit.ci] pre-commit autoupdate
+
+## #3462: Backport PR #3461 on branch 1.3.x (Fix: tileDB custom dataloader model with covariates, save and load)
+**PR:** #3462 | **Last activity:** 2026-12-15T01:12:34Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-08-11 | **Labels:** custom_dataloader | **URL:** https://github.com/scverse/scvi-tools/pull/3462
+
+Backport PR #3461: Fix: tileDB custom dataloader model with covariates, save and load
+
+## #3458: Backport PR #3457 on branch 1.3.x ([pre-commit.ci] pre-commit autoupdate)
+**PR:** #3458 | **Last activity:** 2026-12-15T01:12:24Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-08-04 | **URL:** https://github.com/scverse/scvi-tools/pull/3458
+
+Backport PR #3457: [pre-commit.ci] pre-commit autoupdate
+
+## #3467: Backport PR #3456 on branch 1.3.x (feat: CytoVI)
+**PR:** #3467 | **Last activity:** 2026-12-15T01:12:14Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-08-18 | **URL:** https://github.com/scverse/scvi-tools/pull/3467
+
+Backport PR #3456: feat: CytoVI
+
+## #3455: Backport PR #3451 on branch 1.3.x (test: Put the slowest unit tests under tags)
+**PR:** #3455 | **Last activity:** 2026-12-15T01:12:04Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-08-04 | **URL:** https://github.com/scverse/scvi-tools/pull/3455
+
+Backport PR #3451: test: Put the slowest unit tests under tags
+
+## #3450: Backport PR #3446 on branch 1.3.x (fix: need to have criticism module in init of scvi-tools)
+**PR:** #3450 | **Last activity:** 2026-12-15T01:11:54Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-08-03 | **URL:** https://github.com/scverse/scvi-tools/pull/3450
+
+Backport PR #3446: fix: need to have criticism module in init of scvi-tools
+
+## #3447: Backport PR #3444 on branch 1.3.x ([pre-commit.ci] pre-commit autoupdate)
+**PR:** #3447 | **Last activity:** 2026-12-15T01:11:44Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-07-31 | **URL:** https://github.com/scverse/scvi-tools/pull/3447
+
+Backport PR #3444: [pre-commit.ci] pre-commit autoupdate
+
+## #3481: Backport PR #3443 on branch 1.3.x (feat: Downstream Analysis functions multi GPU support)
+**PR:** #3481 | **Last activity:** 2026-12-15T01:11:34Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-08-21 | **Labels:** multiGPU tests | **URL:** https://github.com/scverse/scvi-tools/pull/3481
+
+Backport PR #3443: feat: Downstream Analysis functions multi GPU support
+
+## #3468: Backport PR #3441 on branch 1.3.x (build: Dropping the support of python 3.10 in scvi-tools v1.4)
+**PR:** #3468 | **Last activity:** 2026-12-15T01:11:24Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-08-18 | **Labels:** autotune, cuda tests, private tests, custom_dataloader, optional tests, internet tests, cuda optional tests | **URL:** https://github.com/scverse/scvi-tools/pull/3468
+
+Backport PR #3441: build: Dropping the support of python 3.10 in scvi-tools v1.4
+
+## #3440: Backport PR #3439 on branch 1.3.x (fix: update the colab test , to be version agnostic)
+**PR:** #3440 | **Last activity:** 2026-12-15T01:11:14Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-07-23 | **Labels:** internet tests | **URL:** https://github.com/scverse/scvi-tools/pull/3440
+
+Backport PR #3439: fix: update the colab test , to be version agnostic
+
+## #3436: Backport PR #3434 on branch 1.3.x (docs: automated update of tutorials)
+**PR:** #3436 | **Last activity:** 2026-12-15T01:11:04Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-07-23 | **URL:** https://github.com/scverse/scvi-tools/pull/3436
+
+Backport PR #3434: docs: automated update of tutorials
+
+## #3437: Backport PR #3430 on branch 1.3.x (fix: add SupervisedModuleClass to the classifier )
+**PR:** #3437 | **Last activity:** 2026-12-15T01:10:54Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-07-23 | **URL:** https://github.com/scverse/scvi-tools/pull/3437
+
+Backport PR #3430: fix: add SupervisedModuleClass to the classifier
+
+## #3428: Backport PR #3427 on branch 1.3.x ([pre-commit.ci] pre-commit autoupdate)
+**PR:** #3428 | **Last activity:** 2026-12-15T01:10:44Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-07-22 | **URL:** https://github.com/scverse/scvi-tools/pull/3428
+
+Backport PR #3427: [pre-commit.ci] pre-commit autoupdate
+
+## #3520: Backport PR #3426 on branch 1.3.x (Refactor: Make Jax optional dependency)
+**PR:** #3520 | **Last activity:** 2026-12-15T01:10:34Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-09-11 | **Labels:** autotune, hub, cuda tests, private tests, custom_dataloader, optional tests, internet tests, cuda optional tests | **URL:** https://github.com/scverse/scvi-tools/pull/3520
+
+Backport PR #3426: Refactor: Make Jax optional dependency
+
+## #3425: Backport PR #3424 on branch 1.3.x (build: Added matplotlib as a dep for scVIVA)
+**PR:** #3425 | **Last activity:** 2026-12-15T01:10:25Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-07-16 | **URL:** https://github.com/scverse/scvi-tools/pull/3425
+
+Backport PR #3424: build: Added matplotlib as a dep for scVIVA
+
+## #3423: Backport PR #3422 on branch 1.3.x ([pre-commit.ci] pre-commit autoupdate)
+**PR:** #3423 | **Last activity:** 2026-12-15T01:10:14Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-07-15 | **URL:** https://github.com/scverse/scvi-tools/pull/3423
+
+Backport PR #3422: [pre-commit.ci] pre-commit autoupdate
+
+## #3433: Backport PR #3420 on branch 1.3.x (refactor: remove DEPRECATED SaveBestState class )
+**PR:** #3433 | **Last activity:** 2026-12-15T01:10:04Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-07-23 | **URL:** https://github.com/scverse/scvi-tools/pull/3433
+
+Backport PR #3420: refactor: remove DEPRECATED SaveBestState class
+
+## #3438: Backport PR #3418 on branch 1.3.x (Fix: DE)
+**PR:** #3438 | **Last activity:** 2026-12-15T01:09:54Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-07-23 | **URL:** https://github.com/scverse/scvi-tools/pull/3438
+
+Backport PR #3418: Fix: DE
+
+## #3435: Backport PR #3417 on branch 1.3.x (Fix: remove a bad legacy code in archesmixin)
+**PR:** #3435 | **Last activity:** 2026-12-15T01:09:44Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-07-23 | **Labels:** custom_dataloader | **URL:** https://github.com/scverse/scvi-tools/pull/3435
+
+Backport PR #3417: Fix: remove a bad legacy code in archesmixin
+
+## #3415: Backport PR #3414 on branch 1.3.x ([pre-commit.ci] pre-commit autoupdate)
+**PR:** #3415 | **Last activity:** 2026-12-15T01:09:34Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-07-08 | **URL:** https://github.com/scverse/scvi-tools/pull/3415
+
+Backport PR #3414: [pre-commit.ci] pre-commit autoupdate
+
+## #3413: Backport PR #3412 on branch 1.3.x (docs: automated update of tutorials)
+**PR:** #3413 | **Last activity:** 2026-12-15T01:09:24Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-07-06 | **URL:** https://github.com/scverse/scvi-tools/pull/3413
+
+Backport PR #3412: docs: automated update of tutorials
+
+## #3410: Backport PR #3409 on branch 1.3.x (docs: user guide docs links)
+**PR:** #3410 | **Last activity:** 2026-12-15T01:09:14Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-07-06 | **URL:** https://github.com/scverse/scvi-tools/pull/3410
+
+Backport PR #3409: docs: user guide docs links
+
+## #3408: Backport PR #3407 on branch 1.3.x (docs: user guide docs links)
+**PR:** #3408 | **Last activity:** 2026-12-15T01:09:04Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-07-06 | **URL:** https://github.com/scverse/scvi-tools/pull/3408
+
+Backport PR #3407: docs: user guide docs links
+
+## #3406: Backport PR #3405 on branch 1.3.x (docs: totalanvi docs links)
+**PR:** #3406 | **Last activity:** 2026-12-15T01:08:54Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-07-06 | **URL:** https://github.com/scverse/scvi-tools/pull/3406
+
+Backport PR #3405: docs: totalanvi docs links
+
+## #3404: Backport PR #3403 on branch 1.3.x ([pre-commit.ci] pre-commit autoupdate)
+**PR:** #3404 | **Last activity:** 2026-12-15T01:08:44Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-07-01 | **URL:** https://github.com/scverse/scvi-tools/pull/3404
+
+Backport PR #3403: [pre-commit.ci] pre-commit autoupdate
+
+## #3411: Backport PR #3401 on branch 1.3.x (tests: added colab test function)
+**PR:** #3411 | **Last activity:** 2026-12-15T01:08:34Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-07-06 | **Labels:** internet tests | **URL:** https://github.com/scverse/scvi-tools/pull/3411
+
+Backport PR #3401: tests: added colab test function
+
+## #3400: Backport PR #3399 on branch 1.3.x (docs: automated update of tutorials)
+**PR:** #3400 | **Last activity:** 2026-12-15T01:08:24Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-06-26 | **URL:** https://github.com/scverse/scvi-tools/pull/3400
+
+Backport PR #3399: docs: automated update of tutorials
+
+## #3397: Backport PR #3396 on branch 1.3.x (docs: automated update of tutorials)
+**PR:** #3397 | **Last activity:** 2026-12-15T01:08:14Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-06-26 | **URL:** https://github.com/scverse/scvi-tools/pull/3397
+
+Backport PR #3396: docs: automated update of tutorials
+
+## #3395: Backport PR #3394 on branch 1.3.x (Update _utils.py)
+**PR:** #3395 | **Last activity:** 2026-12-15T01:08:04Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-06-26 | **URL:** https://github.com/scverse/scvi-tools/pull/3395
+
+Backport PR #3394: Update _utils.py
+
+## #3398: Backport PR #3393 on branch 1.3.x ([pre-commit.ci] pre-commit autoupdate)
+**PR:** #3398 | **Last activity:** 2026-12-15T01:07:54Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-06-26 | **URL:** https://github.com/scverse/scvi-tools/pull/3398
+
+Backport PR #3393: [pre-commit.ci] pre-commit autoupdate
+
+## #3392: Backport PR #3389 on branch 1.3.x (docs: update Tahoe100M cells tutorial)
+**PR:** #3392 | **Last activity:** 2026-12-15T01:07:44Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-06-23 | **URL:** https://github.com/scverse/scvi-tools/pull/3392
+
+Backport PR #3389: docs: update Tahoe100M cells tutorial
+
+## #3387: Backport PR #3385 on branch 1.3.x (release: scvi-tools 1.3.2)
+**PR:** #3387 | **Last activity:** 2026-12-15T01:07:34Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-06-22 | **URL:** https://github.com/scverse/scvi-tools/pull/3387
+
+Backport PR #3385: release: scvi-tools 1.3.2
+
+## #3386: Backport PR #3384 on branch 1.3.x (fix: raise error on no model)
+**PR:** #3386 | **Last activity:** 2026-12-15T01:07:24Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-06-22 | **URL:** https://github.com/scverse/scvi-tools/pull/3386
+
+Backport PR #3384: fix: raise error on no model
+
+## #3621: Backport PR #3380 on branch 1.4.x (Feat: Update DestVI V2 model )
+**PR:** #3621 | **Last activity:** 2026-12-15T01:07:14Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-11-26 | **URL:** https://github.com/scverse/scvi-tools/pull/3621
+
+Backport PR #3380: Feat: Update DestVI V2 model
+
+## #3388: Backport PR #3379 on branch 1.3.x (fix: scVIVA test names, minify functions)
+**PR:** #3388 | **Last activity:** 2026-12-15T01:07:04Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-06-22 | **URL:** https://github.com/scverse/scvi-tools/pull/3388
+
+Backport PR #3379: fix: scVIVA test names, minify functions
+
+## #3374: Backport PR #3373 on branch 1.3.x (fix: Perplexity calculation in Amortized LDA)
+**PR:** #3374 | **Last activity:** 2026-12-15T01:06:54Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-06-05 | **URL:** https://github.com/scverse/scvi-tools/pull/3374
+
+Backport PR #3373: fix: Perplexity calculation in Amortized LDA
+
+## #3372: Backport PR #3371 on branch 1.3.x (docs: automated update of tutorials)
+**PR:** #3372 | **Last activity:** 2026-12-15T01:06:44Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-06-04 | **URL:** https://github.com/scverse/scvi-tools/pull/3372
+
+Backport PR #3371: docs: automated update of tutorials
+
+## #3375: Backport PR #3369 on branch 1.3.x (feat: added posterior predictive samples batch projection)
+**PR:** #3375 | **Last activity:** 2026-12-15T01:06:34Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-06-05 | **URL:** https://github.com/scverse/scvi-tools/pull/3375
+
+Backport PR #3369: feat: added posterior predictive samples batch projection
+
+## #3366: Backport PR #3365 on branch 1.3.x ([pre-commit.ci] pre-commit autoupdate)
+**PR:** #3366 | **Last activity:** 2026-12-15T01:06:24Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-06-03 | **URL:** https://github.com/scverse/scvi-tools/pull/3366
+
+Backport PR #3365: [pre-commit.ci] pre-commit autoupdate
+
+## #3367: Backport PR #3363 on branch 1.3.x (docs: add references in docs to new preprocessing tutorial)
+**PR:** #3367 | **Last activity:** 2026-12-15T01:06:14Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-06-03 | **URL:** https://github.com/scverse/scvi-tools/pull/3367
+
+Backport PR #3363: docs: add references in docs to new preprocessing tutorial
+
+## #3361: Backport PR #3360 on branch 1.3.x (fix: change None column to "None" in IG single modality)
+**PR:** #3361 | **Last activity:** 2026-12-15T01:06:04Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-05-29 | **URL:** https://github.com/scverse/scvi-tools/pull/3361
+
+Backport PR #3360: fix: change None column to "None" in IG single modality
+
+## #3357: Backport PR #3356 on branch 1.3.x ([pre-commit.ci] pre-commit autoupdate)
+**PR:** #3357 | **Last activity:** 2026-12-15T01:05:54Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-05-27 | **URL:** https://github.com/scverse/scvi-tools/pull/3357
+
+Backport PR #3356: [pre-commit.ci] pre-commit autoupdate
+
+## #3368: Backport PR #3350 on branch 1.3.x (feat: Nathan niche vi)
+**PR:** #3368 | **Last activity:** 2026-12-15T01:05:44Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-06-03 | **URL:** https://github.com/scverse/scvi-tools/pull/3368
+
+Backport PR #3350: feat: Nathan niche vi
+
+## #3348: Backport PR #3346 on branch 1.3.x (docs: update docs with correct tutorial refs)
+**PR:** #3348 | **Last activity:** 2026-12-15T01:05:34Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-05-22 | **URL:** https://github.com/scverse/scvi-tools/pull/3348
+
+Backport PR #3346: docs: update docs with correct tutorial refs
+
+## #3345: Backport PR #3343 on branch 1.3.x (ci: make the tests of macos & windows work)
+**PR:** #3345 | **Last activity:** 2026-12-15T01:05:24Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-05-22 | **Labels:** internet tests, windows tests, macos tests | **URL:** https://github.com/scverse/scvi-tools/pull/3345
+
+Backport PR #3343: ci: make the tests of macos & windows work
+
+## #3354: Backport PR #3341 on branch 1.3.x (fix: getting protein probabilities in multivi)
+**PR:** #3354 | **Last activity:** 2026-12-15T01:05:14Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-05-25 | **Labels:** multivi | **URL:** https://github.com/scverse/scvi-tools/pull/3354
+
+Backport PR #3341: fix: getting protein probabilities in multivi
+
+## #3351: Backport PR #3339 on branch 1.3.x ([pre-commit.ci] pre-commit autoupdate)
+**PR:** #3351 | **Last activity:** 2026-12-15T01:05:04Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-05-25 | **URL:** https://github.com/scverse/scvi-tools/pull/3351
+
+Backport PR #3339: [pre-commit.ci] pre-commit autoupdate
+
+## #3338: Backport PR #3337 on branch 1.3.x (docs: automated update of tutorials)
+**PR:** #3338 | **Last activity:** 2026-12-15T01:04:54Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-05-19 | **URL:** https://github.com/scverse/scvi-tools/pull/3338
+
+Backport PR #3337: docs: automated update of tutorials
+
+## #3340: Backport PR #3336 on branch 1.3.x (docs: add missing descriptions and tags to new tutorials)
+**PR:** #3340 | **Last activity:** 2026-12-15T01:04:44Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-05-20 | **Labels:** tutorials | **URL:** https://github.com/scverse/scvi-tools/pull/3340
+
+Backport PR #3336: add missing descriptions and tags to new tutorials
+
+## #3334: Backport PR #3333 on branch 1.3.x (docs: update docs use cases with correct installations)
+**PR:** #3334 | **Last activity:** 2026-12-15T01:04:35Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-05-15 | **URL:** https://github.com/scverse/scvi-tools/pull/3334
+
+Backport PR #3333: docs: update docs use cases with correct installations
+
+## #3332: Backport PR #3331 on branch 1.3.x (ci: update bug of installation with custom dataloder)
+**PR:** #3332 | **Last activity:** 2026-12-15T01:04:24Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-05-15 | **Labels:** custom_dataloader | **URL:** https://github.com/scverse/scvi-tools/pull/3332
+
+Backport PR #3331: update bug of installation with custom dataloder
+
+## #3330: Backport PR #3328 on branch 1.3.x (ci: Ensure that compatible bionty version is installed)
+**PR:** #3330 | **Last activity:** 2026-12-15T01:04:14Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-05-15 | **Labels:** custom_dataloader | **URL:** https://github.com/scverse/scvi-tools/pull/3330
+
+Backport PR #3328: Ensure that compatible bionty version is installed
+
+## #3327: Backport PR #3326 on branch 1.3.x (fix: Remove collection.load() from MappedCollectionDataModule)
+**PR:** #3327 | **Last activity:** 2026-12-15T01:04:04Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-05-14 | **Labels:** custom_dataloader | **URL:** https://github.com/scverse/scvi-tools/pull/3327
+
+Backport PR #3326: Remove collection.load() from MappedCollectionDataModule
+
+## #3358: Backport PR #3324 on branch 1.3.x (fix: mrvi - change self.adata to just adata inside the function compute local statistics)
+**PR:** #3358 | **Last activity:** 2026-12-15T01:03:54Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-05-28 | **Labels:** optional tests | **URL:** https://github.com/scverse/scvi-tools/pull/3358
+
+Backport PR #3324: fix: mrvi - change self.adata to just adata inside the function compute local statistics
+
+## #3316: Backport PR #3315 on branch 1.3.x (docs: automated update of tutorials)
+**PR:** #3316 | **Last activity:** 2026-12-15T01:03:44Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-05-13 | **URL:** https://github.com/scverse/scvi-tools/pull/3316
+
+Backport PR #3315: docs: automated update of tutorials
+
+## #3311: Backport PR #3310 on branch 1.3.x ([pre-commit.ci] pre-commit autoupdate)
+**PR:** #3311 | **Last activity:** 2026-12-15T01:03:34Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-05-13 | **URL:** https://github.com/scverse/scvi-tools/pull/3311
+
+Backport PR #3310: [pre-commit.ci] pre-commit autoupdate
+
+## #3312: Backport PR #3309 on branch 1.3.x (ci: remove Jax version constraint)
+**PR:** #3312 | **Last activity:** 2026-12-15T01:03:24Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-05-13 | **Labels:** optional tests | **URL:** https://github.com/scverse/scvi-tools/pull/3312
+
+Backport PR #3309: ci: remove Jax version constraint
+
+## #3306: Backport PR #3305 on branch 1.3.x ([pre-commit.ci] pre-commit autoupdate)
+**PR:** #3306 | **Last activity:** 2026-12-15T01:03:14Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-05-08 | **URL:** https://github.com/scverse/scvi-tools/pull/3306
+
+Backport PR #3305: [pre-commit.ci] pre-commit autoupdate
+
+## #3497: Backport PR #3304 on branch 1.3.x (refactor: implement MrVI in PyTorch)
+**PR:** #3497 | **Last activity:** 2026-12-15T01:03:04Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-09-03 | **Labels:** custom_dataloader, optional tests | **URL:** https://github.com/scverse/scvi-tools/pull/3497
+
+Backport PR #3304: refactor: implement MrVI in PyTorch
+
+## #3302: Backport PR #3300 on branch 1.3.x ([pre-commit.ci] pre-commit autoupdate)
+**PR:** #3302 | **Last activity:** 2026-12-15T01:02:54Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-04-29 | **URL:** https://github.com/scverse/scvi-tools/pull/3302
+
+Backport PR #3300: [pre-commit.ci] pre-commit autoupdate
+
+## #3298: Backport PR #3297 on branch 1.3.x (fix: removed verbose from ReduceLROnPlateau to meet new torch version needs)
+**PR:** #3298 | **Last activity:** 2026-12-15T01:02:44Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-04-24 | **URL:** https://github.com/scverse/scvi-tools/pull/3298
+
+Backport PR #3297: fix: removed verbose from ReduceLROnPlateau to meet new torch version needs
+
+## #3301: Backport PR #3294 on branch 1.3.x (feat: Linear SCVI adata minifiction)
+**PR:** #3301 | **Last activity:** 2026-12-15T01:02:34Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-04-29 | **URL:** https://github.com/scverse/scvi-tools/pull/3301
+
+Backport PR #3294: feat: Linear SCVI adata minifiction
+
+## #3293: Backport PR #3292 on branch 1.3.x ([pre-commit.ci] pre-commit autoupdate)
+**PR:** #3293 | **Last activity:** 2026-12-15T01:02:25Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-04-23 | **URL:** https://github.com/scverse/scvi-tools/pull/3293
+
+Backport PR #3292: [pre-commit.ci] pre-commit autoupdate
+
+## #3291: Backport PR #3290 on branch 1.3.x ([pre-commit.ci] pre-commit autoupdate)
+**PR:** #3291 | **Last activity:** 2026-12-15T01:02:14Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-04-20 | **URL:** https://github.com/scverse/scvi-tools/pull/3291
+
+Backport PR #3290: [pre-commit.ci] pre-commit autoupdate
+
+## #3288: Backport PR #3286 on branch 1.3.x ([pre-commit.ci] pre-commit autoupdate)
+**PR:** #3288 | **Last activity:** 2026-12-15T01:02:04Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-04-09 | **URL:** https://github.com/scverse/scvi-tools/pull/3288
+
+Backport PR #3286: [pre-commit.ci] pre-commit autoupdate
+
+## #3285: Backport PR #3284 on branch 1.3.x (fix: bring back cellxgene-census to pyproject under tag "file_sharing")
+**PR:** #3285 | **Last activity:** 2026-12-15T01:01:54Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-04-07 | **Labels:** internet tests | **URL:** https://github.com/scverse/scvi-tools/pull/3285
+
+Backport PR #3284: fix: bring back cellxgene-census to pyproject under tag "file_sharing"
+
+## #3281: Backport PR #3280 on branch 1.3.x (fix: changed the tqdm to track with a silent option in all models)
+**PR:** #3281 | **Last activity:** 2026-12-15T01:01:44Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-04-01 | **URL:** https://github.com/scverse/scvi-tools/pull/3281
+
+Backport PR #3280: fix: changed the tqdm to track with a silent option in all models
+
+## #3279: Backport PR #3277 on branch 1.3.x (feat: extra_payload_autotune flag)
+**PR:** #3279 | **Last activity:** 2026-12-15T01:01:34Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-04-01 | **Labels:** autotune | **URL:** https://github.com/scverse/scvi-tools/pull/3279
+
+Backport PR #3277: feat: extra_payload_autotune flag
+
+## #3329: Backport PR #3276 on branch 1.3.x (docs: tutorial index page with filterable list)
+**PR:** #3329 | **Last activity:** 2026-12-15T01:01:24Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-05-15 | **URL:** https://github.com/scverse/scvi-tools/pull/3329
+
+Backport PR #3276: tutorial index page with filterable list
+
+## #3275: Backport PR #3274 on branch 1.3.x ([pre-commit.ci] pre-commit autoupdate)
+**PR:** #3275 | **Last activity:** 2026-12-15T01:01:14Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-03-25 | **URL:** https://github.com/scverse/scvi-tools/pull/3275
+
+Backport PR #3274: [pre-commit.ci] pre-commit autoupdate
+
+## #3270: Backport PR #3269 on branch 1.3.x (feat: Add use_observed_lib_size to scvi/scanvi)
+**PR:** #3270 | **Last activity:** 2026-12-15T01:01:04Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-03-24 | **URL:** https://github.com/scverse/scvi-tools/pull/3270
+
+Backport PR #3269: feat: Add use_observed_lib_size to scvi/scanvi
+
+## #3271: Backport PR #3264 on branch 1.3.x (fix: update IG for multimodal)
+**PR:** #3271 | **Last activity:** 2026-12-15T01:00:54Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-03-24 | **URL:** https://github.com/scverse/scvi-tools/pull/3271
+
+Backport PR #3264: fix: update IG for multimodal
+
+## #3272: Backport PR #3262 on branch 1.3.x (feat: early stopping with kl warm up wait steps)
+**PR:** #3272 | **Last activity:** 2026-12-15T01:00:44Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-03-24 | **URL:** https://github.com/scverse/scvi-tools/pull/3272
+
+Backport PR #3262: feat: early stopping with kl warm up wait steps
+
+## #3314: Backport PR #3259 on branch 1.3.x (feat: TotalANVI model updated)
+**PR:** #3314 | **Last activity:** 2026-12-15T01:00:34Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-05-13 | **URL:** https://github.com/scverse/scvi-tools/pull/3314
+
+Backport PR #3259: feat: TotalANVI model updated
+
+## #3261: Backport PR #3257 on branch 1.3.x (docs: general fixes to docs + expose SHAP params)
+**PR:** #3261 | **Last activity:** 2026-12-15T01:00:24Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-03-19 | **URL:** https://github.com/scverse/scvi-tools/pull/3261
+
+Backport PR #3257: docs: general fixes to docs + expose SHAP params
+
+## #3258: Backport PR #3256 on branch 1.3.x ([pre-commit.ci] pre-commit autoupdate)
+**PR:** #3258 | **Last activity:** 2026-12-15T01:00:14Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-03-18 | **URL:** https://github.com/scverse/scvi-tools/pull/3258
+
+Backport PR #3256: [pre-commit.ci] pre-commit autoupdate
+
+## #3260: Backport PR #3255 on branch 1.3.x (fix: sysVI get normalzied expression fix)
+**PR:** #3260 | **Last activity:** 2026-12-15T01:00:04Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-03-19 | **URL:** https://github.com/scverse/scvi-tools/pull/3260
+
+Backport PR #3255: fix: sysVI get normalzied expression fix
+
+## #3254: Backport PR #3249 on branch 1.3.x (docs: automated update of tutorials)
+**PR:** #3254 | **Last activity:** 2026-12-15T00:59:54Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-03-17 | **URL:** https://github.com/scverse/scvi-tools/pull/3254
+
+Backport PR #3249: docs: automated update of tutorials
+
+## #3250: Backport PR #3248 on branch 1.3.x (fix: fix with es bug for semisupervised data splitter)
+**PR:** #3250 | **Last activity:** 2026-12-15T00:59:44Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-03-13 | **URL:** https://github.com/scverse/scvi-tools/pull/3250
+
+Backport PR #3248: fix: fix with es bug for semisupervised data splitter
+
+## #3376: Backport PR #3247 on branch 1.3.x (feat: added python 3.13 support)
+**PR:** #3376 | **Last activity:** 2026-12-15T00:59:34Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-06-05 | **URL:** https://github.com/scverse/scvi-tools/pull/3376
+
+Backport PR #3247: feat: added python 3.13 support
+
+## #3273: Backport PR #3246 on branch 1.3.x (feat: TQDM to transform_batch for loop & Update to WIS AWS S3)
+**PR:** #3273 | **Last activity:** 2026-12-15T00:59:24Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-03-24 | **Labels:** private tests | **URL:** https://github.com/scverse/scvi-tools/pull/3273
+
+Backport PR #3246: feat: TQDM to transform_batch for loop & Update to WIS AWS S3
+
+## #3245: Backport PR #3244 on branch 1.3.x ([pre-commit.ci] pre-commit autoupdate)
+**PR:** #3245 | **Last activity:** 2026-12-15T00:59:14Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-03-11 | **URL:** https://github.com/scverse/scvi-tools/pull/3245
+
+Backport PR #3244: [pre-commit.ci] pre-commit autoupdate
+
+## #3242: Backport PR #3238 on branch 1.3.x (feat: get_norm function property)
+**PR:** #3242 | **Last activity:** 2026-12-15T00:59:04Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-03-09 | **URL:** https://github.com/scverse/scvi-tools/pull/3242
+
+Backport PR #3238: feat: get_norm function property
+
+## #3239: Backport PR #3237 on branch 1.3.x (feat: supervised module class to be used with semisupervised models.)
+**PR:** #3239 | **Last activity:** 2026-12-15T00:58:54Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-03-05 | **URL:** https://github.com/scverse/scvi-tools/pull/3239
+
+Backport PR #3237: feat: supervised module class to be used with semisupervised models.
+
+## #3236: Backport PR #3235 on branch 1.3.x (docs: automated update of tutorials)
+**PR:** #3236 | **Last activity:** 2026-12-15T00:58:44Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-03-04 | **URL:** https://github.com/scverse/scvi-tools/pull/3236
+
+Backport PR #3235: docs: automated update of tutorials
+
+## #3234: Backport PR #3233 on branch 1.3.x (docs: general updates)
+**PR:** #3234 | **Last activity:** 2026-12-15T00:58:34Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-03-04 | **URL:** https://github.com/scverse/scvi-tools/pull/3234
+
+Backport PR #3233: docs: general updates
+
+## #3241: Backport PR #3231 on branch 1.3.x (Update Decipher docs)
+**PR:** #3241 | **Last activity:** 2026-12-15T00:58:24Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-03-06 | **URL:** https://github.com/scverse/scvi-tools/pull/3241
+
+Backport PR #3231: Update Decipher docs
+
+## #3232: Backport PR #3229 on branch 1.3.x ([pre-commit.ci] pre-commit autoupdate)
+**PR:** #3232 | **Last activity:** 2026-12-15T00:58:14Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-03-04 | **URL:** https://github.com/scverse/scvi-tools/pull/3232
+
+Backport PR #3229: [pre-commit.ci] pre-commit autoupdate
+
+## #3227: Backport PR #3226 on branch 1.3.x (feat: check for early stopping with validaiton size==0)
+**PR:** #3227 | **Last activity:** 2026-12-15T00:58:04Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-03-02 | **URL:** https://github.com/scverse/scvi-tools/pull/3227
+
+Backport PR #3226: feat: check for early stopping with validaiton size==0
+
+## #3221: Backport PR #3220 on branch 1.3.x (docs: automated update of tutorials)
+**PR:** #3221 | **Last activity:** 2026-12-15T00:57:54Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-02-27 | **URL:** https://github.com/scverse/scvi-tools/pull/3221
+
+Backport PR #3220: docs: automated update of tutorials
+
+## #3215: Backport PR #3214 on branch 1.3.x (docs: general updates to docs and tests)
+**PR:** #3215 | **Last activity:** 2026-12-15T00:57:44Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-02-26 | **URL:** https://github.com/scverse/scvi-tools/pull/3215
+
+Backport PR #3214: docs: general updates to docs and tests
+
+## #3211: Backport PR #3210 on branch 1.3.x (docs: automated update of tutorials)
+**PR:** #3211 | **Last activity:** 2026-12-15T00:57:34Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-02-25 | **URL:** https://github.com/scverse/scvi-tools/pull/3211
+
+Backport PR #3210: docs: automated update of tutorials
+
+## #3207: Backport PR #3206 on branch 1.2.x ([pre-commit.ci] pre-commit autoupdate)
+**PR:** #3207 | **Last activity:** 2026-12-15T00:57:24Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-02-25 | **URL:** https://github.com/scverse/scvi-tools/pull/3207
+
+Backport PR #3206: [pre-commit.ci] pre-commit autoupdate
+
+## #3212: Backport PR #3204 on branch 1.3.x (docs: SysVI docs)
+**PR:** #3212 | **Last activity:** 2026-12-15T00:57:14Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-02-25 | **URL:** https://github.com/scverse/scvi-tools/pull/3212
+
+Backport PR #3204: docs: SysVI docs
+
+## #3217: Backport PR #3203 on branch 1.3.x (feat: Add generic support for Vamp and MoG prior)
+**PR:** #3217 | **Last activity:** 2026-12-15T00:57:04Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-02-26 | **URL:** https://github.com/scverse/scvi-tools/pull/3217
+
+Backport PR #3203: feat: Add generic support for Vamp and MoG prior
+
+## #3218: Backport PR #3200 on branch 1.3.x (docs: Adding common use cases)
+**PR:** #3218 | **Last activity:** 2026-12-15T00:56:54Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-02-27 | **URL:** https://github.com/scverse/scvi-tools/pull/3218
+
+Backport PR #3200: docs: Adding common use cases
+
+## #3199: Backport PR #3195 on branch 1.3.x (feat: SysVI for cycle consistency loss and VampPrior.)
+**PR:** #3199 | **Last activity:** 2026-12-15T00:56:44Z
+**State:** closed | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-02-23 | **URL:** https://github.com/scverse/scvi-tools/pull/3199
+
+Backport PR #3195: feat: SysVI for cycle consistency loss and VampPrior.
+
+## #3216: Backport PR #3193 on branch 1.3.x (Support of dask arrays in AnnTorchDataset.)
+**PR:** #3216 | **Last activity:** 2026-12-15T00:56:34Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-02-26 | **URL:** https://github.com/scverse/scvi-tools/pull/3216
+
+Backport PR #3193: Support of dask arrays in AnnTorchDataset.
+
+## #3191: Backport PR #3190 on branch 1.2.x (test: fixed several tests full path to load and save models)
+**PR:** #3191 | **Last activity:** 2026-12-15T00:56:24Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-02-17 | **URL:** https://github.com/scverse/scvi-tools/pull/3191
+
+Backport PR #3190: test: fixed several tests full path to load and save models
+
+## #3202: Backport PR #3189 on branch 1.2.x (fix: MrVI MixtureSameFamily log probability fixed)
+**PR:** #3202 | **Last activity:** 2026-12-15T00:56:14Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-02-23 | **Labels:** optional tests | **URL:** https://github.com/scverse/scvi-tools/pull/3202
+
+Backport PR #3189: fix: MrVI MixtureSameFamily log probability fixed
+
+## #3185: Backport PR #3184 on branch 1.2.x (ci: upper bound jax version due to mrvi slowdown)
+**PR:** #3185 | **Last activity:** 2026-12-15T00:56:04Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-02-12 | **URL:** https://github.com/scverse/scvi-tools/pull/3185
+
+Backport PR #3184: ci: upper bound jax version due to mrvi slowdown
+
+## #3182: Backport PR #3181 on branch 1.2.x ([pre-commit.ci] pre-commit autoupdate)
+**PR:** #3182 | **Last activity:** 2026-12-15T00:55:54Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-02-11 | **URL:** https://github.com/scverse/scvi-tools/pull/3182
+
+Backport PR #3181: [pre-commit.ci] pre-commit autoupdate
+
+## #3174: Backport PR #3173 on branch 1.2.x ([pre-commit.ci] pre-commit autoupdate)
+**PR:** #3174 | **Last activity:** 2026-12-15T00:55:44Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-02-03 | **URL:** https://github.com/scverse/scvi-tools/pull/3174
+
+Backport PR #3173: [pre-commit.ci] pre-commit autoupdate
+
+## #3219: Backport PR #3168 on branch 1.3.x (feat: scib-autotune)
+**PR:** #3219 | **Last activity:** 2026-12-15T00:55:34Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-02-27 | **URL:** https://github.com/scverse/scvi-tools/pull/3219
+
+Backport PR #3168: feat: scib-autotune
+
+## #3167: Backport PR #3165 on branch 1.2.x ([pre-commit.ci] pre-commit autoupdate)
+**PR:** #3167 | **Last activity:** 2026-12-15T00:55:24Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-01-28 | **URL:** https://github.com/scverse/scvi-tools/pull/3167
+
+Backport PR #3165: [pre-commit.ci] pre-commit autoupdate
+
+## #3222: Backport PR #3164 on branch 1.3.x (feat: SemiSupervised Training Mixin class)
+**PR:** #3222 | **Last activity:** 2026-12-15T00:55:14Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-02-27 | **URL:** https://github.com/scverse/scvi-tools/pull/3222
+
+Backport PR #3164: feat: SemiSupervised Training Mixin class
+
+## #3162: Backport PR #3161 on branch 1.2.x (ci: ray_tune version update)
+**PR:** #3162 | **Last activity:** 2026-12-15T00:55:04Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-01-23 | **URL:** https://github.com/scverse/scvi-tools/pull/3162
+
+Backport PR #3161: ci: ray_tune version update
+
+## #3158: Backport PR #3157 on branch 1.2.x ([pre-commit.ci] pre-commit autoupdate)
+**PR:** #3158 | **Last activity:** 2026-12-15T00:54:54Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-01-21 | **URL:** https://github.com/scverse/scvi-tools/pull/3158
+
+Backport PR #3157: [pre-commit.ci] pre-commit autoupdate
+
+## #3153: Backport PR #3152 on branch 1.2.x (docs: update totlavi tutorial with additional pre filtering information)
+**PR:** #3153 | **Last activity:** 2026-12-15T00:54:44Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-01-15 | **URL:** https://github.com/scverse/scvi-tools/pull/3153
+
+Backport PR #3152: docs: update totlavi tutorial with additional pre filtering information
+
+## #3151: Backport PR #3150 on branch 1.2.x (test: fix the genomepy bug)
+**PR:** #3151 | **Last activity:** 2026-12-15T00:54:35Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-01-14 | **URL:** https://github.com/scverse/scvi-tools/pull/3151
+
+Backport PR #3150: test: fix the genomepy bug
+
+## #3148: Backport PR #3147 on branch 1.2.x (docs: update RTD for docker links)
+**PR:** #3148 | **Last activity:** 2026-12-15T00:54:24Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-01-14 | **URL:** https://github.com/scverse/scvi-tools/pull/3148
+
+Backport PR #3147: docs: update RTD for docker links
+
+## #3149: Backport PR #3143 on branch 1.2.x ([pre-commit.ci] pre-commit autoupdate)
+**PR:** #3149 | **Last activity:** 2026-12-15T00:54:14Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-01-14 | **URL:** https://github.com/scverse/scvi-tools/pull/3149
+
+Backport PR #3143: [pre-commit.ci] pre-commit autoupdate
+
+## #3140: Backport PR #3132 on branch 1.2.x (feat: Improve speed for transfer fields if using many categories.)
+**PR:** #3140 | **Last activity:** 2026-12-15T00:54:04Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-01-12 | **URL:** https://github.com/scverse/scvi-tools/pull/3140
+
+Backport PR #3132: feat: Improve speed for transfer fields if using many categories.
+
+## #3127: Backport PR #3126 on branch 1.2.x (misc: Fix the batch size warning in case of small last batch when using external indices)
+**PR:** #3127 | **Last activity:** 2026-12-15T00:53:54Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-01-07 | **URL:** https://github.com/scverse/scvi-tools/pull/3127
+
+Backport PR #3126: misc: Fix the batch size warning in case of small last batch when using external indices
+
+## #3124: Backport PR #3122 on branch 1.2.x ([pre-commit.ci] pre-commit autoupdate)
+**PR:** #3124 | **Last activity:** 2026-12-15T00:53:44Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-01-07 | **URL:** https://github.com/scverse/scvi-tools/pull/3124
+
+Backport PR #3122: [pre-commit.ci] pre-commit autoupdate
+
+## #3119: Backport PR #3118 on branch 1.2.x (build: move pooch to dependencies decorator)
+**PR:** #3119 | **Last activity:** 2026-12-15T00:53:34Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-01-01 | **Labels:** internet tests | **URL:** https://github.com/scverse/scvi-tools/pull/3119
+
+Backport PR #3118: build: move pooch to dependencies decorator
+
+## #3114: Backport PR #3113 on branch 1.2.x ([pre-commit.ci] pre-commit autoupdate)
+**PR:** #3114 | **Last activity:** 2026-12-15T00:53:24Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-12-23 | **URL:** https://github.com/scverse/scvi-tools/pull/3114
+
+Backport PR #3113: [pre-commit.ci] pre-commit autoupdate
+
+## #3112: Backport PR #3111 on branch 1.2.x (test: Fix slow tests)
+**PR:** #3112 | **Last activity:** 2026-12-15T00:53:14Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-12-23 | **URL:** https://github.com/scverse/scvi-tools/pull/3112
+
+Backport PR #3111: test: Fix slow tests
+
+## #3099: Backport PR #3098 on branch 1.2.x ([pre-commit.ci] pre-commit autoupdate)
+**PR:** #3099 | **Last activity:** 2026-12-15T00:53:05Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-12-16 | **URL:** https://github.com/scverse/scvi-tools/pull/3099
+
+Backport PR #3098: [pre-commit.ci] pre-commit autoupdate
+
+## #3096: Backport PR #3095 on branch 1.2.x (fix: Explicity use weights_only=False in torch.load functions)
+**PR:** #3096 | **Last activity:** 2026-12-15T00:52:54Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-12-16 | **URL:** https://github.com/scverse/scvi-tools/pull/3096
+
+Backport PR #3095: fix: Explicity use weights_only=False in torch.load functions
+
+## #3087: Backport PR #3086 on branch 1.2.x ([pre-commit.ci] pre-commit autoupdate)
+**PR:** #3087 | **Last activity:** 2026-12-15T00:52:44Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-12-10 | **URL:** https://github.com/scverse/scvi-tools/pull/3087
+
+Backport PR #3086: [pre-commit.ci] pre-commit autoupdate
+
+## #3088: Backport PR #3085 on branch 1.2.x (misc: Address AnnData >= 0.11 deprecation warnings)
+**PR:** #3088 | **Last activity:** 2026-12-15T00:52:34Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-12-11 | **URL:** https://github.com/scverse/scvi-tools/pull/3088
+
+Backport PR #3085: misc: Address AnnData >= 0.11 deprecation warnings
+
+## #3084: Backport PR #3082 on branch 1.2.x (ci: Add optional and internet tests)
+**PR:** #3084 | **Last activity:** 2026-12-15T00:52:24Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 1 | **Created:** 2024-12-09 | **Labels:** cuda tests, private tests, optional tests, internet tests | **URL:** https://github.com/scverse/scvi-tools/pull/3084
+
+Backport PR #3082: ci: Add optional and internet tests
+
+**@ori-kron-wis:** private tests are failing (aka hugging face tests) cause only main branch can run them (and it was ok there)
+
+## #3076: Backport PR #3075 on branch 1.2.x (Docs: Update YosefLab link)
+**PR:** #3076 | **Last activity:** 2026-12-15T00:52:14Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-12-04 | **URL:** https://github.com/scverse/scvi-tools/pull/3076
+
+Backport PR #3075: Docs: Update YosefLab link
+
+## #3074: Backport PR #3073 on branch 1.2.x (docs: automated update of tutorials)
+**PR:** #3074 | **Last activity:** 2026-12-15T00:52:04Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-12-04 | **Labels:** releases | **URL:** https://github.com/scverse/scvi-tools/pull/3074
+
+Backport PR #3073: docs: automated update of tutorials
+
+## #3072: Backport PR #3071 on branch 1.2.x (docs: Update methylvi tutorial link)
+**PR:** #3072 | **Last activity:** 2026-12-15T00:51:54Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-12-04 | **URL:** https://github.com/scverse/scvi-tools/pull/3072
+
+Backport PR #3071: docs: Update methylvi tutorial link
+
+## #3068: Backport PR #3067 on branch 1.2.x (fix: CUDA Minified Tests following refactoring)
+**PR:** #3068 | **Last activity:** 2026-12-15T00:51:44Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-12-04 | **Labels:** cuda tests | **URL:** https://github.com/scverse/scvi-tools/pull/3068
+
+Backport PR #3067: fix: CUDA Minified Tests following refactoring
+
+## #3228: Backport PR #3066 on branch 1.3.x (feat(external): implement METHLYANVI for scBS-seq data)
+**PR:** #3228 | **Last activity:** 2026-12-15T00:51:34Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-03-03 | **URL:** https://github.com/scverse/scvi-tools/pull/3228
+
+Backport PR #3066: feat(external): implement METHLYANVI for scBS-seq data
+
+## #3065: Backport PR #3064 on branch 1.2.x ([pre-commit.ci] pre-commit autoupdate)
+**PR:** #3065 | **Last activity:** 2026-12-15T00:51:24Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-12-02 | **URL:** https://github.com/scverse/scvi-tools/pull/3065
+
+Backport PR #3064: [pre-commit.ci] pre-commit autoupdate
+
+## #3063: Backport PR #3062 on branch 1.2.x (bug: Fix bad tutorial link)
+**PR:** #3063 | **Last activity:** 2026-12-15T00:51:14Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-12-01 | **URL:** https://github.com/scverse/scvi-tools/pull/3063
+
+Backport PR #3062: bug: Fix bad tutorial link
+
+## #3077: Backport PR #3061 on branch 1.2.x (feat: Support for minification in totalVI)
+**PR:** #3077 | **Last activity:** 2026-12-15T00:51:04Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-12-04 | **Labels:** cuda tests | **URL:** https://github.com/scverse/scvi-tools/pull/3077
+
+Backport PR #3061: feat: Support for minification in totalVI
+
+## #3059: Backport PR #3058 on branch 1.2.x (fix: gimVI mini batch append on CPU first)
+**PR:** #3059 | **Last activity:** 2026-12-15T00:50:54Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-11-29 | **URL:** https://github.com/scverse/scvi-tools/pull/3059
+
+Backport PR #3058: fix: gimVI mini batch append on CPU first
+
+## #3049: Backport PR #3045 on branch 1.2.x (feat(external): adding batch_key and labels_key)
+**PR:** #3049 | **Last activity:** 2026-12-15T00:50:44Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-11-19 | **URL:** https://github.com/scverse/scvi-tools/pull/3049
+
+Backport PR #3045: feat(external): adding batch_key and labels_key
+
+## #3050: Backport PR #3044 on branch 1.2.x (feat: Add variance to ZINB model)
+**PR:** #3050 | **Last activity:** 2026-12-15T00:50:34Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-11-20 | **URL:** https://github.com/scverse/scvi-tools/pull/3050
+
+Backport PR #3044: feat: Add variance to ZINB model
+
+## #3043: Backport PR #3042 on branch 1.2.x (docs: fix RTD source links)
+**PR:** #3043 | **Last activity:** 2026-12-15T00:50:24Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-11-13 | **URL:** https://github.com/scverse/scvi-tools/pull/3043
+
+Backport PR #3042: docs: fix RTD source links
+
+## #3107: Backport PR #3038 on branch 1.2.x (feat: Mudata support for MultiVI)
+**PR:** #3107 | **Last activity:** 2026-12-15T00:50:14Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-12-22 | **Labels:** multivi | **URL:** https://github.com/scverse/scvi-tools/pull/3107
+
+Backport PR #3038: feat: Mudata support for MultiVI
+
+## #3041: Backport PR #3037 on branch 1.2.x ([pre-commit.ci] pre-commit autoupdate)
+**PR:** #3041 | **Last activity:** 2026-12-15T00:50:04Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-11-12 | **URL:** https://github.com/scverse/scvi-tools/pull/3041
+
+Backport PR #3037: [pre-commit.ci] pre-commit autoupdate
+
+## #3048: Backport PR #3036 on branch 1.2.x (fix(train): in case of last batch <=2, move to validation if possible)
+**PR:** #3048 | **Last activity:** 2026-12-15T00:49:54Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-11-19 | **URL:** https://github.com/scverse/scvi-tools/pull/3048
+
+Backport PR #3036: fix(train): in case of last batch <=2, move to validation if possible
+
+## #3034: Backport PR #3033 on branch 1.2.x ([pre-commit.ci] pre-commit autoupdate)
+**PR:** #3034 | **Last activity:** 2026-12-15T00:49:44Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-10-30 | **URL:** https://github.com/scverse/scvi-tools/pull/3034
+
+Backport PR #3033: [pre-commit.ci] pre-commit autoupdate
+
+## #3040: Backport PR #3030 on branch 1.2.x (Update _base_components.py)
+**PR:** #3040 | **Last activity:** 2026-12-15T00:49:34Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-11-12 | **URL:** https://github.com/scverse/scvi-tools/pull/3040
+
+Backport PR #3030: Update _base_components.py
+
+## #3027: Backport PR #3026 on branch 1.2.x ([pre-commit.ci] pre-commit autoupdate)
+**PR:** #3027 | **Last activity:** 2026-12-15T00:49:24Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-10-21 | **URL:** https://github.com/scverse/scvi-tools/pull/3027
+
+Backport PR #3026: [pre-commit.ci] pre-commit autoupdate
+
+## #3025: Backport PR #3024 on branch 1.2.x ((ci) (test) Updated CUDA test yaml file)
+**PR:** #3025 | **Last activity:** 2026-12-15T00:49:14Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-10-20 | **Labels:** cuda tests | **URL:** https://github.com/scverse/scvi-tools/pull/3025
+
+Backport PR #3024: (ci) (test) Updated CUDA test yaml file
+
+## #3016: Backport PR #3014 on branch 1.2.x ([pre-commit.ci] pre-commit autoupdate)
+**PR:** #3016 | **Last activity:** 2026-12-15T00:49:04Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-10-15 | **URL:** https://github.com/scverse/scvi-tools/pull/3016
+
+Backport PR #3014: [pre-commit.ci] pre-commit autoupdate
+
+## #3012: Backport PR #3010 on branch 1.3.x ([pre-commit.ci] pre-commit autoupdate)
+**PR:** #3012 | **Last activity:** 2026-12-15T00:48:54Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-10-08 | **URL:** https://github.com/scverse/scvi-tools/pull/3012
+
+Backport PR #3010: [pre-commit.ci] pre-commit autoupdate
+
+## #3011: Backport PR #3010 on branch 1.2.x ([pre-commit.ci] pre-commit autoupdate)
+**PR:** #3011 | **Last activity:** 2026-12-15T00:48:44Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-10-08 | **URL:** https://github.com/scverse/scvi-tools/pull/3011
+
+Backport PR #3010: [pre-commit.ci] pre-commit autoupdate
+
+## #3009: Backport PR #3007 on branch 1.2.x (Change outlier detection for MRVI to ball admissibility calculation)
+**PR:** #3009 | **Last activity:** 2026-12-15T00:48:34Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-10-02 | **URL:** https://github.com/scverse/scvi-tools/pull/3009
+
+Backport PR #3007: Change outlier detection for MRVI to ball admissibility calculation
+
+## #3006: Backport PR #3005 on branch 1.2.x (docs: automated update of tutorials)
+**PR:** #3006 | **Last activity:** 2026-12-15T00:48:24Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-10-01 | **URL:** https://github.com/scverse/scvi-tools/pull/3006
+
+Backport PR #3005: docs: automated update of tutorials
+
+## #3004: Backport PR #3003 on branch 1.2.x ([pre-commit.ci] pre-commit autoupdate)
+**PR:** #3004 | **Last activity:** 2026-12-15T00:48:14Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-10-01 | **URL:** https://github.com/scverse/scvi-tools/pull/3004
+
+Backport PR #3003: [pre-commit.ci] pre-commit autoupdate
+
+## #3002: Backport PR #3000 on branch 1.2.x (Update pyproject.toml)
+**PR:** #3002 | **Last activity:** 2026-12-15T00:48:04Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-09-30 | **URL:** https://github.com/scverse/scvi-tools/pull/3002
+
+Backport PR #3000: Update pyproject.toml
+
+## #3001: Backport PR #2999 on branch 1.2.x (Fix warning for DA function in MrVI)
+**PR:** #3001 | **Last activity:** 2026-12-15T00:47:54Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-09-30 | **URL:** https://github.com/scverse/scvi-tools/pull/3001
+
+Backport PR #2999: Fix warning for DA function in MrVI
+
+## #2997: Backport PR #2996 on branch 1.2.x (docs: automated update of tutorials)
+**PR:** #2997 | **Last activity:** 2026-12-15T00:47:44Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-09-26 | **URL:** https://github.com/scverse/scvi-tools/pull/2997
+
+Backport PR #2996: docs: automated update of tutorials
+
+## #2995: Backport PR #2991 on branch 1.2.x (release: updated v1.2.0 and RTD for py312)
+**PR:** #2995 | **Last activity:** 2026-12-15T00:47:34Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-09-26 | **URL:** https://github.com/scverse/scvi-tools/pull/2995
+
+Backport PR #2991: release: updated v1.2.0 and RTD for py312
+
+## #2990: Backport PR #2989 on branch 1.2.x (Update pyproject.toml)
+**PR:** #2990 | **Last activity:** 2026-12-15T00:47:24Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-09-22 | **URL:** https://github.com/scverse/scvi-tools/pull/2990
+
+Backport PR #2989: Update pyproject.toml
+
+## #2988: Backport PR #2987 on branch 1.2.x (test: update the resolution test workflow)
+**PR:** #2988 | **Last activity:** 2026-12-15T00:47:14Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-09-22 | **Labels:** resolution tests | **URL:** https://github.com/scverse/scvi-tools/pull/2988
+
+Backport PR #2987: test: update the resolution test workflow
+
+## #2984: Backport PR #2982 on branch 1.2.x (test: Fix hugging face create repo test which was failing)
+**PR:** #2984 | **Last activity:** 2026-12-15T00:47:04Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 1 | **Created:** 2024-09-20 | **Labels:** private tests | **URL:** https://github.com/scverse/scvi-tools/pull/2984
+
+Backport PR #2982: test: Fix hugging face create repo test which was failing
+
+**@ori-kron-wis:** the private test (HF connection) did not pass for this backport due to AWS secret user restrictions
+
+## #2972: Backport PR #2970 on branch 1.2.x (Drop Python 3.9)
+**PR:** #2972 | **Last activity:** 2026-12-15T00:46:54Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-09-16 | **URL:** https://github.com/scverse/scvi-tools/pull/2972
+
+Backport PR #2970: Drop Python 3.9
+
+## #2962: Backport PR #2961 on branch 1.2.x (Remove dependency anndata 0.10.8)
+**PR:** #2962 | **Last activity:** 2026-12-15T00:46:45Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-09-05 | **URL:** https://github.com/scverse/scvi-tools/pull/2962
+
+Backport PR #2961: Remove dependency anndata 0.10.8
+
+## #2986: Backport PR #2960 on branch 1.2.x (docs: Counterfactual prediction user guide)
+**PR:** #2986 | **Last activity:** 2026-12-15T00:46:34Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-09-21 | **URL:** https://github.com/scverse/scvi-tools/pull/2986
+
+Backport PR #2960: docs: Counterfactual prediction user guide
+
+## #2954: Backport PR #2951 on branch 1.2.x (fix(model) check duplicated gene in celltype marker table)
+**PR:** #2954 | **Last activity:** 2026-12-15T00:46:24Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-08-29 | **Labels:** P0 | **URL:** https://github.com/scverse/scvi-tools/pull/2954
+
+Backport PR #2951: fix(model) check duplicated gene in celltype marker table
+
+## #2950: Backport PR #2948 on branch 1.2.x (added the future annotations import for many models functions)
+**PR:** #2950 | **Last activity:** 2026-12-15T00:46:15Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-08-28 | **URL:** https://github.com/scverse/scvi-tools/pull/2950
+
+Backport PR #2948: added the future annotations import for many models functions
+
+## #2943: Backport PR #2938 on branch 1.2.x (Error in scanvi_ref multiclass accuracy calculation)
+**PR:** #2943 | **Last activity:** 2026-12-15T00:46:04Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-08-19 | **URL:** https://github.com/scverse/scvi-tools/pull/2943
+
+Backport PR #2938: Error in scanvi_ref multiclass accuracy calculation
+
+## #2964: Backport PR #2936 on branch 1.2.x (feat(train) Add support for categorial covariates in scArches)
+**PR:** #2964 | **Last activity:** 2026-12-15T00:45:54Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-09-09 | **Labels:** P1 | **URL:** https://github.com/scverse/scvi-tools/pull/2964
+
+Backport PR #2936: feat(train) Add support for categorial covariates in scArches
+
+## #3318: Backport PR #2932 on branch 1.3.x (feat: Custom dataloader registry support)
+**PR:** #3318 | **Last activity:** 2026-12-15T00:45:44Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-05-13 | **Labels:** custom_dataloader | **URL:** https://github.com/scverse/scvi-tools/pull/3318
+
+Backport PR #2932: Custom dataloader registry support
+
+## #2927: Backport PR #2926 on branch 1.2.x (Enable option to drop last batch.)
+**PR:** #2927 | **Last activity:** 2026-12-15T00:45:34Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-08-07 | **URL:** https://github.com/scverse/scvi-tools/pull/2927
+
+Backport PR #2926: Enable option to drop last batch.
+
+## #2919: Backport PR #2915 on branch 1.2.x (fix(model) get_normalized_expression support)
+**PR:** #2919 | **Last activity:** 2026-12-15T00:45:24Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-07-30 | **URL:** https://github.com/scverse/scvi-tools/pull/2919
+
+Backport PR #2915: fix(model) get_normalized_expression support
+
+## #2922: Backport PR #2905 on branch 1.2.x ([pre-commit.ci] pre-commit autoupdate)
+**PR:** #2922 | **Last activity:** 2026-12-15T00:45:14Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-07-30 | **URL:** https://github.com/scverse/scvi-tools/pull/2922
+
+Backport PR #2905: [pre-commit.ci] pre-commit autoupdate
+
+## #3060: Backport PR #2883 on branch 1.2.x (refactor(model): refactor out common minified mode methods)
+**PR:** #3060 | **Last activity:** 2026-12-15T00:45:04Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-11-29 | **URL:** https://github.com/scverse/scvi-tools/pull/3060
+
+Backport PR #2883: refactor(model): refactor out common minified mode methods
+
+## #2920: Backport PR #2867 on branch 1.2.x (fix(module): address shape mismatch for scanvae loss n_samples)
+**PR:** #2920 | **Last activity:** 2026-12-15T00:44:54Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-07-30 | **URL:** https://github.com/scverse/scvi-tools/pull/2920
+
+Backport PR #2867: fix(module): address shape mismatch for scanvae loss n_samples
+
+## #2862: Backport PR #2861 on branch 1.1.x (release: bump version to 1.1.4)
+**PR:** #2862 | **Last activity:** 2026-12-15T00:44:44Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-06-26 | **URL:** https://github.com/scverse/scvi-tools/pull/2862
+
+Backport PR #2861: release: bump version to 1.1.4
+
+## #2855: Backport PR #2854 on branch 1.1.x (feat: add support for scipy 1.14.0)
+**PR:** #2855 | **Last activity:** 2026-12-15T00:44:34Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-06-26 | **URL:** https://github.com/scverse/scvi-tools/pull/2855
+
+Backport PR #2854: feat: add support for scipy 1.14.0
+
+## #2844: Backport PR #2843 on branch 1.2.x (build: upper bound numpy 2.0)
+**PR:** #2844 | **Last activity:** 2026-12-15T00:44:24Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-06-17 | **URL:** https://github.com/scverse/scvi-tools/pull/2844
+
+Backport PR #2843: build: upper bound numpy 2.0
+
+## #2832: Backport PR #2831 on branch 1.2.x (feat(autotune): add support for ray 2.24)
+**PR:** #2832 | **Last activity:** 2026-12-15T00:44:14Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-06-09 | **URL:** https://github.com/scverse/scvi-tools/pull/2832
+
+Backport PR #2831: feat(autotune): add support for ray 2.24
+
+## #2829: Backport PR #2828 on branch 1.2.x (fix(external): add save load mrvi tests and fix pickling)
+**PR:** #2829 | **Last activity:** 2026-12-15T00:44:04Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-06-05 | **URL:** https://github.com/scverse/scvi-tools/pull/2829
+
+Backport PR #2828: fix(external): add save load mrvi tests and fix pickling
+
+## #2825: Backport PR #2824 on branch 1.2.x (docs: remove left nav icons)
+**PR:** #2825 | **Last activity:** 2026-12-15T00:43:54Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-06-03 | **URL:** https://github.com/scverse/scvi-tools/pull/2825
+
+Backport PR #2824: docs: remove left nav icons
+
+## #2823: Backport PR #2822 on branch 1.2.x (refactor: remove unused file)
+**PR:** #2823 | **Last activity:** 2026-12-15T00:43:44Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-06-03 | **URL:** https://github.com/scverse/scvi-tools/pull/2823
+
+Backport PR #2822: refactor: remove unused file
+
+## #2817: Backport PR #2816 on branch 1.2.x (fix(dataloaders): sample without replacement for unlabeled obs)
+**PR:** #2817 | **Last activity:** 2026-12-15T00:43:34Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-05-29 | **URL:** https://github.com/scverse/scvi-tools/pull/2817
+
+Backport PR #2816: fix(dataloaders): sample without replacement for unlabeled obs
+
+## #2812: Backport PR #2809 on branch 1.2.x (docs: add census tutorial to index)
+**PR:** #2812 | **Last activity:** 2026-12-15T00:43:24Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-05-28 | **URL:** https://github.com/scverse/scvi-tools/pull/2812
+
+Backport PR #2809: docs: add census tutorial to index
+
+## #2808: Backport PR #2807 on branch 1.2.x (build: remove torchmetrics upperbound)
+**PR:** #2808 | **Last activity:** 2026-12-15T00:43:14Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-05-24 | **URL:** https://github.com/scverse/scvi-tools/pull/2808
+
+Backport PR #2807: build: remove torchmetrics upperbound
+
+## #2799: Backport PR #2798 on branch 1.2.x (ci: add pytest-pretty plugin, register custom marks)
+**PR:** #2799 | **Last activity:** 2026-12-15T00:43:04Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-05-15 | **URL:** https://github.com/scverse/scvi-tools/pull/2799
+
+Backport PR #2798: ci: add pytest-pretty plugin, register custom marks
+
+## #2797: Backport PR #2796 on branch 1.2.x (ci: mark mrvi tests as optional)
+**PR:** #2797 | **Last activity:** 2026-12-15T00:42:54Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-05-15 | **URL:** https://github.com/scverse/scvi-tools/pull/2797
+
+Backport PR #2796: ci: mark mrvi tests as optional
+
+## #2795: Backport PR #2787 on branch 1.2.x (feat(module): change base module to support jax device removal)
+**PR:** #2795 | **Last activity:** 2026-12-15T00:42:44Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-05-15 | **URL:** https://github.com/scverse/scvi-tools/pull/2795
+
+Backport PR #2787: feat(module): change base module to support jax device removal
+
+## #2794: Backport PR #2787 on branch 1.1.x (feat(module): change base module to support jax device removal)
+**PR:** #2794 | **Last activity:** 2026-12-15T00:42:34Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-05-15 | **URL:** https://github.com/scverse/scvi-tools/pull/2794
+
+Backport PR #2787: feat(module): change base module to support jax device removal
+
+## #2786: Backport PR #2783 on branch 1.2.x (build: upperbound on torchmetrics)
+**PR:** #2786 | **Last activity:** 2026-12-15T00:42:24Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-05-09 | **URL:** https://github.com/scverse/scvi-tools/pull/2786
+
+Backport PR #2783: build: upperbound on torchmetrics
+
+## #2801: Backport PR #2780 on branch 1.2.x (feat(model): add normal distribution support for scvi)
+**PR:** #2801 | **Last activity:** 2026-12-15T00:42:14Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-05-15 | **URL:** https://github.com/scverse/scvi-tools/pull/2801
+
+Backport PR #2780: feat(model): add normal distribution support for scvi
+
+## #2777: Backport PR #2776 on branch 1.2.x (docs: update tutorials head)
+**PR:** #2777 | **Last activity:** 2026-12-15T00:42:04Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-05-06 | **URL:** https://github.com/scverse/scvi-tools/pull/2777
+
+Backport PR #2776: docs: update tutorials head
+
+## #2770: Backport PR #2769 on branch 1.2.x (feat(model): save mudata var names per modality)
+**PR:** #2770 | **Last activity:** 2026-12-15T00:41:54Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-05-01 | **URL:** https://github.com/scverse/scvi-tools/pull/2770
+
+Backport PR #2769: feat(model): save mudata var names per modality
+
+## #2766: Backport PR #2765 on branch 1.2.x (docs: update contributing guide)
+**PR:** #2766 | **Last activity:** 2026-12-15T00:41:44Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-05-01 | **URL:** https://github.com/scverse/scvi-tools/pull/2766
+
+Backport PR #2765: docs: update contributing guide
+
+## #2759: Backport PR #2758 on branch 1.2.x (ci: run tests on pr to any branch)
+**PR:** #2759 | **Last activity:** 2026-12-15T00:41:34Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-04-29 | **URL:** https://github.com/scverse/scvi-tools/pull/2759
+
+Backport PR #2758: ci: run tests on pr to any branch
+
+## #2791: Backport PR #2756 on branch 1.2.x (feat(external): add mrvi)
+**PR:** #2791 | **Last activity:** 2026-12-15T00:41:24Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-05-10 | **Labels:** cuda tests | **URL:** https://github.com/scverse/scvi-tools/pull/2791
+
+Backport PR #2756: feat(external): add mrvi
+
+## #2753: Backport PR #2751 on branch 1.2.x (build: remove explicit upperbounds for ray and lightning)
+**PR:** #2753 | **Last activity:** 2026-12-15T00:41:14Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-04-23 | **URL:** https://github.com/scverse/scvi-tools/pull/2753
+
+Backport PR #2751: build: remove explicit upperbounds for ray and lightning
+
+## #2750: Backport PR #2749 on branch 1.2.x (refactor: rename data_module to datamodule)
+**PR:** #2750 | **Last activity:** 2026-12-15T00:41:04Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-04-23 | **URL:** https://github.com/scverse/scvi-tools/pull/2750
+
+Backport PR #2749: refactor: rename data_module to datamodule
+
+## #2752: Backport PR #2748 on branch 1.2.x (feat(model): support custom dataloaders in vaemixin)
+**PR:** #2752 | **Last activity:** 2026-12-15T00:40:54Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-04-23 | **URL:** https://github.com/scverse/scvi-tools/pull/2752
+
+Backport PR #2748: feat(model): support custom dataloaders in vaemixin
+
+## #2747: Backport PR #2745 on branch 1.2.x (docs: remove contrastive dataloader and splitter from api ref)
+**PR:** #2747 | **Last activity:** 2026-12-15T00:40:44Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-04-22 | **URL:** https://github.com/scverse/scvi-tools/pull/2747
+
+Backport PR #2745: docs: remove contrastive dataloader and splitter from api ref
+
+## #2746: Backport PR #2745 on branch 1.1.x (docs: remove contrastive dataloader and splitter from api ref)
+**PR:** #2746 | **Last activity:** 2026-12-15T00:40:34Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-04-22 | **URL:** https://github.com/scverse/scvi-tools/pull/2746
+
+Backport PR #2745: docs: remove contrastive dataloader and splitter from api ref
+
+## #2741: Backport PR #2739 on branch 1.2.x (feat(data): add explicit synthetic protein and region var names)
+**PR:** #2741 | **Last activity:** 2026-12-15T00:40:24Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-04-22 | **URL:** https://github.com/scverse/scvi-tools/pull/2741
+
+Backport PR #2739: feat(data): add explicit synthetic protein and region var names
+
+## #2732: Backport PR #2731 on branch 1.2.x (refactor(model): move base model utils to new files)
+**PR:** #2732 | **Last activity:** 2026-12-15T00:40:14Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-04-17 | **URL:** https://github.com/scverse/scvi-tools/pull/2732
+
+Backport PR #2731: refactor(model): move base model utils to new files
+
+## #2728: Backport PR #2727 on branch 1.2.x (build: remove criticism from optional deps)
+**PR:** #2728 | **Last activity:** 2026-12-15T00:40:04Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-04-15 | **URL:** https://github.com/scverse/scvi-tools/pull/2728
+
+Backport PR #2727: build: remove criticism from optional deps
+
+## #2725: Backport PR #2724 on branch 1.2.x (docs: remove velovi preprocess from api)
+**PR:** #2725 | **Last activity:** 2026-12-15T00:39:54Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-04-11 | **URL:** https://github.com/scverse/scvi-tools/pull/2725
+
+Backport PR #2724: docs: remove velovi preprocess from api
+
+## #2723: Backport PR #2721 on branch 1.2.x (fix(train): address typo in save checkpoint callback)
+**PR:** #2723 | **Last activity:** 2026-12-15T00:39:45Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-04-11 | **URL:** https://github.com/scverse/scvi-tools/pull/2723
+
+Backport PR #2721: fix(train): address typo in save checkpoint callback
+
+## #2722: Backport PR #2721 on branch 1.1.x (fix(train): address typo in save checkpoint callback)
+**PR:** #2722 | **Last activity:** 2026-12-15T00:39:34Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-04-11 | **URL:** https://github.com/scverse/scvi-tools/pull/2722
+
+Backport PR #2721: fix(train): address typo in save checkpoint callback
+
+## #2714: Backport PR #2713 on branch 1.2.x (docs: update readme)
+**PR:** #2714 | **Last activity:** 2026-12-15T00:39:24Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-04-10 | **URL:** https://github.com/scverse/scvi-tools/pull/2714
+
+Backport PR #2713: docs: update readme
+
+## #2715: Backport PR #2712 on branch 1.2.x (docs: update contributing and developer guides)
+**PR:** #2715 | **Last activity:** 2026-12-15T00:39:14Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-04-10 | **URL:** https://github.com/scverse/scvi-tools/pull/2715
+
+Backport PR #2712: docs: update contributing and developer guides
+
+## #2711: Backport PR #2710 on branch 1.2.x (chore: transition to src layout)
+**PR:** #2711 | **Last activity:** 2026-12-15T00:39:04Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-04-10 | **URL:** https://github.com/scverse/scvi-tools/pull/2711
+
+Backport PR #2710: chore: transition to src layout
+
+## #2708: Backport PR #2707 on branch 1.2.x (chore(misc): update github stars badge)
+**PR:** #2708 | **Last activity:** 2026-12-15T00:38:54Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-04-09 | **URL:** https://github.com/scverse/scvi-tools/pull/2708
+
+Backport PR #2707: chore(misc): update github stars badge
+
+## #2706: Backport PR #2704 on branch 1.2.x (chore(release): bump version to 1.1.3)
+**PR:** #2706 | **Last activity:** 2026-12-15T00:38:44Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-04-08 | **URL:** https://github.com/scverse/scvi-tools/pull/2706
+
+Backport PR #2704: chore(release): bump version to 1.1.3
+
+## #2705: Backport PR #2704 on branch 1.1.x (chore(release): bump version to 1.1.3)
+**PR:** #2705 | **Last activity:** 2026-12-15T00:38:34Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-04-08 | **URL:** https://github.com/scverse/scvi-tools/pull/2705
+
+Backport PR #2704: chore(release): bump version to 1.1.3
+
+## #2703: Backport PR #2702 on branch 1.2.x (chore(misc): add markdown lint and format)
+**PR:** #2703 | **Last activity:** 2026-12-15T00:38:24Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-04-08 | **URL:** https://github.com/scverse/scvi-tools/pull/2703
+
+Backport PR #2702: chore(misc): add markdown lint and format
+
+## #2699: Backport PR #2697 on branch 1.2.x (chore(external): add note and warning for solo predict breaking change)
+**PR:** #2699 | **Last activity:** 2026-12-15T00:38:14Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-04-08 | **URL:** https://github.com/scverse/scvi-tools/pull/2699
+
+Backport PR #2697: chore(external): add note and warning for solo predict breaking change
+
+## #2698: Backport PR #2697 on branch 1.1.x (chore(external): add note and warning for solo predict breaking change)
+**PR:** #2698 | **Last activity:** 2026-12-15T00:38:04Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-04-08 | **URL:** https://github.com/scverse/scvi-tools/pull/2698
+
+Backport PR #2697: chore(external): add note and warning for solo predict breaking change
+
+## #2718: Backport PR #2692 on branch 1.2.x (Add Beta-Binomial distribution for modeling scBS-seq data)
+**PR:** #2718 | **Last activity:** 2026-12-15T00:37:54Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-04-11 | **URL:** https://github.com/scverse/scvi-tools/pull/2718
+
+Backport PR #2692: Add Beta-Binomial distribution for modeling scBS-seq data
+
+## #2691: Backport PR #2689 on branch 1.2.x (fix(external): ensure solo soft predict returns probs)
+**PR:** #2691 | **Last activity:** 2026-12-15T00:37:44Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-04-05 | **URL:** https://github.com/scverse/scvi-tools/pull/2691
+
+Backport PR #2689: fix(external): ensure solo soft predict returns probs
+
+## #2690: Backport PR #2689 on branch 1.1.x (fix(external): ensure solo soft predict returns probs)
+**PR:** #2690 | **Last activity:** 2026-12-15T00:37:34Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-04-05 | **URL:** https://github.com/scverse/scvi-tools/pull/2690
+
+Backport PR #2689: fix(external): ensure solo soft predict returns probs
+
+## #2685: Backport PR #2684 on branch 1.2.x (chore(misc): update ruff pre-commit and address fixes)
+**PR:** #2685 | **Last activity:** 2026-12-15T00:37:24Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-04-04 | **URL:** https://github.com/scverse/scvi-tools/pull/2685
+
+Backport PR #2684: chore(misc): update ruff pre-commit and address fixes
+
+## #2683: Backport PR #2681 on branch 1.2.x (chore(misc): update license for 2024)
+**PR:** #2683 | **Last activity:** 2026-12-15T00:37:14Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-04-04 | **URL:** https://github.com/scverse/scvi-tools/pull/2683
+
+Backport PR #2681: chore(misc): update license for 2024
+
+## #2682: Backport PR #2681 on branch 1.1.x (chore(misc): update license for 2024)
+**PR:** #2682 | **Last activity:** 2026-12-15T00:37:04Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-04-04 | **URL:** https://github.com/scverse/scvi-tools/pull/2682
+
+Backport PR #2681: chore(misc): update license for 2024
+
+## #2679: Backport PR #2678 on branch 1.2.x (chore(misc): upper bound ray to 2.11)
+**PR:** #2679 | **Last activity:** 2026-12-15T00:36:54Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-04-03 | **URL:** https://github.com/scverse/scvi-tools/pull/2679
+
+Backport PR #2678: chore(misc): upper bound lightning to 2.11
+
+## #2677: Backport PR #2676 on branch 1.2.x (chore(misc): upper bound lightning to 2.3)
+**PR:** #2677 | **Last activity:** 2026-12-15T00:36:44Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-04-03 | **URL:** https://github.com/scverse/scvi-tools/pull/2677
+
+Backport PR #2676: chore(misc): upper bound lightning to 2.3
+
+## #2674: Backport PR #2673 on branch 1.2.x (chore(train): deprecate savebeststate callback and save_best arg)
+**PR:** #2674 | **Last activity:** 2026-12-15T00:36:34Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-04-03 | **URL:** https://github.com/scverse/scvi-tools/pull/2674
+
+Backport PR #2673: chore(train): deprecate savebeststate callback and save_best arg
+
+## #2675: Backport PR #2672 on branch 1.2.x (feat(train): add load_best_on_end argument to save checkpoint)
+**PR:** #2675 | **Last activity:** 2026-12-15T00:36:24Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-04-03 | **Labels:** cuda tests | **URL:** https://github.com/scverse/scvi-tools/pull/2675
+
+Backport PR #2672: feat(train): add load_best_on_end argument to save checkpoint
+
+## #2670: Backport PR #2669 on branch 1.2.x (chore(misc): update direct dependencies)
+**PR:** #2670 | **Last activity:** 2026-12-15T00:36:14Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-04-03 | **URL:** https://github.com/scverse/scvi-tools/pull/2670
+
+Backport PR #2669: chore(misc): update direct dependencies
+
+## #2668: Backport PR #2666 on branch 1.2.x (chore(ci): rename prerelease worflow to resolutions)
+**PR:** #2668 | **Last activity:** 2026-12-15T00:36:04Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-04-02 | **Labels:** resolution tests | **URL:** https://github.com/scverse/scvi-tools/pull/2668
+
+Backport PR #2666: chore(ci): rename prerelease worflow to resolutions
+
+## #2667: Backport PR #2666 on branch 1.1.x (chore(ci): rename prerelease worflow to resolutions)
+**PR:** #2667 | **Last activity:** 2026-12-15T00:35:54Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-04-02 | **Labels:** resolution tests | **URL:** https://github.com/scverse/scvi-tools/pull/2667
+
+Backport PR #2666: chore(ci): rename prerelease worflow to resolutions
+
+## #2665: Backport PR #2663 on branch 1.2.x (chore(ci): add prerelease flag)
+**PR:** #2665 | **Last activity:** 2026-12-15T00:35:44Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-04-02 | **Labels:** prerelease tests | **URL:** https://github.com/scverse/scvi-tools/pull/2665
+
+Backport PR #2663: chore(ci): add prerelease flag
+
+## #2664: Backport PR #2663 on branch 1.1.x (chore(ci): add prerelease flag)
+**PR:** #2664 | **Last activity:** 2026-12-15T00:35:35Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-04-02 | **Labels:** prerelease tests | **URL:** https://github.com/scverse/scvi-tools/pull/2664
+
+Backport PR #2663: chore(ci): add prerelease flag
+
+## #2662: Backport PR #2660 on branch 1.2.x (chore(ci): remove on push hook from optional test workflows)
+**PR:** #2662 | **Last activity:** 2026-12-15T00:35:24Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-04-02 | **URL:** https://github.com/scverse/scvi-tools/pull/2662
+
+Backport PR #2660: chore(ci): remove on push hook from optional test workflows
+
+## #2661: Backport PR #2660 on branch 1.1.x (chore(ci): remove on push hook from optional test workflows)
+**PR:** #2661 | **Last activity:** 2026-12-15T00:35:14Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-04-02 | **URL:** https://github.com/scverse/scvi-tools/pull/2661
+
+Backport PR #2660: chore(ci): remove on push hook from optional test workflows
+
+## #2655: Backport PR #2653 on branch 1.2.x (chore(misc): rename dotfiles, copy over .gitignore)
+**PR:** #2655 | **Last activity:** 2026-12-15T00:35:05Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-04-02 | **URL:** https://github.com/scverse/scvi-tools/pull/2655
+
+Backport PR #2653: chore(misc): rename dotfiles, copy over .gitignore
+
+## #2652: Backport PR #2651 on branch 1.2.x (chore(misc): remove code of conduct)
+**PR:** #2652 | **Last activity:** 2026-12-15T00:34:54Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-04-02 | **URL:** https://github.com/scverse/scvi-tools/pull/2652
+
+Backport PR #2651: chore(misc): remove code of conduct
+
+## #2650: Backport PR #2649 on branch 1.2.x (chore(docs): move release notes to changelog.md)
+**PR:** #2650 | **Last activity:** 2026-12-15T00:34:44Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-04-02 | **URL:** https://github.com/scverse/scvi-tools/pull/2650
+
+Backport PR #2649: chore(docs): move release notes to changelog.md
+
+## #2647: Backport PR #2646 on branch 1.2.x (chore(train): remove metrics callback and additional_val_metrics)
+**PR:** #2647 | **Last activity:** 2026-12-15T00:34:34Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-04-02 | **URL:** https://github.com/scverse/scvi-tools/pull/2647
+
+Backport PR #2646: chore(train): remove metrics callback and additional_val_metrics
+
+## #2671: Backport PR #2644 on branch 1.2.x (chore(module): remove unused code paths in scanvae loss)
+**PR:** #2671 | **Last activity:** 2026-12-15T00:34:24Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-04-03 | **URL:** https://github.com/scverse/scvi-tools/pull/2671
+
+Backport PR #2644: chore(module): remove unused code paths in scanvae loss
+
+## #2643: Backport PR #2640 on branch 1.2.x (fix(model): fix docstring in multivi get_normalized_expression)
+**PR:** #2643 | **Last activity:** 2026-12-15T00:34:14Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-04-01 | **URL:** https://github.com/scverse/scvi-tools/pull/2643
+
+Backport PR #2640: fix(model): fix docstring in multivi get_normalized_expression
+
+## #2642: Backport PR #2640 on branch 1.1.x (fix(model): fix docstring in multivi get_normalized_expression)
+**PR:** #2642 | **Last activity:** 2026-12-15T00:34:05Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-04-01 | **URL:** https://github.com/scverse/scvi-tools/pull/2642
+
+Backport PR #2640: fix(model): fix docstring in multivi get_normalized_expression
+
+## #2638: Backport PR #2637 on branch 1.2.x (chore(external): remove velovi preprocess functions)
+**PR:** #2638 | **Last activity:** 2026-12-15T00:33:54Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-03-29 | **URL:** https://github.com/scverse/scvi-tools/pull/2638
+
+Backport PR #2637: chore(external): remove velovi preprocess functions
+
+## #2719: Backport PR #2636 on branch 1.2.x (docs: update installation instructions)
+**PR:** #2719 | **Last activity:** 2026-12-15T00:33:44Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-04-11 | **URL:** https://github.com/scverse/scvi-tools/pull/2719
+
+Backport PR #2636: docs: update installation instructions
+
+## #2630: Backport PR #2629 on branch 1.2.x (chore(test): add pre batch key condscvi save)
+**PR:** #2630 | **Last activity:** 2026-12-15T00:33:35Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-03-25 | **URL:** https://github.com/scverse/scvi-tools/pull/2630
+
+Backport PR #2629: chore(test): add pre batch key condscvi save
+
+## #2633: Backport PR #2626 on branch 1.2.x (feat(model): support batch key in condscvi)
+**PR:** #2633 | **Last activity:** 2026-12-15T00:33:24Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-03-26 | **URL:** https://github.com/scverse/scvi-tools/pull/2633
+
+Backport PR #2626: feat(model): support batch key in condscvi
+
+## #2617: Backport PR #2615 on branch 1.2.x (feat(hub): add unsigned arg to hubmodel s3 pull)
+**PR:** #2617 | **Last activity:** 2026-12-15T00:33:14Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-03-19 | **Labels:** private tests | **URL:** https://github.com/scverse/scvi-tools/pull/2617
+
+Backport PR #2615: feat(hub): add unsigned arg to hubmodel s3 pull
+
+## #2612: Backport PR #2611 on branch 1.2.x (feat(external): add velovi to external)
+**PR:** #2612 | **Last activity:** 2026-12-15T00:33:04Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-03-11 | **URL:** https://github.com/scverse/scvi-tools/pull/2612
+
+Backport PR #2611: feat(external): add velovi to external
+
+## #2621: Backport PR #2608 on branch 1.2.x (Deprecation warning for scvi.nn._utils.one_hot, in favour of PyTorch version)
+**PR:** #2621 | **Last activity:** 2026-12-15T00:32:54Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-03-21 | **Labels:** cuda tests | **URL:** https://github.com/scverse/scvi-tools/pull/2621
+
+Backport PR #2608: Deprecation warning for scvi.nn._utils.one_hot, in favour of PyTorch version
+
+## #2606: Backport PR #2605 on branch 1.2.x ([feat] add support for datamodules in autotune)
+**PR:** #2606 | **Last activity:** 2026-12-15T00:32:45Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-03-07 | **URL:** https://github.com/scverse/scvi-tools/pull/2606
+
+Backport PR #2605: [feat] add support for datamodules in autotune
+
+## #2604: Backport PR #2603 on branch 1.2.x ([feat] add option to generate synthetic coords)
+**PR:** #2604 | **Last activity:** 2026-12-15T00:32:34Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-03-06 | **URL:** https://github.com/scverse/scvi-tools/pull/2604
+
+Backport PR #2603: [feat] add option to generate synthetic coords
+
+## #2595: Backport PR #2594 on branch 1.2.x ([misc] use module constants, clean up typing and docs in `VAE`)
+**PR:** #2595 | **Last activity:** 2026-12-15T00:32:25Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-03-02 | **URL:** https://github.com/scverse/scvi-tools/pull/2595
+
+Backport PR #2594: [misc] use module constants, clean up typing and docs in `VAE`
+
+## #2591: Backport PR #2590 on branch 1.2.x ([misc] address long comment lines)
+**PR:** #2591 | **Last activity:** 2026-12-15T00:32:14Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-03-01 | **URL:** https://github.com/scverse/scvi-tools/pull/2591
+
+Backport PR #2590: [misc] address long comment lines
+
+## #2589: Backport PR #2588 on branch 1.2.x (remove `InvalidParameterError`)
+**PR:** #2589 | **Last activity:** 2026-12-15T00:32:04Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-03-01 | **URL:** https://github.com/scverse/scvi-tools/pull/2589
+
+Backport PR #2588: remove `InvalidParameterError`
+
+## #2585: Backport PR #2584 on branch 1.2.x ([releases] add date for 1.1.2)
+**PR:** #2585 | **Last activity:** 2026-12-15T00:31:54Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-03-01 | **URL:** https://github.com/scverse/scvi-tools/pull/2585
+
+Backport PR #2584: [releases] add date for 1.1.2
+
+## #2827: Backport PR #2578 on branch 1.2.x (Reference mapping with MuData-based models)
+**PR:** #2827 | **Last activity:** 2026-12-15T00:31:44Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-06-03 | **URL:** https://github.com/scverse/scvi-tools/pull/2827
+
+Backport PR #2578: Reference mapping with MuData-based models
+
+## #2579: Backport PR #2576 on branch 1.2.x ([feat] implementation of batch embeddings for `SCVI`)
+**PR:** #2579 | **Last activity:** 2026-12-15T00:31:34Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-02-29 | **URL:** https://github.com/scverse/scvi-tools/pull/2579
+
+Backport PR #2576: [feat] implementation of batch embeddings for `SCVI`
+
+## #2575: Backport PR #2574 on branch 1.2.x ([feat] add extendable embedding class)
+**PR:** #2575 | **Last activity:** 2026-12-15T00:31:24Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-02-28 | **URL:** https://github.com/scverse/scvi-tools/pull/2575
+
+Backport PR #2574: [feat] add extendable embedding class
+
+## #2572: Backport PR #2570 on branch 1.2.x ([ci] switch from pytest-cov to coverage)
+**PR:** #2572 | **Last activity:** 2026-12-15T00:31:14Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-02-27 | **URL:** https://github.com/scverse/scvi-tools/pull/2572
+
+Backport PR #2570: [ci] switch from pytest-cov to coverage
+
+## #2571: Backport PR #2570 on branch 1.1.x ([ci] switch from pytest-cov to coverage)
+**PR:** #2571 | **Last activity:** 2026-12-15T00:31:04Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-02-27 | **URL:** https://github.com/scverse/scvi-tools/pull/2571
+
+Backport PR #2570: [ci] switch from pytest-cov to coverage
+
+## #2566: Backport PR #2564 on branch 1.2.x ([ci] add 1.2.x to build workflow)
+**PR:** #2566 | **Last activity:** 2026-12-15T00:30:54Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-02-27 | **URL:** https://github.com/scverse/scvi-tools/pull/2566
+
+Backport PR #2564: [ci] add 1.2.x to build workflow
+
+## #2565: Backport PR #2564 on branch 1.1.x ([ci] add 1.2.x to build workflow)
+**PR:** #2565 | **Last activity:** 2026-12-15T00:30:44Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-02-27 | **URL:** https://github.com/scverse/scvi-tools/pull/2565
+
+Backport PR #2564: [ci] add 1.2.x to build workflow
+
+## #2563: Backport PR #2561 on branch 1.2.x (refactor `scvi.autotune` with functional API)
+**PR:** #2563 | **Last activity:** 2026-12-15T00:30:34Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-02-27 | **URL:** https://github.com/scverse/scvi-tools/pull/2563
+
+Backport PR #2561: refactor `scvi.autotune` with functional API
+
+## #2560: Backport PR #2559 on branch 1.2.x ([ci] add 1.2.x to test workflows)
+**PR:** #2560 | **Last activity:** 2026-12-15T00:30:25Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-02-26 | **URL:** https://github.com/scverse/scvi-tools/pull/2560
+
+Backport PR #2559: [ci] add 1.2.x to test workflows
+
+## #2558: Backport PR #2557 on branch 1.2.x (remove `reporter` argument in `ModelTuner`)
+**PR:** #2558 | **Last activity:** 2026-12-15T00:30:14Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-02-26 | **URL:** https://github.com/scverse/scvi-tools/pull/2558
+
+Backport PR #2557: remove `reporter` argument in `ModelTuner`
+
+## #2555: Backport PR #2553 on branch 1.2.x ([ci] remove pre flag from tests)
+**PR:** #2555 | **Last activity:** 2026-12-15T00:30:04Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-02-26 | **URL:** https://github.com/scverse/scvi-tools/pull/2555
+
+Backport PR #2553: [ci] remove pre flag from tests
+
+## #2554: Backport PR #2553 on branch 1.1.x ([ci] remove pre flag from tests)
+**PR:** #2554 | **Last activity:** 2026-12-15T00:29:54Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-02-26 | **URL:** https://github.com/scverse/scvi-tools/pull/2554
+
+Backport PR #2553: [ci] remove pre flag from tests
+
+## #2556: Backport PR #2552 on branch 1.2.x (remove `use_defaults` arg from `ModelTuner`)
+**PR:** #2556 | **Last activity:** 2026-12-15T00:29:44Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-02-26 | **URL:** https://github.com/scverse/scvi-tools/pull/2556
+
+Backport PR #2552: remove `use_defaults` arg from `ModelTuner`
+
+## #2544: Backport PR #2542 on branch 1.2.x ([deprecation] deprecate `data.cellxgene`)
+**PR:** #2544 | **Last activity:** 2026-12-15T00:29:34Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-02-21 | **URL:** https://github.com/scverse/scvi-tools/pull/2544
+
+Backport PR #2542: [deprecation] deprecate `data.cellxgene`
+
+## #2540: Backport PR #2538 on branch 1.2.x ([releases] start 1.1.2 release)
+**PR:** #2540 | **Last activity:** 2026-12-15T00:29:24Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-02-21 | **URL:** https://github.com/scverse/scvi-tools/pull/2540
+
+Backport PR #2538: [releases] start 1.1.2 release
+
+## #2539: Backport PR #2538 on branch 1.1.x ([releases] start 1.1.2 release)
+**PR:** #2539 | **Last activity:** 2026-12-15T00:29:15Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-02-21 | **URL:** https://github.com/scverse/scvi-tools/pull/2539
+
+Backport PR #2538: [releases] start 1.1.2 release
+
+## #2536: Backport PR #2534 on branch 1.2.x (add release date to 1.1.1 release)
+**PR:** #2536 | **Last activity:** 2026-12-15T00:29:05Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-02-21 | **URL:** https://github.com/scverse/scvi-tools/pull/2536
+
+Backport PR #2534: add release date to 1.1.1 release
+
+## #2535: Backport PR #2534 on branch 1.1.x (add release date to 1.1.1 release)
+**PR:** #2535 | **Last activity:** 2026-12-15T00:28:54Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-02-21 | **URL:** https://github.com/scverse/scvi-tools/pull/2535
+
+Backport PR #2534: add release date to 1.1.1 release
+
+## #2533: Backport PR #2531 on branch 1.2.x (Address AnnData 0.10 deprecations)
+**PR:** #2533 | **Last activity:** 2026-12-15T00:28:44Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-02-21 | **URL:** https://github.com/scverse/scvi-tools/pull/2533
+
+Backport PR #2531: Address AnnData 0.10 deprecations
+
+## #2532: Backport PR #2531 on branch 1.1.x (Address AnnData 0.10 deprecations)
+**PR:** #2532 | **Last activity:** 2026-12-15T00:28:34Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-02-21 | **URL:** https://github.com/scverse/scvi-tools/pull/2532
+
+Backport PR #2531: Address AnnData 0.10 deprecations
+
+## #2528: Backport PR #2526 on branch 1.2.x (Update release checklist)
+**PR:** #2528 | **Last activity:** 2026-12-15T00:28:24Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-02-20 | **URL:** https://github.com/scverse/scvi-tools/pull/2528
+
+Backport PR #2526: Update release checklist
+
+## #2527: Backport PR #2526 on branch 1.1.x (Update release checklist)
+**PR:** #2527 | **Last activity:** 2026-12-15T00:28:14Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-02-20 | **URL:** https://github.com/scverse/scvi-tools/pull/2527
+
+Backport PR #2526: Update release checklist
+
+## #2525: Backport PR #2522 on branch 1.2.x (Allow for non-default user params in `POISSONVI`)
+**PR:** #2525 | **Last activity:** 2026-12-15T00:28:04Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-02-19 | **URL:** https://github.com/scverse/scvi-tools/pull/2525
+
+Backport PR #2522: Allow for non-default user params in `POISSONVI`
+
+## #2524: Backport PR #2522 on branch 1.1.x (Allow for non-default user params in `POISSONVI`)
+**PR:** #2524 | **Last activity:** 2026-12-15T00:27:54Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-02-19 | **URL:** https://github.com/scverse/scvi-tools/pull/2524
+
+Backport PR #2522: Allow for non-default user params in `POISSONVI`
+
+## #2520: Backport PR #2518 on branch 1.2.x (Add CUDA 12 to CI)
+**PR:** #2520 | **Last activity:** 2026-12-15T00:27:44Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-02-16 | **URL:** https://github.com/scverse/scvi-tools/pull/2520
+
+Backport PR #2518: Add CUDA 12 to CI
+
+## #2519: Backport PR #2518 on branch 1.1.x (Add CUDA 12 to CI)
+**PR:** #2519 | **Last activity:** 2026-12-15T00:27:34Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-02-16 | **URL:** https://github.com/scverse/scvi-tools/pull/2519
+
+Backport PR #2518: Add CUDA 12 to CI
+
+## #2515: Backport PR #2514 on branch 1.1.x (Start 1.1.1 release)
+**PR:** #2515 | **Last activity:** 2026-12-15T00:27:24Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-02-14 | **URL:** https://github.com/scverse/scvi-tools/pull/2515
+
+Backport PR #2514: Start 1.1.1 release
+
+## #2513: Backport PR #2512 on branch 1.1.x (Bump to post2 and add date to release)
+**PR:** #2513 | **Last activity:** 2026-12-15T00:27:14Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-02-13 | **URL:** https://github.com/scverse/scvi-tools/pull/2513
+
+Backport PR #2512: Bump to post2 and add date to release
+
+## #2511: Backport PR #2510 on branch 1.1.x (Bump to 1.1.0post1)
+**PR:** #2511 | **Last activity:** 2026-12-15T00:27:05Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-02-13 | **URL:** https://github.com/scverse/scvi-tools/pull/2511
+
+Backport PR #2510: Bump to 1.1.0post1
+
+## #2509: Backport PR #2508 on branch 1.1.x (Update tutorials head for release)
+**PR:** #2509 | **Last activity:** 2026-12-15T00:26:54Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-02-13 | **URL:** https://github.com/scverse/scvi-tools/pull/2509
+
+Backport PR #2508: Update tutorials head for release
+
+## #2505: Backport PR #2504 on branch 1.1.x (Update ruff pre-commit)
+**PR:** #2505 | **Last activity:** 2026-12-15T00:26:44Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-02-12 | **URL:** https://github.com/scverse/scvi-tools/pull/2505
+
+Backport PR #2504: Update ruff pre-commit
+
+## #2503: Backport PR #2502 on branch 1.1.x (Update tutorials head)
+**PR:** #2503 | **Last activity:** 2026-12-15T00:26:34Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-02-12 | **URL:** https://github.com/scverse/scvi-tools/pull/2503
+
+Backport PR #2502: Update tutorials head
+
+## #2500: Backport PR #2497 on branch 1.1.x (Increase line length to 99)
+**PR:** #2500 | **Last activity:** 2026-12-15T00:26:24Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-02-11 | **URL:** https://github.com/scverse/scvi-tools/pull/2500
+
+Backport PR #2497: Increase line length to 99
+
+## #2495: Backport PR #2494 on branch 1.1.x (Make `use_observed_lib_size` arg adjustable in `LDVAE`)
+**PR:** #2495 | **Last activity:** 2026-12-15T00:26:14Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-02-10 | **URL:** https://github.com/scverse/scvi-tools/pull/2495
+
+Backport PR #2494: Make `use_observed_lib_size` arg adjustable in `LDVAE`
+
+## #2492: Backport PR #2491 on branch 1.1.x (Remove default criticism import)
+**PR:** #2492 | **Last activity:** 2026-12-15T00:26:05Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-02-09 | **URL:** https://github.com/scverse/scvi-tools/pull/2492
+
+Backport PR #2491: Remove default criticism import
+
+## #2488: Backport PR #2487 on branch 1.1.x (Add token to codecov action)
+**PR:** #2488 | **Last activity:** 2026-12-15T00:25:54Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-02-08 | **URL:** https://github.com/scverse/scvi-tools/pull/2488
+
+Backport PR #2487: Add token to codecov action
+
+## #2489: Backport PR #2485 on branch 1.1.x (Use anndata `CSCDataset` and `CSRDataset` for type checks)
+**PR:** #2489 | **Last activity:** 2026-12-15T00:25:44Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-02-08 | **URL:** https://github.com/scverse/scvi-tools/pull/2489
+
+Backport PR #2485: Use anndata `CSCDataset` and `CSRDataset` for type checks
+
+## #2483: Backport PR #2482 on branch 1.1.x (Remove chex dependency)
+**PR:** #2483 | **Last activity:** 2026-12-15T00:25:34Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-02-07 | **URL:** https://github.com/scverse/scvi-tools/pull/2483
+
+Backport PR #2482: Remove chex dependency
+
+## #2481: Backport PR #2480 on branch 1.1.x (Make xarray and sparse optional deps, lazy load criticism)
+**PR:** #2481 | **Last activity:** 2026-12-15T00:25:24Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-02-07 | **URL:** https://github.com/scverse/scvi-tools/pull/2481
+
+Backport PR #2480: Make xarray and sparse optional deps, lazy load criticism
+
+## #2479: Backport PR #2478 on branch 1.1.x (Add support for Ray 2.8-2.9)
+**PR:** #2479 | **Last activity:** 2026-12-15T00:25:14Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-02-07 | **URL:** https://github.com/scverse/scvi-tools/pull/2479
+
+Backport PR #2478: Add support for Ray 2.8-2.9
+
+## #2477: Backport PR #2475 on branch 1.1.x (Remove Pandas pin)
+**PR:** #2477 | **Last activity:** 2026-12-15T00:25:04Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-02-07 | **URL:** https://github.com/scverse/scvi-tools/pull/2477
+
+Backport PR #2475: Remove Pandas pin
+
+## #2476: Backport PR #2474 on branch 1.1.x (Temporarily remove cellxgene-census dependency, remove chex upperbound)
+**PR:** #2476 | **Last activity:** 2026-12-15T00:24:54Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-02-07 | **URL:** https://github.com/scverse/scvi-tools/pull/2476
+
+Backport PR #2474: Temporarily remove cellxgene-census dependency, remove chex upperbound
+
+## #2470: Backport PR #2469 on branch 1.1.x (Update to codecov-action v4)
+**PR:** #2470 | **Last activity:** 2026-12-15T00:24:44Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-02-06 | **URL:** https://github.com/scverse/scvi-tools/pull/2470
+
+Backport PR #2469: Update to codecov-action v4
+
+## #2484: Backport PR #2467 on branch 1.1.x (Add API for custom dataloaders in `SCVI`)
+**PR:** #2484 | **Last activity:** 2026-12-15T00:24:34Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-02-07 | **URL:** https://github.com/scverse/scvi-tools/pull/2484
+
+Backport PR #2467: Add API for custom dataloaders in `SCVI`
+
+## #2468: Backport PR #2466 on branch 1.1.x (Update tutorials head)
+**PR:** #2468 | **Last activity:** 2026-12-15T00:24:24Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-02-05 | **URL:** https://github.com/scverse/scvi-tools/pull/2468
+
+Backport PR #2466: Update tutorials head
+
+## #2465: Backport PR #2463 on branch 1.1.x (Add scANVI fix tutorial to index)
+**PR:** #2465 | **Last activity:** 2026-12-15T00:24:14Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-02-01 | **URL:** https://github.com/scverse/scvi-tools/pull/2465
+
+Backport PR #2463: Add scANVI fix tutorial to index
+
+## #2464: Backport PR #2462 on branch 1.1.x (Bump version to 1.1.0)
+**PR:** #2464 | **Last activity:** 2026-12-15T00:24:04Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-02-01 | **URL:** https://github.com/scverse/scvi-tools/pull/2464
+
+Backport PR #2462: Bump version to 1.1.0
+
+## #2460: Backport PR #2458 on branch 1.1.x (Update codecov and readthedocs yaml)
+**PR:** #2460 | **Last activity:** 2026-12-15T00:23:54Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-01-31 | **URL:** https://github.com/scverse/scvi-tools/pull/2460
+
+Backport PR #2458: Update codecov and readthedocs yaml
+
+## #2459: Backport PR #2457 on branch 1.1.x (Remove unused files)
+**PR:** #2459 | **Last activity:** 2026-12-15T00:23:44Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-01-31 | **URL:** https://github.com/scverse/scvi-tools/pull/2459
+
+Backport PR #2457: Remove unused files
+
+## #2456: Backport PR #2455 on branch 1.1.x (Add macos m1 test workflow)
+**PR:** #2456 | **Last activity:** 2026-12-15T00:23:34Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-01-31 | **URL:** https://github.com/scverse/scvi-tools/pull/2456
+
+Backport PR #2455: Add macos m1 test workflow
+
+## #2454: Backport PR #2453 on branch 1.1.x (Update tutorials head)
+**PR:** #2454 | **Last activity:** 2026-12-15T00:23:24Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-01-31 | **URL:** https://github.com/scverse/scvi-tools/pull/2454
+
+Backport PR #2453: Update tutorials head
+
+## #2451: Backport PR #2450 on branch 1.1.x (Remove black and flake8 as deps)
+**PR:** #2451 | **Last activity:** 2026-12-15T00:23:15Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-01-30 | **URL:** https://github.com/scverse/scvi-tools/pull/2451
+
+Backport PR #2450: Remove black and flake8 as deps
+
+## #2447: Backport PR #2446 on branch 1.1.x (Fix reinitialization error in GIMVI)
+**PR:** #2447 | **Last activity:** 2026-12-15T00:23:04Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-01-29 | **Labels:** cuda tests | **URL:** https://github.com/scverse/scvi-tools/pull/2447
+
+Backport PR #2446: Fix reinitialization error in GIMVI
+
+## #2445: Backport PR #2444 on branch 1.1.x (Change workflow names)
+**PR:** #2445 | **Last activity:** 2026-12-15T00:22:54Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-01-25 | **Labels:** all tests, prerelease tests | **URL:** https://github.com/scverse/scvi-tools/pull/2445
+
+Backport PR #2444: Change workflow names
+
+## #2442: Backport PR #2441 on branch 1.1.x (Update workflows)
+**PR:** #2442 | **Last activity:** 2026-12-15T00:22:44Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-01-25 | **Labels:** all tests | **URL:** https://github.com/scverse/scvi-tools/pull/2442
+
+Backport PR #2441: Update workflows
+
+## #2440: Backport PR #2438 on branch 1.1.x (Add label triage to cuda, private test workflows)
+**PR:** #2440 | **Last activity:** 2026-12-15T00:22:35Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-01-25 | **Labels:** all tests | **URL:** https://github.com/scverse/scvi-tools/pull/2440
+
+Backport PR #2438: Add label triage to cuda, private test workflows
+
+## #2439: Backport PR #2437 on branch 1.1.x (Switch cuda docker image tag)
+**PR:** #2439 | **Last activity:** 2026-12-15T00:22:24Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-01-25 | **URL:** https://github.com/scverse/scvi-tools/pull/2439
+
+Backport PR #2437: Switch cuda docker image tag
+
+## #2436: Backport PR #2435 on branch 1.1.x (Upgrade actions to setup-python v5)
+**PR:** #2436 | **Last activity:** 2026-12-15T00:22:14Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-01-25 | **URL:** https://github.com/scverse/scvi-tools/pull/2436
+
+Backport PR #2435: Upgrade actions to setup-python v5
+
+## #2426: Backport PR #2425 on branch 1.1.x (Fix hub model test names)
+**PR:** #2426 | **Last activity:** 2026-12-15T00:22:04Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-01-22 | **URL:** https://github.com/scverse/scvi-tools/pull/2426
+
+Backport PR #2425: Fix hub model test names
+
+## #2423: Backport PR #2422 on branch 1.1.x (Add clearer error message to `poisson_gene_selection`)
+**PR:** #2423 | **Last activity:** 2026-12-15T00:21:54Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-01-19 | **URL:** https://github.com/scverse/scvi-tools/pull/2423
+
+Backport PR #2422: Add clearer error message to `poisson_gene_selection`
+
+## #2419: Backport PR #2418 on branch 1.1.x (Check build on PR to backport branches)
+**PR:** #2419 | **Last activity:** 2026-12-15T00:21:44Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-01-19 | **URL:** https://github.com/scverse/scvi-tools/pull/2419
+
+Backport PR #2418: Check build on PR to backport branches
+
+## #2417: Backport PR #2416 on branch 1.1.x (Update workflows)
+**PR:** #2417 | **Last activity:** 2026-12-15T00:21:34Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-01-19 | **URL:** https://github.com/scverse/scvi-tools/pull/2417
+
+Backport PR #2416: Update workflows
+
+## #2414: Backport PR #2413 on branch 1.1.x (Add workflow for private tests)
+**PR:** #2414 | **Last activity:** 2026-12-15T00:21:24Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-01-18 | **URL:** https://github.com/scverse/scvi-tools/pull/2414
+
+Backport PR #2413: Add workflow for private tests
+
+## #2412: Backport PR #2410 on branch 1.1.x (Change release checklist)
+**PR:** #2412 | **Last activity:** 2026-12-15T00:21:14Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-01-18 | **URL:** https://github.com/scverse/scvi-tools/pull/2412
+
+Backport PR #2410: Change release checklist
+
+## #2407: Backport PR #2406 on branch 1.1.x (Add write permissions to release workflow)
+**PR:** #2407 | **Last activity:** 2026-12-15T00:21:04Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-01-18 | **URL:** https://github.com/scverse/scvi-tools/pull/2407
+
+Backport PR #2406: Add write permissions to release workflow
+
+## #2405: Backport PR #2404 on branch 1.1.x (Remove pypi token from workflow)
+**PR:** #2405 | **Last activity:** 2026-12-15T00:20:54Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-01-18 | **URL:** https://github.com/scverse/scvi-tools/pull/2405
+
+Backport PR #2404: Remove pypi token from workflow
+
+## #2403: Backport PR #2402 on branch 1.1.x (Update tutorials head)
+**PR:** #2403 | **Last activity:** 2026-12-15T00:20:44Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-01-18 | **URL:** https://github.com/scverse/scvi-tools/pull/2403
+
+Backport PR #2402: Update tutorials head
+
+## #2401: Backport PR #2400 on branch 1.1.x (Bump version to 1.1.0rc2)
+**PR:** #2401 | **Last activity:** 2026-12-15T00:20:34Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-01-18 | **URL:** https://github.com/scverse/scvi-tools/pull/2401
+
+Backport PR #2400: Bump version to 1.1.0rc2
+
+## #2397: Backport PR #2396 on branch 1.1.x (Switch from `optax.additive_weight_decay` to `optax.add_decayed_weights`)
+**PR:** #2397 | **Last activity:** 2026-12-15T00:20:25Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-01-17 | **URL:** https://github.com/scverse/scvi-tools/pull/2397
+
+Backport PR #2396: Switch from `optax.additive_weight_decay` to `optax.add_decayed_weights`
+
+## #2398: Backport PR #2395 on branch 1.1.x (Fix repr for custom distributions, add optional constraint)
+**PR:** #2398 | **Last activity:** 2026-12-15T00:20:14Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-01-17 | **URL:** https://github.com/scverse/scvi-tools/pull/2398
+
+Backport PR #2395: Fix repr for custom distributions, add optional constraint
+
+## #2385: Backport PR #2382 on branch 1.1.x (Add `save` method to `HubModel` and `HubMetadata`)
+**PR:** #2385 | **Last activity:** 2026-12-15T00:20:04Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 1 | **Created:** 2024-01-09 | **URL:** https://github.com/scverse/scvi-tools/pull/2385
+
+Backport PR #2382: Add `save` method to `HubModel` and `HubMetadata`
+
+**@martinkim0:** Failing because of https://github.com/pydata/xarray/issues/8602
+
+## #2415: Backport PR #2378 on branch 1.1.x (Add support for S3 in `HubModel`)
+**PR:** #2415 | **Last activity:** 2026-12-15T00:19:54Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-01-19 | **URL:** https://github.com/scverse/scvi-tools/pull/2415
+
+Backport PR #2378: Add support for S3 in `HubModel`
+
+## #2384: Backport PR #2377 on branch 1.1.x (Clean up posterior predictive sample methods)
+**PR:** #2384 | **Last activity:** 2026-12-15T00:19:44Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 1 | **Created:** 2024-01-09 | **URL:** https://github.com/scverse/scvi-tools/pull/2384
+
+Backport PR #2377: Clean up posterior predictive sample methods
+
+**@martinkim0:** Failing because of https://github.com/pydata/xarray/issues/8602
+
+## #2374: Backport PR #2373 on branch 1.1.x (Add seed argument for pymde)
+**PR:** #2374 | **Last activity:** 2026-12-15T00:19:34Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2023-12-18 | **URL:** https://github.com/scverse/scvi-tools/pull/2374
+
+Backport PR #2373: Add seed argument for pymde
+
+## #2499: Backport PR #2371 on branch 1.1.x (Add option to error on url response)
+**PR:** #2499 | **Last activity:** 2026-12-15T00:19:24Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-02-11 | **URL:** https://github.com/scverse/scvi-tools/pull/2499
+
+Backport PR #2371: Add option to error on url response
+
+## #2369: Backport PR #2368 on branch 1.1.x (Fix error message in `LayerField.transfer_field`)
+**PR:** #2369 | **Last activity:** 2026-12-15T00:19:14Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2023-12-13 | **URL:** https://github.com/scverse/scvi-tools/pull/2369
+
+Backport PR #2368: Fix error message in `LayerField.transfer_field`
+
+## #2367: Backport PR #2366 on branch 1.1.x (Properly use `batch_size` in `GIMVI._make_scvi_dls`)
+**PR:** #2367 | **Last activity:** 2026-12-15T00:19:04Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2023-12-11 | **URL:** https://github.com/scverse/scvi-tools/pull/2367
+
+Backport PR #2366: Properly use `batch_size` in `GIMVI._make_scvi_dls`
+
+## #2921: Backport PR #2362 on branch 1.2.x (Fixes error in get losses functions)
+**PR:** #2921 | **Last activity:** 2026-12-15T00:18:54Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-07-30 | **URL:** https://github.com/scverse/scvi-tools/pull/2921
+
+Backport PR #2362: Fixes error in get losses functions
+
+## #2389: Backport PR #2361 on branch 1.1.x (Can criticism indices)
+**PR:** #2389 | **Last activity:** 2026-12-15T00:18:44Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-01-11 | **URL:** https://github.com/scverse/scvi-tools/pull/2389
+
+Backport PR #2361: Can criticism indices
+
+## #2359: Backport PR #2358 on branch 1.1.x (Add rc to version)
+**PR:** #2359 | **Last activity:** 2026-12-15T00:18:34Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2023-12-07 | **URL:** https://github.com/scverse/scvi-tools/pull/2359
+
+Backport PR #2358: Add rc to version
+
+## #2357: Backport PR #2356 on branch 1.1.x (Update tutorials head for release candidate)
+**PR:** #2357 | **Last activity:** 2026-12-15T00:18:24Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2023-12-07 | **URL:** https://github.com/scverse/scvi-tools/pull/2357
+
+Backport PR #2356: Update tutorials head for release candidate
+
+## #2354: Backport PR #2353 on branch 1.1.x (Add gdown to tutorial deps)
+**PR:** #2354 | **Last activity:** 2026-12-15T00:18:14Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2023-12-07 | **URL:** https://github.com/scverse/scvi-tools/pull/2354
+
+Backport PR #2353: Add gdown to tutorial deps
+
+## #2352: Backport PR #2351 on branch 1.1.x (Add jupyter to tutorials deps)
+**PR:** #2352 | **Last activity:** 2026-12-15T00:18:04Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2023-12-06 | **URL:** https://github.com/scverse/scvi-tools/pull/2352
+
+Backport PR #2351: Add jupyter to tutorials deps
+
+## #2290: Backport PR #2286 on branch 1.0.x (Bump version to 1.0.4)
+**PR:** #2290 | **Last activity:** 2026-12-15T00:17:54Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2023-10-11 | **URL:** https://github.com/scverse/scvi-tools/pull/2290
+
+Backport PR #2286: Bump version to 1.0.4
+
+## #2235: Backport PR #2234 on branch 1.0.x (Add date to 1.0.3 release)
+**PR:** #2235 | **Last activity:** 2026-12-15T00:17:44Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2023-08-14 | **URL:** https://github.com/scverse/scvi-tools/pull/2235
+
+Backport PR #2234: Add date to 1.0.3 release
+
+## #2233: Backport PR #2232 on branch 1.0.x (Update tutorials)
+**PR:** #2233 | **Last activity:** 2026-12-15T00:17:34Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2023-08-14 | **URL:** https://github.com/scverse/scvi-tools/pull/2233
+
+Backport PR #2232: Update tutorials
+
+## #2231: Backport PR #2226 on branch 1.0.x (Fix references to tutorials)
+**PR:** #2231 | **Last activity:** 2026-12-15T00:17:24Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2023-08-14 | **URL:** https://github.com/scverse/scvi-tools/pull/2231
+
+Backport PR #2226: Fix references to tutorials
+
+## #2223: Backport PR #2222 on branch 1.0.x (Migrate flax frozen dicts to dict)
+**PR:** #2223 | **Last activity:** 2026-12-15T00:17:14Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2023-08-02 | **URL:** https://github.com/scverse/scvi-tools/pull/2223
+
+Backport PR #2222: Migrate flax frozen dicts to dict
+
+## #2213: Backport PR #2212 on branch 1.0.x (Fix legacy convert for pandas 2.0)
+**PR:** #2213 | **Last activity:** 2026-12-15T00:17:04Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2023-07-26 | **URL:** https://github.com/scverse/scvi-tools/pull/2213
+
+Backport PR #2212: Fix legacy convert for pandas 2.0
+
+## #2209: Backport PR #2208 on branch 1.0.x (Bump to 1.0.3, update tutorials)
+**PR:** #2209 | **Last activity:** 2026-12-15T00:16:54Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2023-07-25 | **URL:** https://github.com/scverse/scvi-tools/pull/2209
+
+Backport PR #2208: Bump to 1.0.3, update tutorials
+
+## #2190: Backport PR #2189 on branch 1.0.x (Add docstring for scanvi unlabeled category)
+**PR:** #2190 | **Last activity:** 2026-12-15T00:16:45Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2023-07-17 | **URL:** https://github.com/scverse/scvi-tools/pull/2190
+
+Backport PR #2189: Add docstring for scanvi unlabeled category
+
+## #2207: Backport PR #2185 on branch 1.0.x (Fix references page)
+**PR:** #2207 | **Last activity:** 2026-12-15T00:16:34Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2023-07-25 | **URL:** https://github.com/scverse/scvi-tools/pull/2207
+
+Backport PR #2185: Fix references page
+
+## #2206: Backport PR #2180 on branch 1.0.x (Update tutorial indexes with subdirectories)
+**PR:** #2206 | **Last activity:** 2026-12-15T00:16:24Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2023-07-25 | **URL:** https://github.com/scverse/scvi-tools/pull/2206
+
+Backport PR #2180: Update tutorial indexes with subdirectories
+
+## #2168: Backport PR #2167 on branch 1.0.x (Disable auto mps selection)
+**PR:** #2168 | **Last activity:** 2026-12-15T00:16:14Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2023-07-07 | **URL:** https://github.com/scverse/scvi-tools/pull/2168
+
+Backport PR #2167: Disable auto mps selection
+
+## #2169: Backport PR #2162 on branch 1.0.x (Use training plan arg in pyro)
+**PR:** #2169 | **Last activity:** 2026-12-15T00:16:04Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2023-07-07 | **URL:** https://github.com/scverse/scvi-tools/pull/2169
+
+Backport PR #2162: Use training plan arg in pyro
+
+## #2157: Backport PR #2156 on branch 1.0.x (Bump to 1.0.2 and update release notes)
+**PR:** #2157 | **Last activity:** 2026-12-15T00:15:54Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2023-07-05 | **URL:** https://github.com/scverse/scvi-tools/pull/2157
+
+Backport PR #2156: Bump to 1.0.2 and update release notes
+
+## #2155: Backport PR #2154 on branch 1.0.x (Update tutorials and add release notes)
+**PR:** #2155 | **Last activity:** 2026-12-15T00:15:44Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2023-07-05 | **URL:** https://github.com/scverse/scvi-tools/pull/2155
+
+Backport PR #2154: Update tutorials and add release notes
+
+## #2151: Backport PR #2149 on branch 1.1.x (Add 1.1.x to default test workflow)
+**PR:** #2151 | **Last activity:** 2026-12-15T00:15:34Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2023-07-05 | **URL:** https://github.com/scverse/scvi-tools/pull/2151
+
+Backport PR #2149: Add 1.1.x to default test workflow
+
+## #2153: Backport PR #2144 on branch 1.1.x (Add prerelease workflow to scheduled action)
+**PR:** #2153 | **Last activity:** 2026-12-15T00:15:24Z
+**State:** closed | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2023-07-05 | **URL:** https://github.com/scverse/scvi-tools/pull/2153
+
+Backport PR #2144: Add prerelease workflow to scheduled action
+
+## #2139: Backport PR #2138 on branch 1.0.x (Bump to 1.0.1, add missing release notes)
+**PR:** #2139 | **Last activity:** 2026-12-15T00:15:14Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2023-07-04 | **URL:** https://github.com/scverse/scvi-tools/pull/2139
+
+Backport PR #2138: Bump to 1.0.1, add missing release notes
+
+## #2148: Backport PR #2136 on branch 1.1.x (Add validation metrics callback option to trainer )
+**PR:** #2148 | **Last activity:** 2026-12-15T00:15:04Z
+**State:** closed | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2023-07-05 | **URL:** https://github.com/scverse/scvi-tools/pull/2148
+
+Backport PR #2136: Add validation metrics callback option to trainer
+
+## #2150: Backport PR #2132 on branch 1.1.x (Upper bound chex for possible docs fix)
+**PR:** #2150 | **Last activity:** 2026-12-15T00:14:54Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2023-07-05 | **URL:** https://github.com/scverse/scvi-tools/pull/2150
+
+Backport PR #2132: Upper bound chex for possible docs fix
+
+## #2137: Backport PR #2132 on branch 1.0.x (Upper bound chex for possible docs fix)
+**PR:** #2137 | **Last activity:** 2026-12-15T00:14:44Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2023-07-04 | **URL:** https://github.com/scverse/scvi-tools/pull/2137
+
+Backport PR #2132: Upper bound chex for possible docs fix
+
+## #2147: Backport PR #2130 on branch 1.1.x (Remove deprecated setting options)
+**PR:** #2147 | **Last activity:** 2026-12-15T00:14:34Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2023-07-05 | **URL:** https://github.com/scverse/scvi-tools/pull/2147
+
+Backport PR #2130: Remove deprecated setting options
+
+## #2116: Backport PR #2115 on branch 1.1.x (Remove deprecated `Literal` compat class)
+**PR:** #2116 | **Last activity:** 2026-12-15T00:14:24Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2023-06-28 | **URL:** https://github.com/scverse/scvi-tools/pull/2116
+
+Backport PR #2115: Remove deprecated `Literal` compat class
+
+## #2088: Backport PR #2087 on branch 1.0.x (Bump version to 1.0.0)
+**PR:** #2088 | **Last activity:** 2026-12-15T00:14:14Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2023-06-02 | **URL:** https://github.com/scverse/scvi-tools/pull/2088
+
+Backport PR #2087: Bump version to 1.0.0
+
+## #2085: Backport PR #2083 on branch 1.0.x (Refactor heuristic max epochs as util fn)
+**PR:** #2085 | **Last activity:** 2026-12-15T00:14:04Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2023-06-02 | **URL:** https://github.com/scverse/scvi-tools/pull/2085
+
+Backport PR #2083: Refactor heuristic max epochs as util fn
+
+## #2081: Backport PR #2079 on branch 1.0.x (Update tutorials for scbasset motif)
+**PR:** #2081 | **Last activity:** 2026-12-15T00:13:54Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2023-06-01 | **URL:** https://github.com/scverse/scvi-tools/pull/2081
+
+Backport PR #2079: Update tutorials for scbasset motif
+
+## #2080: Backport PR #2078 on branch 1.0.x (Lower bound numpyro)
+**PR:** #2080 | **Last activity:** 2026-12-15T00:13:44Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2023-06-01 | **URL:** https://github.com/scverse/scvi-tools/pull/2080
+
+Backport PR #2078: Lower bound numpyro
+
+## #2077: Backport PR #2075 on branch 1.0.x (Fix typo in JaxSCVI example)
+**PR:** #2077 | **Last activity:** 2026-12-15T00:13:34Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 1 | **Created:** 2023-06-01 | **URL:** https://github.com/scverse/scvi-tools/pull/2077
+
+Backport PR #2075: Fix typo in JaxSCVI example
+
+**@martinkim0:** Failing because of changes in [Jax 0.4.11](https://jax.readthedocs.io/en/latest/changelog.html#jax-0-4-11-may-31-2023) released yesterday, leading to an error in Numpyro
+
+## #2070: Backport PR #2066 on branch 1.0.x (Update tutorials for lvmde)
+**PR:** #2070 | **Last activity:** 2026-12-15T00:13:24Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2023-05-31 | **URL:** https://github.com/scverse/scvi-tools/pull/2070
+
+Backport PR #2066: Update tutorials for lvmde
+
+## #2086: Backport PR #2064 on branch 1.0.x (Lvmde hparams)
+**PR:** #2086 | **Last activity:** 2026-12-15T00:13:14Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2023-06-02 | **URL:** https://github.com/scverse/scvi-tools/pull/2086
+
+Backport PR #2064: Lvmde hparams
+
+## #2084: Backport PR #2063 on branch 1.0.x (Add option for a linear classifer in scANVI)
+**PR:** #2084 | **Last activity:** 2026-12-15T00:13:04Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2023-06-02 | **URL:** https://github.com/scverse/scvi-tools/pull/2084
+
+Backport PR #2063: Add option for a linear classifer in scANVI
+
+## #2067: Backport PR #2060 on branch 1.0.x (Add `deregister_manager` function to base model class)
+**PR:** #2067 | **Last activity:** 2026-12-15T00:12:54Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2023-05-27 | **URL:** https://github.com/scverse/scvi-tools/pull/2067
+
+Backport PR #2060: Add `deregister_manager` function to base model class
+
+## #2082: Backport PR #2058 on branch 1.0.x (Add `scvi.criticism`)
+**PR:** #2082 | **Last activity:** 2026-12-15T00:12:44Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2023-06-01 | **URL:** https://github.com/scverse/scvi-tools/pull/2082
+
+Backport PR #2058: Add `scvi.criticism`
+
+## #2057: Backport PR #2055 on branch 1.0.x (Fix device warnings)
+**PR:** #2057 | **Last activity:** 2026-12-15T00:12:34Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2023-05-23 | **URL:** https://github.com/scverse/scvi-tools/pull/2057
+
+Backport PR #2055: Fix device warnings
+
+## #2048: Backport PR #2045 on branch 1.0.x (Add warning if MPS selected as accelerator)
+**PR:** #2048 | **Last activity:** 2026-12-15T00:12:24Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2023-05-18 | **URL:** https://github.com/scverse/scvi-tools/pull/2048
+
+Backport PR #2045: Add warning if MPS selected as accelerator
+
+## #2047: Backport PR #2044 on branch 1.0.x (Filter jax gpu warning)
+**PR:** #2047 | **Last activity:** 2026-12-15T00:12:14Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2023-05-18 | **URL:** https://github.com/scverse/scvi-tools/pull/2047
+
+Backport PR #2044: Filter jax gpu warning
+
+## #2049: Backport PR #2043 on branch 1.0.x (Add training loss to progress bar)
+**PR:** #2049 | **Last activity:** 2026-12-15T00:12:04Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2023-05-19 | **URL:** https://github.com/scverse/scvi-tools/pull/2049
+
+Backport PR #2043: Add training loss to progress bar
+
+## #2042: Backport PR #2040 on branch 1.0.x (Update contributing branch creation)
+**PR:** #2042 | **Last activity:** 2026-12-15T00:11:54Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2023-05-17 | **URL:** https://github.com/scverse/scvi-tools/pull/2042
+
+Backport PR #2040: Update contributing branch creation
+
+## #2041: Backport PR #2039 on branch 1.0.x (Update CI with 1.0.x)
+**PR:** #2041 | **Last activity:** 2026-12-15T00:11:44Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2023-05-17 | **URL:** https://github.com/scverse/scvi-tools/pull/2041
+
+Backport PR #2039: Update CI with 1.0.x
+
+## #2062: Backport PR #2032 on branch 1.0.x (Fix subsampling in SemiSupervisedDataLoader)
+**PR:** #2062 | **Last activity:** 2026-12-15T00:11:34Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2023-05-25 | **URL:** https://github.com/scverse/scvi-tools/pull/2062
+
+Backport PR #2032: Fix subsampling in SemiSupervisedDataLoader
+
+## #2056: Backport PR #2027 on branch 1.0.x (Throw error when initializing SOLO from SCVI with extra covariates)
+**PR:** #2056 | **Last activity:** 2026-12-15T00:11:24Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2023-05-23 | **URL:** https://github.com/scverse/scvi-tools/pull/2056
+
+Backport PR #2027: Throw error when initializing SOLO from SCVI with extra covariates
+
+## #2113: Backport PR #2025 on branch 1.1.x (Move `__repr__` to `BaseMinifiedModeModelClass`)
+**PR:** #2113 | **Last activity:** 2026-12-15T00:11:14Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2023-06-28 | **URL:** https://github.com/scverse/scvi-tools/pull/2113
+
+Backport PR #2025: Move `__repr__` to `BaseMinifiedModeModelClass`
+
+## #2106: Backport PR #1977 on branch 1.0.x (Test against Python 3.11)
+**PR:** #2106 | **Last activity:** 2026-12-15T00:11:04Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2023-06-21 | **URL:** https://github.com/scverse/scvi-tools/pull/2106
+
+Backport PR #1977: Test against Python 3.11
+
+## #1974: Backport PR #1973 on branch 0.20.x (Bump version to 0.20.3)
+**PR:** #1974 | **Last activity:** 2026-12-15T00:10:54Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2023-03-21 | **URL:** https://github.com/scverse/scvi-tools/pull/1974
+
+Backport PR #1973: Bump version to 0.20.3
+
+## #1969: Backport PR #1967 on branch 0.20.x (Let ruff know about numpydoc)
+**PR:** #1969 | **Last activity:** 2026-12-15T00:10:44Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2023-03-17 | **URL:** https://github.com/scverse/scvi-tools/pull/1969
+
+Backport PR #1967: Let ruff know about numpydoc
+
+## #1968: Backport PR #1966 on branch 0.20.x (update notebooks)
+**PR:** #1968 | **Last activity:** 2026-12-15T00:10:34Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2023-03-17 | **URL:** https://github.com/scverse/scvi-tools/pull/1968
+
+Backport PR #1966: update notebooks
+
+## #1963: Backport PR #1962 on branch 0.20.x (fix peakvi scarches test)
+**PR:** #1963 | **Last activity:** 2026-12-15T00:10:24Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2023-03-17 | **URL:** https://github.com/scverse/scvi-tools/pull/1963
+
+Backport PR #1962: fix peakvi scarches test
+
+## #1964: Backport PR #1960 on branch 0.20.x (Expose `device` arg for `scvi.hub` load functions)
+**PR:** #1964 | **Last activity:** 2026-12-15T00:10:14Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2023-03-17 | **URL:** https://github.com/scverse/scvi-tools/pull/1964
+
+Backport PR #1960: Expose `device` arg for `scvi.hub` load functions
+
+## #1954: Backport PR #1953 on branch 0.20.x (0.20.2 release)
+**PR:** #1954 | **Last activity:** 2026-12-15T00:10:04Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2023-03-10 | **URL:** https://github.com/scverse/scvi-tools/pull/1954
+
+Backport PR #1953: 0.20.2 release
+
+## #1947: Backport PR #1944 on branch 0.20.x (Fix mde docs reference)
+**PR:** #1947 | **Last activity:** 2026-12-15T00:09:54Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2023-03-07 | **URL:** https://github.com/scverse/scvi-tools/pull/1947
+
+Backport PR #1944: Fix mde docs reference
+
+## #1938: Backport PR #1936 on branch 0.20.x (Log individual loss terms in MultVI LossOutput)
+**PR:** #1938 | **Last activity:** 2026-12-15T00:09:44Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2023-03-02 | **URL:** https://github.com/scverse/scvi-tools/pull/1938
+
+Backport PR #1936: Log individual loss terms in MultVI LossOutput
+
+## #1933: Backport PR #1932 on branch 0.20.x (fix return dist docstring)
+**PR:** #1933 | **Last activity:** 2026-12-15T00:09:34Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2023-02-28 | **URL:** https://github.com/scverse/scvi-tools/pull/1933
+
+Backport PR #1932: fix return dist docstring
+
+## #1934: Backport PR #1930 on branch 0.20.x ([pre-commit.ci] pre-commit autoupdate)
+**PR:** #1934 | **Last activity:** 2026-12-15T00:09:24Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2023-02-28 | **URL:** https://github.com/scverse/scvi-tools/pull/1934
+
+Backport PR #1930: [pre-commit.ci] pre-commit autoupdate
+
+## #1924: Backport PR #1923 on branch 0.20.x (remove flake8 file)
+**PR:** #1924 | **Last activity:** 2026-12-15T00:09:14Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2023-02-22 | **URL:** https://github.com/scverse/scvi-tools/pull/1924
+
+Backport PR #1923: remove flake8 file
+
+## #1922: Backport PR #1921 on branch 0.20.x (Switch to Ruff)
+**PR:** #1922 | **Last activity:** 2026-12-15T00:09:04Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2023-02-22 | **URL:** https://github.com/scverse/scvi-tools/pull/1922
+
+Backport PR #1921: Switch to Ruff
+
+## #1916: Backport PR #1915 on branch 0.20.x (stage release 0.20.1)
+**PR:** #1916 | **Last activity:** 2026-12-15T00:08:54Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2023-02-21 | **URL:** https://github.com/scverse/scvi-tools/pull/1916
+
+Backport PR #1915: stage release 0.20.1
+
+## #1914: Backport PR #1913 on branch 0.20.x (Fix Lightning callback hook )
+**PR:** #1914 | **Last activity:** 2026-12-15T00:08:44Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2023-02-20 | **URL:** https://github.com/scverse/scvi-tools/pull/1914
+
+Backport PR #1913: Fix Lightning callback hook
+
+## #1911: Backport PR #1909 on branch 0.20.x (Patch jax device issues)
+**PR:** #1911 | **Last activity:** 2026-12-15T00:08:34Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2023-02-18 | **URL:** https://github.com/scverse/scvi-tools/pull/1911
+
+Backport PR #1909: Patch jax device issues
+
+## #1910: Backport PR #1907 on branch 0.20.x (Upperbound jax, jaxlib due to jit/pjit issue)
+**PR:** #1910 | **Last activity:** 2026-12-15T00:08:24Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2023-02-18 | **URL:** https://github.com/scverse/scvi-tools/pull/1910
+
+Backport PR #1907: Upperbound jax, jaxlib due to jit/pjit issue
+
+## #1899: Backport PR #1898 on branch 0.20.x (Disable `test_hub_model_push_to_hf`)
+**PR:** #1899 | **Last activity:** 2026-12-15T00:08:14Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2023-02-07 | **URL:** https://github.com/scverse/scvi-tools/pull/1899
+
+Backport PR #1898: Disable `test_hub_model_push_to_hf`
+
+## #1900: Backport PR #1897 on branch 0.20.x ([pre-commit.ci] pre-commit autoupdate)
+**PR:** #1900 | **Last activity:** 2026-12-15T00:08:04Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2023-02-07 | **URL:** https://github.com/scverse/scvi-tools/pull/1900
+
+Backport PR #1897: [pre-commit.ci] pre-commit autoupdate
+
+## #1896: Backport PR #1895 on branch 0.20.x (fix elbo metric global kl term used in logging)
+**PR:** #1896 | **Last activity:** 2026-12-15T00:07:54Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2023-02-06 | **URL:** https://github.com/scverse/scvi-tools/pull/1896
+
+Backport PR #1895: fix elbo metric global kl term used in logging
+
+## #1893: Backport PR #1891 on branch 0.20.x (Collate release notes)
+**PR:** #1893 | **Last activity:** 2026-12-15T00:07:44Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2023-02-03 | **URL:** https://github.com/scverse/scvi-tools/pull/1893
+
+Backport PR #1891: Collate release notes
+
+## #1890: Backport PR #1889 on branch 0.20.x (Add 0.20.x backporting branch to CI)
+**PR:** #1890 | **Last activity:** 2026-12-15T00:07:34Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 1 | **Created:** 2023-02-01 | **URL:** https://github.com/scverse/scvi-tools/pull/1890
+
+Backport PR #1889: Add 0.20.x backporting branch to CI
+
+**@adamgayoso:** @martinkim0 @watiss this is failing because it likely doesn't have access to the secret. I'm wondering how we can get around this.
+
+## #1965: Backport PR #1829 on branch 0.20.x (Typo: missing right quotation mark)
+**PR:** #1965 | **Last activity:** 2026-12-15T00:07:24Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2023-03-17 | **URL:** https://github.com/scverse/scvi-tools/pull/1965
+
+Backport PR #1829: Typo: missing right quotation mark
+
+## #1809: Backport PR #1808 on branch 0.19.x ([pre-commit.ci] pre-commit autoupdate)
+**PR:** #1809 | **Last activity:** 2026-12-15T00:07:14Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2022-11-28 | **URL:** https://github.com/scverse/scvi-tools/pull/1809
+
+Backport PR #1808: [pre-commit.ci] pre-commit autoupdate
+
+## #1948: Backport PR #1804 on branch 0.20.x (Deprecated setup_anndata in stereoscope.)
+**PR:** #1948 | **Last activity:** 2026-12-15T00:07:04Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2023-03-07 | **URL:** https://github.com/scverse/scvi-tools/pull/1948
+
+Backport PR #1804: Deprecated setup_anndata in stereoscope.
+
+## #1792: Backport PR #1791 on branch 0.19.x (Fix `JaxTrainingPlan` to update `global_step`)
+**PR:** #1792 | **Last activity:** 2026-12-15T00:06:54Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2022-11-17 | **URL:** https://github.com/scverse/scvi-tools/pull/1792
+
+Backport PR #1791: Fix `JaxTrainingPlan` to update `global_step`
+
+## #1788: Backport PR #1787 on branch 0.19.x ([pre-commit.ci] pre-commit autoupdate)
+**PR:** #1788 | **Last activity:** 2026-12-15T00:06:44Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2022-11-14 | **URL:** https://github.com/scverse/scvi-tools/pull/1788
+
+Backport PR #1787: [pre-commit.ci] pre-commit autoupdate
+
+## #1777: Backport PR #1776 on branch 0.19.x ([pre-commit.ci] pre-commit autoupdate)
+**PR:** #1777 | **Last activity:** 2026-12-15T00:06:34Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2022-10-31 | **URL:** https://github.com/scverse/scvi-tools/pull/1777
+
+Backport PR #1776: [pre-commit.ci] pre-commit autoupdate
+
+## #1742: Backport PR #1741 on branch 0.18.x (Fix unused param)
+**PR:** #1742 | **Last activity:** 2026-12-15T00:06:25Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2022-10-15 | **URL:** https://github.com/scverse/scvi-tools/pull/1742
+
+Backport PR #1741: Fix unused param
+
+## #1739: Backport PR #1737 on branch 0.18.x (Fix `n_proteins` usage in MULTIVI)
+**PR:** #1739 | **Last activity:** 2026-12-15T00:06:14Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2022-10-15 | **URL:** https://github.com/scverse/scvi-tools/pull/1739
+
+Backport PR #1737: Fix `n_proteins` usage in MULTIVI
+
+## #1703: Backport PR #1702 on branch 0.17.x (Quick fix in poisson sample() function for vae)
+**PR:** #1703 | **Last activity:** 2026-12-15T00:06:04Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2022-09-20 | **URL:** https://github.com/scverse/scvi-tools/pull/1703
+
+Backport PR #1702: Quick fix in poisson sample() function for vae
+
+## #1701: Backport PR #1700 on branch 0.17.x (fix jax state, bug in .pop)
+**PR:** #1701 | **Last activity:** 2026-12-15T00:05:54Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2022-09-20 | **URL:** https://github.com/scverse/scvi-tools/pull/1701
+
+Backport PR #1700: fix jax state, bug in .pop
+
+## #1704: Backport PR #1694 on branch 0.17.x (Add release notes for v0.17.4, bump version.)
+**PR:** #1704 | **Last activity:** 2026-12-15T00:05:44Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2022-09-20 | **URL:** https://github.com/scverse/scvi-tools/pull/1704
+
+Backport PR #1694: Add release notes for v0.17.4, bump version.
+
+## #1698: Backport PR #1692 on branch 0.17.x (bugfix old torch trying to use m1 gpu)
+**PR:** #1698 | **Last activity:** 2026-12-15T00:05:34Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2022-09-20 | **URL:** https://github.com/scverse/scvi-tools/pull/1698
+
+Backport PR #1692: bugfix old torch trying to use m1 gpu
+
+## #1687: Backport PR #1686 on branch 0.17.x (Max epochs must be int)
+**PR:** #1687 | **Last activity:** 2026-12-15T00:05:33Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2022-09-16 | **URL:** https://github.com/scverse/scvi-tools/pull/1687
+
+Backport PR #1686: Max epochs must be int
+
+## #1679: Backport PR #1678 on branch 0.17.x (Doc touchups: linkcode, hoverxref, grid)
+**PR:** #1679 | **Last activity:** 2026-12-15T00:05:14Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2022-09-14 | **URL:** https://github.com/scverse/scvi-tools/pull/1679
+
+Backport PR #1678: Doc touchups: linkcode, hoverxref, grid
+
+## #1675: Backport PR #1674 on branch 0.17.x (fix cell2location notebook)
+**PR:** #1675 | **Last activity:** 2026-12-15T00:05:04Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2022-09-14 | **URL:** https://github.com/scverse/scvi-tools/pull/1675
+
+Backport PR #1674: fix cell2location notebook
+
+## #1676: Backport PR #1671 on branch 0.17.x (change to super().__init__())
+**PR:** #1676 | **Last activity:** 2026-12-15T00:04:54Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2022-09-14 | **URL:** https://github.com/scverse/scvi-tools/pull/1676
+
+Backport PR #1671: change to super().__init__()
+
+## #1668: Backport PR #1667 on branch 0.17.x (Update publication links)
+**PR:** #1668 | **Last activity:** 2026-12-15T00:04:44Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2022-09-12 | **URL:** https://github.com/scverse/scvi-tools/pull/1668
+
+Backport PR #1667: Update publication links
+
+## #1699: Backport PR #1665 on branch 0.17.x (Adapt flax to use any mutable states used by a model generically)
+**PR:** #1699 | **Last activity:** 2026-12-15T00:04:34Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2022-09-20 | **URL:** https://github.com/scverse/scvi-tools/pull/1699
+
+Backport PR #1665: Adapt flax to use any mutable states used by a model generically
+
+## #1666: Backport PR #1660 on branch 0.17.x (Fix typo in the logic for throwing exception in the VAE module)
+**PR:** #1666 | **Last activity:** 2026-12-15T00:04:24Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2022-09-12 | **URL:** https://github.com/scverse/scvi-tools/pull/1666
+
+Backport PR #1660: Fix typo in the logic for throwing exception in the VAE module
+
+## #1658: Backport PR #1657 on branch 0.17.x (Use updated tutorials and fix gallery page, bump version for release)
+**PR:** #1658 | **Last activity:** 2026-12-15T00:04:14Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2022-08-26 | **URL:** https://github.com/scverse/scvi-tools/pull/1658
+
+Backport PR #1657: Use updated tutorials and fix gallery page, bump version for release
+
+## #1656: Backport PR #1655 on branch 0.17.x (Update 0.17.2 rel notes)
+**PR:** #1656 | **Last activity:** 2026-12-15T00:04:04Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2022-08-25 | **URL:** https://github.com/scverse/scvi-tools/pull/1656
+
+Backport PR #1655: Update 0.17.2 rel notes
+
+## #1651: Backport PR #1650 on branch 0.17.x (Add 0.17.2 release notes + fix missing 0.17.1)
+**PR:** #1651 | **Last activity:** 2026-12-15T00:03:55Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2022-08-23 | **URL:** https://github.com/scverse/scvi-tools/pull/1651
+
+Backport PR #1650: Add 0.17.2 release notes + fix missing 0.17.1
+
+## #1653: Backport PR #1649 on branch 0.17.x (Fix `encode`/`decode` calls in JVAE by replacing them with `inference`/`generative` calls)
+**PR:** #1653 | **Last activity:** 2026-12-15T00:03:44Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2022-08-23 | **URL:** https://github.com/scverse/scvi-tools/pull/1653
+
+Backport PR #1649: Fix `encode`/`decode` calls in JVAE by replacing them with `inference`/`generative` calls
+
+## #1647: Backport PR #1645 on branch 0.17.x (Remove poetry lock, use newer build system)
+**PR:** #1647 | **Last activity:** 2026-12-15T00:03:34Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2022-08-22 | **URL:** https://github.com/scverse/scvi-tools/pull/1647
+
+Backport PR #1645: Remove poetry lock, use newer build system
+
+## #1643: Backport PR #1639 on branch 0.17.x (Fix toalvi `max_epochs`)
+**PR:** #1643 | **Last activity:** 2026-12-15T00:03:24Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2022-08-19 | **URL:** https://github.com/scverse/scvi-tools/pull/1643
+
+Backport PR #1639: Fix toalvi `max_epochs`
+
+## #1642: Backport PR #1637 on branch 0.17.x (Update doctrings for continuous and categorical covariate docstrings)
+**PR:** #1642 | **Last activity:** 2026-12-15T00:03:15Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2022-08-19 | **URL:** https://github.com/scverse/scvi-tools/pull/1642
+
+Backport PR #1637: Update doctrings for continuous and categorical covariate docstrings
+
+## #1648: Backport PR #1636 on branch 0.17.x (fix pyro global step tracking)
+**PR:** #1648 | **Last activity:** 2026-12-15T00:03:04Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2022-08-22 | **URL:** https://github.com/scverse/scvi-tools/pull/1648
+
+Backport PR #1636: fix pyro global step tracking
+
+## #1664: Backport PR #1631 on branch 0.17.x ([pre-commit.ci] pre-commit autoupdate)
+**PR:** #1664 | **Last activity:** 2026-12-15T00:02:54Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2022-09-11 | **URL:** https://github.com/scverse/scvi-tools/pull/1664
+
+Backport PR #1631: [pre-commit.ci] pre-commit autoupdate
+
+## #1635: Backport PR #1629 on branch 0.17.x (Cellassign fixes for additional covariates)
+**PR:** #1635 | **Last activity:** 2026-12-15T00:02:44Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2022-08-10 | **URL:** https://github.com/scverse/scvi-tools/pull/1635
+
+Backport PR #1629: Cellassign fixes for additional covariates
+
+## #1626: Backport PR #1625 on branch 0.17.x ([pre-commit.ci] pre-commit autoupdate)
+**PR:** #1626 | **Last activity:** 2026-12-15T00:02:34Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2022-08-01 | **URL:** https://github.com/scverse/scvi-tools/pull/1626
+
+Backport PR #1625: [pre-commit.ci] pre-commit autoupdate
+
+## #1624: Backport PR #1623 on branch 0.17.x (Flake8 fixes)
+**PR:** #1624 | **Last activity:** 2026-12-15T00:02:24Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2022-07-31 | **URL:** https://github.com/scverse/scvi-tools/pull/1624
+
+Backport PR #1623: Flake8 fixes
+
+## #1681: Backport PR #1622 on branch 0.17.x (Update to PyTorch Lightning 1.7)
+**PR:** #1681 | **Last activity:** 2026-12-15T00:02:15Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2022-09-15 | **URL:** https://github.com/scverse/scvi-tools/pull/1681
+
+Backport PR #1622: Update to PyTorch Lightning 1.7
+
+## #1680: Backport PR #1618 on branch 0.17.x (Likelihood params bugfix)
+**PR:** #1680 | **Last activity:** 2026-12-15T00:02:04Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2022-09-15 | **URL:** https://github.com/scverse/scvi-tools/pull/1680
+
+Backport PR #1618: Likelihood params bugfix
+
+## #1630: Backport PR #1615 on branch 0.17.x (Remove unused instance vars in JaxModuleWrapper)
+**PR:** #1630 | **Last activity:** 2026-12-15T00:01:54Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2022-08-08 | **URL:** https://github.com/scverse/scvi-tools/pull/1630
+
+Backport PR #1615: Remove unused instance vars in JaxModuleWrapper
+
+## #1617: Backport PR #1612 on branch 0.17.x (Add a static method on the BaseModelClass to return the AnnDataManger's full registry )
+**PR:** #1617 | **Last activity:** 2026-12-15T00:01:44Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2022-07-27 | **URL:** https://github.com/scverse/scvi-tools/pull/1617
+
+Backport PR #1612: Add a static method on the BaseModelClass to return the AnnDataManger's full registry
+
+## #1606: Backport PR #1605 on branch 0.17.x (Update test.yml for 0.17.x github actions)
+**PR:** #1606 | **Last activity:** 2026-12-15T00:01:34Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2022-07-15 | **URL:** https://github.com/scverse/scvi-tools/pull/1606
+
+Backport PR #1605: Update test.yml for 0.17.x github actions
+
+## #1602: Backport PR #1601 on branch 0.17.x (0.17.1 staging)
+**PR:** #1602 | **Last activity:** 2026-12-15T00:01:24Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2022-07-14 | **URL:** https://github.com/scverse/scvi-tools/pull/1602
+
+Backport PR #1601: 0.17.1 staging
+
+## #1604: Backport PR #1580 on branch 0.17.x ([Jax] Remove is_training from JaxVAE constructor)
+**PR:** #1604 | **Last activity:** 2026-12-15T00:01:14Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2022-07-14 | **URL:** https://github.com/scverse/scvi-tools/pull/1604
+
+Backport PR #1580: [Jax] Remove is_training from JaxVAE constructor
+
+## #1567: Backport PR #1566 on branch 0.16.x (Fix `kl_weight` bug in `AdversarialTrainingPlan` and update release notes for 0.16.4)
+**PR:** #1567 | **Last activity:** 2026-12-15T00:01:05Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2022-06-14 | **URL:** https://github.com/scverse/scvi-tools/pull/1567
+
+Backport PR #1566: Fix `kl_weight` bug in `AdversarialTrainingPlan` and update release notes for 0.16.4
+
+## #1558: Backport PR #1557 on branch 0.16.x (Prep 0.16.3 release)
+**PR:** #1558 | **Last activity:** 2026-12-15T00:00:54Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2022-06-04 | **URL:** https://github.com/scverse/scvi-tools/pull/1558
+
+Backport PR #1557: Prep 0.16.3 release
+
+## #1524: Backport PR #1523 on branch 0.16.x (add rel note to index)
+**PR:** #1524 | **Last activity:** 2026-12-15T00:00:53Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2022-04-22 | **URL:** https://github.com/scverse/scvi-tools/pull/1524
+
+Backport PR #1523: add rel note to index
+
+## #1538: Backport PR #1537 on branch 0.16.x (0.16.2 release staging)
+**PR:** #1538 | **Last activity:** 2026-12-15T00:00:44Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2022-05-10 | **URL:** https://github.com/scverse/scvi-tools/pull/1538
+
+Backport PR #1537: 0.16.2 release staging
+
+## #1536: Backport PR #1535 on branch 0.16.x (Create release.yml github action)
+**PR:** #1536 | **Last activity:** 2026-12-15T00:00:34Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2022-05-10 | **URL:** https://github.com/scverse/scvi-tools/pull/1536
+
+Backport PR #1535: Create release.yml github action
+
+## #1534: Backport PR #1532 on branch 0.16.x (Fix `loss_kwargs` in `AdversarialTrainingPlan`)
+**PR:** #1534 | **Last activity:** 2026-12-15T00:00:24Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2022-05-10 | **URL:** https://github.com/scverse/scvi-tools/pull/1534
+
+Backport PR #1532: Fix `loss_kwargs` in `AdversarialTrainingPlan`
+
+## #1533: Backport PR #1527 on branch 0.16.x (Fix error when no backup URL provided)
+**PR:** #1533 | **Last activity:** 2026-12-15T00:00:14Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2022-05-10 | **URL:** https://github.com/scverse/scvi-tools/pull/1533
+
+Backport PR #1527: Fix error when no backup URL provided
+
+## #1522: Backport PR #1520 on branch 0.16.x (0.16.1 release staging)
+**PR:** #1522 | **Last activity:** 2026-12-14T23:59:54Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2022-04-22 | **URL:** https://github.com/scverse/scvi-tools/pull/1522
+
+Backport PR #1520: 0.16.1 release staging
+
+## #1521: Backport PR #1519 on branch 0.16.x (scanvi scarches fixes)
+**PR:** #1521 | **Last activity:** 2026-12-14T23:59:44Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2022-04-22 | **URL:** https://github.com/scverse/scvi-tools/pull/1521
+
+Backport PR #1519: scanvi scarches fixes
+
+## #1518: Backport PR #1517 on branch 0.16.x (add 0.16.x to CI)
+**PR:** #1518 | **Last activity:** 2026-12-14T23:59:35Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2022-04-22 | **URL:** https://github.com/scverse/scvi-tools/pull/1518
+
+Backport PR #1517: add 0.16.x to CI
+
+## #1516: Backport PR #1515 on branch 0.16.x (Scanvi bug fixes)
+**PR:** #1516 | **Last activity:** 2026-12-14T23:59:24Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2022-04-22 | **URL:** https://github.com/scverse/scvi-tools/pull/1516
+
+Backport PR #1515: Scanvi bug fixes
+
+## #1481: Backport PR #1479 on branch 0.15.x (Fix LDA note bugs)
+**PR:** #1481 | **Last activity:** 2026-12-14T23:59:14Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2022-03-31 | **URL:** https://github.com/scverse/scvi-tools/pull/1481
+
+Backport PR #1479: Fix LDA note bugs
+
+## #1478: Backport PR #1475 on branch 0.15.x (Fix unnecessary warnings, logger propagate)
+**PR:** #1478 | **Last activity:** 2026-12-14T23:59:04Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2022-03-30 | **URL:** https://github.com/scverse/scvi-tools/pull/1478
+
+Backport PR #1475: Fix unnecessary warnings, logger propagate
+
+## #1476: Backport PR #1473 on branch 0.15.x (pin memory False!)
+**PR:** #1476 | **Last activity:** 2026-12-14T23:58:55Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2022-03-29 | **URL:** https://github.com/scverse/scvi-tools/pull/1476
+
+Backport PR #1473: pin memory False!
+
+## #1480: Backport PR #1467 on branch 0.15.x (Add generic types file)
+**PR:** #1480 | **Last activity:** 2026-12-14T23:58:44Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2022-03-31 | **URL:** https://github.com/scverse/scvi-tools/pull/1480
+
+Backport PR #1467: Add generic types file
+
+## #1471: Backport PR #1466 on branch 0.15.x (Prep 0.15.4 release)
+**PR:** #1471 | **Last activity:** 2026-12-14T23:58:34Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2022-03-28 | **URL:** https://github.com/scverse/scvi-tools/pull/1471
+
+Backport PR #1466: Prep 0.15.4 release
+
+## #1465: Backport PR #1463 on branch 0.15.x (Peakvi ref update)
+**PR:** #1465 | **Last activity:** 2026-12-14T23:58:24Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2022-03-28 | **URL:** https://github.com/scverse/scvi-tools/pull/1465
+
+Backport PR #1463: Peakvi ref update
+
+## #1461: Backport PR #1460 on branch 0.15.x (Prep 0.15.3 release)
+**PR:** #1461 | **Last activity:** 2026-12-14T23:58:14Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2022-03-25 | **URL:** https://github.com/scverse/scvi-tools/pull/1461
+
+Backport PR #1460: Prep 0.15.3 release
+
+## #1459: Backport PR #1458 on branch 0.15.x (SCANVI bug fixes)
+**PR:** #1459 | **Last activity:** 2026-12-14T23:58:04Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 1 | **Created:** 2022-03-24 | **URL:** https://github.com/scverse/scvi-tools/pull/1459
+
+Backport PR #1458: SCANVI bug fixes
+
+**@adamgayoso:** @jjhong922 reason this fails is a new jinja release on pypi has some breaking changes in nbsphinx. We can just wait it out
+
+## #1454: Backport PR #1451 on branch 0.15.x (fix prepare query data when model trained with cuda)
+**PR:** #1454 | **Last activity:** 2026-12-14T23:57:55Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2022-03-21 | **URL:** https://github.com/scverse/scvi-tools/pull/1454
+
+Backport PR #1451: fix prepare query data when model trained with cuda
+
+## #1453: Backport PR #1448 on branch 0.15.x (nbsphinx dark mode)
+**PR:** #1453 | **Last activity:** 2026-12-14T23:57:44Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2022-03-20 | **URL:** https://github.com/scverse/scvi-tools/pull/1453
+
+Backport PR #1448: nbsphinx dark mode
+
+## #1469: Backport PR #1447 on branch 0.15.x (Scale ELBO by a scalar using poutine.scale)
+**PR:** #1469 | **Last activity:** 2026-12-14T23:57:34Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2022-03-28 | **URL:** https://github.com/scverse/scvi-tools/pull/1469
+
+Backport PR #1447: Scale ELBO by a scalar using poutine.scale
+
+## #1470: Backport PR #1446 on branch 0.15.x (Simplify changing the training plan for pyro)
+**PR:** #1470 | **Last activity:** 2026-12-14T23:57:24Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2022-03-28 | **URL:** https://github.com/scverse/scvi-tools/pull/1470
+
+Backport PR #1446: Simplify changing the training plan for pyro
+
+## #1452: Backport PR #1445 on branch 0.15.x (Remove softplus in AmortizedLDA for cell topic variance)
+**PR:** #1452 | **Last activity:** 2026-12-14T23:57:15Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2022-03-20 | **URL:** https://github.com/scverse/scvi-tools/pull/1452
+
+Backport PR #1445: Remove softplus in AmortizedLDA for cell topic variance
+
+## #1443: Backport PR #1442 on branch 0.15.x (version bump, release notes, new tutorial)
+**PR:** #1443 | **Last activity:** 2026-12-14T23:57:04Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2022-03-15 | **URL:** https://github.com/scverse/scvi-tools/pull/1443
+
+Backport PR #1442: version bump, release notes, new tutorial
+
+## #1440: Backport PR #1439 on branch 0.15.x (Error on random kwargs in setup_anndata)
+**PR:** #1440 | **Last activity:** 2026-12-14T23:56:54Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2022-03-15 | **URL:** https://github.com/scverse/scvi-tools/pull/1440
+
+Backport PR #1439: Error on random kwargs in setup_anndata
+
+## #1438: Backport PR #1437 on branch 0.15.x (Solo train fixes)
+**PR:** #1438 | **Last activity:** 2026-12-14T23:56:44Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2022-03-14 | **URL:** https://github.com/scverse/scvi-tools/pull/1438
+
+Backport PR #1437: Solo train fixes
+
+## #1441: Backport PR #1434 on branch 0.15.x (add arches query data prep)
+**PR:** #1441 | **Last activity:** 2026-12-14T23:56:34Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2022-03-15 | **URL:** https://github.com/scverse/scvi-tools/pull/1441
+
+Backport PR #1434: add arches query data prep
+
+## #1433: Backport PR #1431 on branch 0.15.x (Fix warning for old model version when using scArches)
+**PR:** #1433 | **Last activity:** 2026-12-14T23:56:30Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2022-03-14 | **URL:** https://github.com/scverse/scvi-tools/pull/1433
+
+Backport PR #1431: Fix warning for old model version when using scArches
+
+## #1435: Backport PR #1428 on branch 0.15.x (switch to myst markdown docs)
+**PR:** #1435 | **Last activity:** 2026-12-14T23:56:14Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2022-03-14 | **URL:** https://github.com/scverse/scvi-tools/pull/1435
+
+Backport PR #1428: switch to myst markdown docs
+
+## #1436: Backport PR #1427 on branch 0.15.x (remove setuptools)
+**PR:** #1436 | **Last activity:** 2026-12-14T23:56:04Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2022-03-14 | **URL:** https://github.com/scverse/scvi-tools/pull/1436
+
+Backport PR #1427: remove setuptools
+
+## #1426: Backport PR #1425 on branch 0.15.x (update tutorials)
+**PR:** #1426 | **Last activity:** 2026-12-14T23:56:04Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2022-03-11 | **URL:** https://github.com/scverse/scvi-tools/pull/1426
+
+Backport PR #1425: update tutorials
+
+## #1423: Backport PR #1421 on branch 0.15.x (version bump, prepare patch release)
+**PR:** #1423 | **Last activity:** 2026-12-14T23:55:44Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2022-03-11 | **URL:** https://github.com/scverse/scvi-tools/pull/1423
+
+Backport PR #1421: version bump, prepare patch release
+
+## #1419: Backport PR #1417 on branch 0.15.x (Use `_make_obs_column_categorical` for `CategoricalJointObsmField`)
+**PR:** #1419 | **Last activity:** 2026-12-14T23:55:34Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2022-03-10 | **URL:** https://github.com/scverse/scvi-tools/pull/1419
+
+Backport PR #1417: Use `_make_obs_column_categorical` for `CategoricalJointObsmField`
+
+## #1418: Backport PR #1416 on branch 0.15.x (Transfer when copy detected)
+**PR:** #1418 | **Last activity:** 2026-12-14T23:55:24Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2022-03-10 | **URL:** https://github.com/scverse/scvi-tools/pull/1418
+
+Backport PR #1416: Transfer when copy detected
+
+## #1414: Backport PR #1413 on branch 0.15.x (fix masks for totalvi normalized expression)
+**PR:** #1414 | **Last activity:** 2026-12-14T23:55:22Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2022-03-09 | **URL:** https://github.com/scverse/scvi-tools/pull/1414
+
+Backport PR #1413: fix masks for totalvi normalized expression
+
+## #1420: Backport PR #1415 on branch 0.15.x (autoclass template, document shared attrs in `BaseModel`)
+**PR:** #1420 | **Last activity:** 2026-12-14T23:55:14Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2022-03-10 | **URL:** https://github.com/scverse/scvi-tools/pull/1420
+
+Backport PR #1415: autoclass template, document shared attrs in `BaseModel`
+
+## #1412: Backport PR #1411 on branch 0.15.x (solo setup anndata doesn't use count data)
+**PR:** #1412 | **Last activity:** 2026-12-14T23:54:54Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2022-03-09 | **URL:** https://github.com/scverse/scvi-tools/pull/1412
+
+Backport PR #1411: solo setup anndata doesn't use count data
+
+## #1424: Backport PR #1406 on branch 0.15.x (Implement and use `JaxBaseModuleClass`, add simple validation loop)
+**PR:** #1424 | **Last activity:** 2026-12-14T23:54:44Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2022-03-11 | **URL:** https://github.com/scverse/scvi-tools/pull/1424
+
+Backport PR #1406: Implement and use `JaxBaseModuleClass`, add simple validation loop
+
+## #1405: Backport PR #1403 on branch 0.15.x (create setup and remove @nn.compact)
+**PR:** #1405 | **Last activity:** 2026-12-14T23:54:34Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2022-03-07 | **URL:** https://github.com/scverse/scvi-tools/pull/1405
+
+Backport PR #1403: create setup and remove @nn.compact
+
+## #1401: Backport PR #1400 on branch 0.15.x (Mention ecosystem in tutorials page)
+**PR:** #1401 | **Last activity:** 2026-12-14T23:54:24Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2022-03-03 | **URL:** https://github.com/scverse/scvi-tools/pull/1401
+
+Backport PR #1400: Mention ecosystem in tutorials page
+
+## #1398: Backport PR #1396 on branch 0.15.x (Org update links)
+**PR:** #1398 | **Last activity:** 2026-12-14T23:54:14Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2022-03-02 | **URL:** https://github.com/scverse/scvi-tools/pull/1398
+
+Backport PR #1396: Org update links
+
+## #1397: Backport PR #1395 on branch 0.15.x (DO NOT MERGE: Test PR after Org move)
+**PR:** #1397 | **Last activity:** 2026-12-14T23:54:04Z
+**State:** closed | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2022-03-02 | **URL:** https://github.com/scverse/scvi-tools/pull/1397
+
+Backport PR #1395: DO NOT MERGE: Test PR after Org move
+
+## #1394: Backport PR #1393 on branch 0.15.x (Remove `labels_key` from MultiVI)
+**PR:** #1394 | **Last activity:** 2026-12-14T23:53:54Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2022-03-02 | **URL:** https://github.com/scverse/scvi-tools/pull/1394
+
+Backport PR #1393: Remove `labels_key` from MultiVI
+
+## #1399: Backport PR #1386 on branch 0.15.x (scvi-tools NB parameterization for numpyro)
+**PR:** #1399 | **Last activity:** 2026-12-14T23:53:48Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2022-03-02 | **URL:** https://github.com/scverse/scvi-tools/pull/1399
+
+Backport PR #1386: scvi-tools NB parameterization for numpyro
+
+## #1391: Backport PR #1390 on branch 0.15.x (stage release notes for patch)
+**PR:** #1391 | **Last activity:** 2026-12-14T23:53:44Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2022-03-01 | **URL:** https://github.com/scverse/scvi-tools/pull/1391
+
+Backport PR #1390: stage release notes for patch
+
+## #1404: Backport PR #1385 on branch 0.15.x (JAXSCVI multi particles)
+**PR:** #1404 | **Last activity:** 2026-12-14T23:53:24Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2022-03-07 | **URL:** https://github.com/scverse/scvi-tools/pull/1404
+
+Backport PR #1385: JAXSCVI multi particles
+
+## #1337: Backport PR #1336 on branch 0.14.x (Release notes and version bump for 0.14.6)
+**PR:** #1337 | **Last activity:** 2026-12-14T23:53:14Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2022-02-06 | **URL:** https://github.com/scverse/scvi-tools/pull/1337
+
+Backport PR #1336: Release notes and version bump for 0.14.6
+
+## #1329: Backport PR #1328 on branch 0.14.x (update conda installation)
+**PR:** #1329 | **Last activity:** 2026-12-14T23:53:04Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2022-02-03 | **URL:** https://github.com/scverse/scvi-tools/pull/1329
+
+Backport PR #1328: update conda installation
+
+## #1300: Backport PR #1296 on branch 0.14.x (Add release note 0.14.5 to the index so it shows up on the site)
+**PR:** #1300 | **Last activity:** 2026-12-14T23:53:02Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2022-01-07 | **URL:** https://github.com/scverse/scvi-tools/pull/1300
+
+Backport PR #1296: Add release note 0.14.5 to the index so it shows up on the site
+
+## #1326: Backport PR #1311 on branch 0.14.x (Refresh readme, move tasks image into docs)
+**PR:** #1326 | **Last activity:** 2026-12-14T23:52:54Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2022-02-02 | **URL:** https://github.com/scverse/scvi-tools/pull/1326
+
+Backport PR #1311: Refresh readme, move tasks image into docs
+
+## #1318: Backport PR #1311 on branch 0.14.x (Refresh readme, move tasks image into docs)
+**PR:** #1318 | **Last activity:** 2026-12-14T23:52:54Z
+**State:** closed | **Author:** @meeseeksmachine | **Comments:** 1 | **Created:** 2022-01-31 | **URL:** https://github.com/scverse/scvi-tools/pull/1318
+
+Backport PR #1311: Refresh readme, move tasks image into docs
+
+**@adamgayoso:** This one is waiting on the backport of #1317
+
+## #1316: Backport PR #1311 on branch 0.14.x (Refresh readme, move tasks image into docs)
+**PR:** #1316 | **Last activity:** 2026-12-14T23:52:54Z
+**State:** closed | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2022-01-31 | **URL:** https://github.com/scverse/scvi-tools/pull/1316
+
+Backport PR #1311: Refresh readme, move tasks image into docs
+
+## #1335: Backport PR #1309 on branch 0.14.x (temp pin setuptools so package can install)
+**PR:** #1335 | **Last activity:** 2026-12-14T23:52:44Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2022-02-06 | **URL:** https://github.com/scverse/scvi-tools/pull/1335
+
+Backport PR #1309: temp pin setuptools so package can install
+
+## #1287: Backport PR #1284 on branch 0.14.x (Copy the scvi state dict during `SCANVI` initialization to prevent it from being overwritten within `scvi_model`)
+**PR:** #1287 | **Last activity:** 2026-12-14T23:52:25Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2021-12-03 | **URL:** https://github.com/scverse/scvi-tools/pull/1287
+
+Backport PR #1284: Copy the scvi state dict during `SCANVI` initialization to prevent it from being overwritten within `scvi_model`
+
+## #1289: Backport PR #1282 on branch 0.14.x (Fix bug in overriding missing protein handling in totalVI)
+**PR:** #1289 | **Last activity:** 2026-12-14T23:52:14Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2021-12-12 | **URL:** https://github.com/scverse/scvi-tools/pull/1289
+
+Backport PR #1282: Fix bug in overriding missing protein handling in totalVI
+
+## #1275: Backport PR #1274 on branch 0.14.x (Update tutorials for 0.14.5, prepare release)
+**PR:** #1275 | **Last activity:** 2026-12-14T23:52:05Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2021-11-22 | **URL:** https://github.com/scverse/scvi-tools/pull/1275
+
+Backport PR #1274: Update tutorials for 0.14.5, prepare release
+
+## #1270: Backport PR #1269 on branch 0.14.x (Min kl weight only for pyro)
+**PR:** #1270 | **Last activity:** 2026-12-14T23:51:54Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2021-11-19 | **URL:** https://github.com/scverse/scvi-tools/pull/1270
+
+Backport PR #1269: Min kl weight only for pyro
+
+## #1271: Backport PR #1267 on branch 0.14.x (Support for pyro messenger guide in posterior sampling)
+**PR:** #1271 | **Last activity:** 2026-12-14T23:51:44Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2021-11-22 | **URL:** https://github.com/scverse/scvi-tools/pull/1271
+
+Backport PR #1267: Support for pyro messenger guide in posterior sampling
+
+## #1264: Backport PR #1263 on branch 0.14.x (release notes)
+**PR:** #1264 | **Last activity:** 2026-12-14T23:51:42Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2021-11-16 | **URL:** https://github.com/scverse/scvi-tools/pull/1264
+
+Backport PR #1263: release notes
+
+## #1266: Backport PR #1265 on branch 0.14.x (bump version)
+**PR:** #1266 | **Last activity:** 2026-12-14T23:51:34Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2021-11-16 | **URL:** https://github.com/scverse/scvi-tools/pull/1266
+
+Backport PR #1265: bump version
+
+## #1260: Backport PR #1259 on branch 0.14.x ([pre-commit.ci] pre-commit autoupdate)
+**PR:** #1260 | **Last activity:** 2026-12-14T23:51:14Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2021-11-15 | **URL:** https://github.com/scverse/scvi-tools/pull/1260
+
+Backport PR #1259: [pre-commit.ci] pre-commit autoupdate
+
+## #1262: Backport PR #1257 on branch 0.14.x (update model user guide tutorial)
+**PR:** #1262 | **Last activity:** 2026-12-14T23:51:08Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2021-11-16 | **URL:** https://github.com/scverse/scvi-tools/pull/1262
+
+Backport PR #1257: update model user guide tutorial
+
+## #1258: Backport PR #1255 on branch 0.14.x (fix pyro load history)
+**PR:** #1258 | **Last activity:** 2026-12-14T23:50:59Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2021-11-15 | **URL:** https://github.com/scverse/scvi-tools/pull/1258
+
+Backport PR #1255: fix pyro load history
+
+## #1254: Backport PR #1246 on branch 0.14.x ([pre-commit.ci] pre-commit autoupdate)
+**PR:** #1254 | **Last activity:** 2026-12-14T23:50:47Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2021-11-15 | **URL:** https://github.com/scverse/scvi-tools/pull/1254
+
+Backport PR #1246: [pre-commit.ci] pre-commit autoupdate
+
+## #1256: Backport PR #1253 on branch 0.14.x (fix load example)
+**PR:** #1256 | **Last activity:** 2026-12-14T23:50:45Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2021-11-15 | **URL:** https://github.com/scverse/scvi-tools/pull/1256
+
+Backport PR #1253: fix load example
+
+## #1252: Backport PR #1251 on branch 0.14.x (Add override option for totalvi missing protein inference)
+**PR:** #1252 | **Last activity:** 2026-12-14T23:50:35Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2021-11-15 | **URL:** https://github.com/scverse/scvi-tools/pull/1252
+
+Backport PR #1251: Add override option for totalvi missing protein inference
+
+## #1233: Backport PR #1232 on branch 0.14.x (0.14.2 staging)
+**PR:** #1233 | **Last activity:** 2026-12-14T23:50:27Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2021-10-18 | **URL:** https://github.com/scverse/scvi-tools/pull/1233
+
+Backport PR #1232: 0.14.2 staging
+
+## #1244: Backport PR #1242 on branch 0.14.x (Check if function based pyro module for `use_kl_weight`)
+**PR:** #1244 | **Last activity:** 2026-12-14T23:50:18Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2021-10-28 | **URL:** https://github.com/scverse/scvi-tools/pull/1244
+
+Backport PR #1242: Check if function based pyro module for `use_kl_weight`
+
+## #1261: Backport PR #1231 on branch 0.14.x (Add the codebase overview schematic to docs)
+**PR:** #1261 | **Last activity:** 2026-12-14T23:49:54Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2021-11-15 | **URL:** https://github.com/scverse/scvi-tools/pull/1261
+
+Backport PR #1231: Add the codebase overview schematic to docs
+
+## #1229: Backport PR #1228 on branch 0.14.x (Bug fix: Stereoscope sc model loss)
+**PR:** #1229 | **Last activity:** 2026-12-14T23:49:44Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2021-10-15 | **URL:** https://github.com/scverse/scvi-tools/pull/1229
+
+Backport PR #1228: Bug fix: Stereoscope sc model loss
+
+## #1224: Backport PR #1223 on branch 0.14.x (Fix contributing docs)
+**PR:** #1224 | **Last activity:** 2026-12-14T23:49:34Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2021-10-12 | **URL:** https://github.com/scverse/scvi-tools/pull/1224
+
+Backport PR #1223: Fix contributing docs
+
+## #1222: Backport PR #1221 on branch 0.14.x (Bump version to 0.14.1 and minor tweaks to release notes)
+**PR:** #1222 | **Last activity:** 2026-12-14T23:49:24Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2021-10-12 | **URL:** https://github.com/scverse/scvi-tools/pull/1222
+
+Backport PR #1221: Bump version to 0.14.1 and minor tweaks to release notes
+
+## #1219: Backport PR #1218 on branch 0.14.x (Update release notes for v0.14.1)
+**PR:** #1219 | **Last activity:** 2026-12-14T23:49:14Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2021-10-12 | **URL:** https://github.com/scverse/scvi-tools/pull/1219
+
+Backport PR #1218: Update release notes for v0.14.1
+
+## #1217: Backport PR #1216 on branch 0.14.x (Remove verbose from early stopping)
+**PR:** #1217 | **Last activity:** 2026-12-14T23:49:04Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2021-10-11 | **URL:** https://github.com/scverse/scvi-tools/pull/1217
+
+Backport PR #1216: Remove verbose from early stopping
+
+## #1214: Backport PR #1213 on branch 0.14.x (Update LDA tutorial image)
+**PR:** #1214 | **Last activity:** 2026-12-14T23:48:54Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2021-10-08 | **URL:** https://github.com/scverse/scvi-tools/pull/1214
+
+Backport PR #1213: Update LDA tutorial image
+
+## #1138: Backport PR #1129 on branch 0.14.x (Update Documentation to explain how we make releases and backport patches)
+**PR:** #1138 | **Last activity:** 2026-12-14T23:48:44Z
+**State:** closed | **Author:** @meeseeksmachine | **Comments:** 1 | **Created:** 2021-09-02 | **URL:** https://github.com/scverse/scvi-tools/pull/1138
+
+Backport PR #1129: Update Documentation to explain how we make releases and backport patches
+
+**@adamgayoso:** Closing as this was opened too early, before 0.14.0 release
+
+## #1128: Backport PR #1122 on branch msdtest2 (update r notebook)
+**PR:** #1128 | **Last activity:** 2026-12-14T23:48:34Z
+**State:** closed | **Author:** @meeseeksmachine | **Comments:** 1 | **Created:** 2021-09-02 | **URL:** https://github.com/scverse/scvi-tools/pull/1128
+
+Backport PR #1122: update r notebook
+
+**@watiss:** This was just a test of MeeseeksDev. Closing.
+
+## #4157: Backport PR #4156 on branch 1.5.x (build(deps): bump the pre-commit group with 2 updates)
+**PR:** #4157 | **Last activity:** 2026-12-14T14:04:40Z
+**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-12-14 | **Labels:** dependencies, on-merge: backport to 1.5.x, pre_commit | **URL:** https://github.com/scverse/scvi-tools/pull/4157
+
+Backport PR #4156: build(deps): bump the pre-commit group with 2 updates
+
+## #4152: Fix typo in index.md
+**PR:** #4152 | **Last activity:** 2026-12-09T05:59:24Z
+**State:** merged | **Author:** @RyanVarghese14 | **Comments:** 0 | **Created:** 2026-12-09 | **Labels:** on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/4152
+
+Fixes a spelling error in `docs/user_guide/index.md`: "usign" to "using".
+
+Documentation text only; no code or behaviour change.
+
+## #4150: docs: remove destvi in R link
+**PR:** #4150 | **Last activity:** 2026-12-08T14:15:48Z
+**State:** merged | **Author:** @ori-kron-wis | **Comments:** 0 | **Created:** 2026-12-08 | **Labels:** on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/4150
+
+## #4138: perf: v1.6.x: faster, lower-memory training, inference and DE; bug fixes
+**PR:** #4138 | **Last activity:** 2026-12-08T13:22:45Z
+**State:** merged | **Author:** @ori-kron-wis | **Comments:** 0 | **Created:** 2026-12-03 | **Labels:** cuda tests, optional tests, on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/4138
+
+## #4139: fix: bug fixes and dead-code cleanup from #4138, without the performance changes
+**PR:** #4139 | **Last activity:** 2026-12-07T10:10:05Z
+**State:** merged | **Author:** @ori-kron-wis | **Comments:** 0 | **Created:** 2026-12-06 | **Labels:** autotune, cuda tests, private tests, optional tests, internet tests, on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/4139
+
+Bring the correctness fixes, deprecations and dead-code removal of the
+  performance audit branch (#4138) to main on their own, so they can be
+  reviewed and released independently of the performance rewrites.
+
+  Docs
+  - Move the "Data loading and preparation" tutorial to the top of "Common Modelling Use Cases" and drop the single-tutorial "Quick start" section (the API overview card moves along with it).
+
+  Fixed
+  - pbmc_dataset keeps var["gene_symbols"] (anndata.concat merge="same").
+  - TOTALVI.get_normalized_expression applied library_size once per transform batch.
+  - get_marginal_ll(return_mean=True) weights minibatches by their size.
+  - PosteriorPredictiveCheck: calibration_error used model1's quantiles for every model; coefficient_of_variation overwrote the stored samples.
+  - MRVI: use_vmap=False sampled/normalized distances failed; any RuntimeError was reported as OOM; string covariates failed in the design matrix; get_outlier_cell_sample_pairs failed with batch_size > n_obs; expired deprecation warning removed.
+  - METHYLVI honours transform_batch in normalized methylation, including None entries.
+  - VELOVI.get_velocity / get_directional_uncertainty failed with gene_list (clip used all genes); ContrastiveVI.get_specific_normalized_expression failed with adata=None.
+  - AUTOZI summary string was never shown; VampPrior.get_prior with several categorical covariates.
+  - AnnTorchDataset reused the previous key's data for unsupported types when dask was installed; i …
+
+## #2695: Fixes to pyro model initialisation & sampling [WIP]
+**PR:** #2695 | **Last activity:** 2026-12-06T12:28:06Z
+**State:** closed | **Author:** @vitkl | **Comments:** 9 | **Created:** 2024-04-07 | **Labels:** P1 | **URL:** https://github.com/scverse/scvi-tools/pull/2695
+
+Addresses https://github.com/scverse/scvi-tools/issues/2616
+
+Replaces https://github.com/scverse/scvi-tools/pull/1805
+
+**@vitkl:** I don't fully understand the reason for the errors - they don't happen in `test_pyro_bayesian_regression_low_level`, `test_pyro_bayesian_regression`, `test_pyro_bayesian_regression_jit` - but they happen when using `train()` directly. This approach works for cell2location.
+
+The difference maybe the timing when the plates are first used. I will look into this later.
+
+**@vitkl:** Also this code for posterior sampling is indeed ~2-3x faster but it creates samples of huge observed data matrixes (copies data n_samples times - eg 1000):
+```python
+        if isinstance(self.module.guide, poutine.messenger.Messenger):
+            # This already includes trace-replay behavior.
+            sample = self.module.guide(*args, **kwargs)
+```
+
+An alternative way to deal with this issue would be this:
+```python
+        if isinstance(self.module.guide, poutine.messenger.Messenger):
+            # This already includes trace-replay behavior.
+            sample = self.module.guide(*args, **kwargs)
+            # include and exclude requested sites
+            sample = {k: v for k, v in sample.items() if k in return_sites}
+            sample = {k: v for k, v in sample.ite …
+
+**@martinkim0:** @vitkl hey sorry for the delay, I'm planning on taking a look at this tomorrow!
+
+**@martinkim0:** This is actually my first time at taking a look at some of our Pyro code - I hadn't really interacted with it before. So I don't really understand the reason why some things are done, _e.g._, the warmup callbacks. I definitely need to take a deep dive into all of this.
+
+However, it looks like both `PyroJitGuideWarmup` and `PyroModelGuideWarmup` are just passing in a single minibatch through the guide prior to the training loop, so I like the idea of having a method like `setup_pyro_model` that does this. I think this makes more sense in the training plan though, using one of the Lightning hooks such as `on_train_start`. And there's definitely something weird going on with tensors on different devices, and I think using one of the Lightning hooks would solve this since their backend will …
+
+**@vitkl:** Just a brief reply. Happy to have a zoom call about pyro.
+
+Pyro automatic variational distribution (Guide) doesn’t have any parameters until you do a first pass through the model and guide. When moving my code to multi-GPU training I found that this needs to be done in setup step of the Lightning workflow - otherwise parameters created on GPU don’t get moved between devices correctly - so it’s it would not in on_train_start. However, in the latest version the setup step also doesn’t work - as reported in the original issue. Moving the code to this function and calling it before using any Lightning workflow steps seems to solve the problem for cell2location and my other project.
+
+Actually the reason for the errors might be resolved if you call both the model and guide with one batch (it’s p …
+
+**@canergen on `scvi/model/base/_pyromixin.py`:** Better to do next(iter(dataloader)) to get a single batch. I think still having the class makes sense. Within this class, there can be a manual_start function.
+
+**@canergen on `scvi/model/base/_pyromixin.py`:** Why do those two classes exist in the first place?
+
+**@canergen:** Please split into two PRs. One for the warmup changes and one for the inference changes. This makes it easier to follow changes.
+
+**@ori-kron-wis:** close https://github.com/scverse/scvi-tools/issues/2616
+
+## #3824: feat: First draft of scPoli
+**PR:** #3824 | **Last activity:** 2026-12-05T12:46:13Z
+**State:** open | **Author:** @canergen | **Comments:** 0 | **Created:** 2026-05-23 | **Labels:** on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/3824
+
+Draft of scPoli. Review with care.
+
+## #4136: perf: several performance updates
+**PR:** #4136 | **Last activity:** 2026-12-03T14:43:04Z
+**State:** closed | **Author:** @ori-kron-wis | **Comments:** 0 | **Created:** 2026-12-01 | **Labels:** cuda tests, optional tests, on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/4136
+
+## #4137: fix: scvix exclude unlabeled cells from classification loss and mog_celltype prior
+**PR:** #4137 | **Last activity:** 2026-12-03T06:48:29Z
+**State:** open | **Author:** @SuleimanovShakir | **Comments:** 0 | **Created:** 2026-12-02 | **URL:** https://github.com/scverse/scvi-tools/pull/4137
+
+Unlabeled cells have label code `n_labels - 1` (`LabelsWithUnlabeledObsField` puts the unlabeled category last), but SCVIX treats them as a labeled class in two places:
+
+1. **Classification loss** (`VAEX.loss`): `mask = y != self.n_labels` is always True. Also, `y` is `(B, 1)` and the per-cell loss is `(B,)`, so `masked_select` broadcasts to `(B, B)` and the mean runs over all cells either way. As a result, "unlabeled" is trained as an extra cell type.
+2. **`prior="mog_celltype"`**: `MogPrior(n_components=n_labels)` creates a component for the unlabeled category, and `get_prior` biases unlabeled cells towards it.
+
+Changes:
+- `VAEX.loss`: cross-entropy on labeled cells only; zero for a minibatch without labeled cells.
+- `mog_celltype`: `n_components=n_labels - 1`; `MogPrior.get_prior` gives no cell-type bias to labels without a component (no change for labeled cells).
+- Two regression tests with unlabeled cells in the data; both fail on the current code. The existing tests did not catch this because `synthetic_iid` has no unlabeled cells.
+
+## #4079: ci: install CPU-only torch on GitHub-hosted Ubuntu test runners
+**PR:** #4079 | **Last activity:** 2026-11-29T07:37:37Z
+**State:** closed | **Author:** @ori-kron-wis | **Comments:** 0 | **Created:** 2026-10-26 | **Labels:** on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/4079
 
 ## #4124: fix(vivs): get_hier_importance works without fastcluster
 **PR:** #4124 | **Last activity:** 2026-11-26T22:13:57Z
@@ -67,12 +5020,6 @@ This approach is a more robust version of the min_max scaling, where a fraction 
 
 **@NavidadK:** Done, I disabled the test workflow in my fork.
 
-## #4123: Backport PR #4122 on branch 1.5.x (  fix(hub): load scvi.external models from the hub)
-**PR:** #4123 | **Last activity:** 2026-11-26T14:44:49Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-11-26 | **Labels:** on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/4123
-
-Backport PR #4122:   fix(hub): load scvi.external models from the hub
-
 ## #4122: fix(hub): load scvi.external models from the hub
 **PR:** #4122 | **Last activity:** 2026-11-26T14:30:07Z
 **State:** merged | **Author:** @ori-kron-wis | **Comments:** 0 | **Created:** 2026-11-26 | **Labels:** private tests, on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/4122
@@ -87,79 +5034,23 @@ HubModel.model failed for models in scvi.external, such as the
   - add test_hub_model_load_external_model
   - update CHANGELOG
 
-## #4121: Backport PR #4033 on branch 1.5.x (fix(totalvi): apply protein capture efficiency in posterior predictive samples)
-**PR:** #4121 | **Last activity:** 2026-11-23T20:27:49Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-11-23 | **Labels:** on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/4121
-
-Backport PR #4033: fix(totalvi): apply protein capture efficiency in posterior predictive samples
-
 ## #4033: fix(totalvi): apply protein capture efficiency in posterior predictive samples
 **PR:** #4033 | **Last activity:** 2026-11-23T20:03:18Z
 **State:** merged | **Author:** @ori-kron-wis | **Comments:** 0 | **Created:** 2026-09-23 | **Labels:** on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/4033
 
 close https://github.com/scverse/scvi-tools/issues/4022
 
-## #4120: Backport PR #4115 on branch 1.5.x (Adding quantile-based minmax scaling to cytovi.scale)
-**PR:** #4120 | **Last activity:** 2026-11-23T15:27:59Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 1 | **Created:** 2026-11-23 | **Labels:** on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/4120
-
-Backport PR #4115: Adding quantile-based minmax scaling to cytovi.scale
-
-**@florianingelfinger:** Thanks @ori-kron-wis and @NavidadK!
-
-## #4119: Backport PR #4116 on branch 1.5.x (build(deps): bump peter-evans/create-pull-request from 8.1.2 to 8.1.3 in the actions-deps group)
-**PR:** #4119 | **Last activity:** 2026-11-23T14:17:19Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-11-23 | **Labels:** dependencies, on-merge: backport to 1.5.x, github_actions | **URL:** https://github.com/scverse/scvi-tools/pull/4119
-
-Backport PR #4116: build(deps): bump peter-evans/create-pull-request from 8.1.2 to 8.1.3 in the actions-deps group
-
-## #4118: Backport PR #4117 on branch 1.5.x (build(deps): bump the pre-commit group with 2 updates)
-**PR:** #4118 | **Last activity:** 2026-11-23T14:14:54Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-11-23 | **Labels:** dependencies, on-merge: backport to 1.5.x, pre_commit | **URL:** https://github.com/scverse/scvi-tools/pull/4118
-
-Backport PR #4117: build(deps): bump the pre-commit group with 2 updates
-
 ## #3827: feat: scvix reformat
 **PR:** #3827 | **Last activity:** 2026-11-19T13:16:44Z
 **State:** open | **Author:** @ori-kron-wis | **Comments:** 0 | **Created:** 2026-05-28 | **Labels:** on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/3827
-
-## #4114: Backport PR #4113 on branch 1.5.x (docs: add citing section and missing core references)
-**PR:** #4114 | **Last activity:** 2026-11-17T14:34:22Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-11-17 | **Labels:** on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/4114
-
-Backport PR #4113: docs: add citing section and missing core references
 
 ## #4113: docs: add citing section and missing core references
 **PR:** #4113 | **Last activity:** 2026-11-17T14:23:29Z
 **State:** merged | **Author:** @ori-kron-wis | **Comments:** 0 | **Created:** 2026-11-17 | **Labels:** on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/4113
 
-## #4111: Backport PR #4110 on branch 1.5.x (build(deps): bump peter-evans/create-pull-request from 8.1.1 to 8.1.2 in the actions-deps group)
-**PR:** #4111 | **Last activity:** 2026-11-16T15:08:47Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-11-16 | **Labels:** dependencies, on-merge: backport to 1.5.x, github_actions | **URL:** https://github.com/scverse/scvi-tools/pull/4111
-
-Backport PR #4110: build(deps): bump peter-evans/create-pull-request from 8.1.1 to 8.1.2 in the actions-deps group
-
-## #4112: Backport PR #4109 on branch 1.5.x (build(deps): bump https://github.com/biomejs/pre-commit from v2.6.5 to 2.6.6 in the pre-commit group)
-**PR:** #4112 | **Last activity:** 2026-11-16T15:08:23Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-11-16 | **Labels:** dependencies, on-merge: backport to 1.5.x, pre_commit | **URL:** https://github.com/scverse/scvi-tools/pull/4112
-
-Backport PR #4109: build(deps): bump https://github.com/biomejs/pre-commit from v2.6.5 to 2.6.6 in the pre-commit group
-
 ## #4108: docs: Updated scanpy link in scar
 **PR:** #4108 | **Last activity:** 2026-11-15T13:30:51Z
 **State:** merged | **Author:** @ori-kron-wis | **Comments:** 0 | **Created:** 2026-11-15 | **Labels:** Still Needs Manual Backport, on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/4108
-
-## #4107: Backport PR #4104 on branch 1.5.x (build(deps): bump docker/login-action from 4.7.0 to 4.8.0 in the actions-deps group)
-**PR:** #4107 | **Last activity:** 2026-11-15T12:44:54Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-11-15 | **Labels:** dependencies, on-merge: backport to 1.5.x, github_actions | **URL:** https://github.com/scverse/scvi-tools/pull/4107
-
-Backport PR #4104: build(deps): bump docker/login-action from 4.7.0 to 4.8.0 in the actions-deps group
-
-## #4106: Backport PR #4103 on branch 1.5.x (build(deps): bump https://github.com/biomejs/pre-commit from v2.6.4 to 2.6.5 in the pre-commit group across 1 directory)
-**PR:** #4106 | **Last activity:** 2026-11-15T12:42:51Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-11-15 | **Labels:** dependencies, on-merge: backport to 1.5.x, pre_commit | **URL:** https://github.com/scverse/scvi-tools/pull/4106
-
-Backport PR #4103: build(deps): bump https://github.com/biomejs/pre-commit from v2.6.4 to 2.6.5 in the pre-commit group across 1 directory
 
 ## #4101: style: switch to panache markdown formatting
 **PR:** #4101 | **Last activity:** 2026-11-15T12:36:37Z
@@ -177,30 +5068,6 @@ backports #4102 as requested: https://github.com/scverse/scvi-tools/pull/4102#is
 
 **@ori-kron-wis:** @flying-sheep, please apply the fix for 1.5.x branch manauly, and next time add the backport label to 1.5.x , as we release from release branches, and that bot help to keep them updated.
 
-## #3824: feat: First draft of scPoli
-**PR:** #3824 | **Last activity:** 2026-11-12T17:41:34Z
-**State:** open | **Author:** @canergen | **Comments:** 0 | **Created:** 2026-05-23 | **Labels:** on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/3824
-
-Draft of scPoli. Review with care.
-
-## #4100: Backport PR #4099 on branch 1.5.x ([pre-commit.ci] pre-commit autoupdate)
-**PR:** #4100 | **Last activity:** 2026-11-10T11:04:50Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-11-10 | **Labels:** on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/4100
-
-Backport PR #4099: [pre-commit.ci] pre-commit autoupdate
-
-## #4098: Backport PR #4097 on branch 1.5.x (build(deps): bump astral-sh/setup-uv from 10.3.2 to 10.3.3 in the actions-deps group)
-**PR:** #4098 | **Last activity:** 2026-11-09T13:49:41Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-11-09 | **Labels:** dependencies, on-merge: backport to 1.5.x, github_actions | **URL:** https://github.com/scverse/scvi-tools/pull/4098
-
-Backport PR #4097: build(deps): bump astral-sh/setup-uv from 10.3.2 to 10.3.3 in the actions-deps group
-
-## #4096: Backport PR #4095 on branch 1.5.x (docs: adapt to new scverse-doc feature)
-**PR:** #4096 | **Last activity:** 2026-11-05T21:13:32Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-11-05 | **Labels:** on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/4096
-
-Backport PR #4095: docs: adapt to new scverse-doc feature
-
 ## #4095: docs: adapt to new scverse-doc feature
 **PR:** #4095 | **Last activity:** 2026-11-05T21:02:25Z
 **State:** merged | **Author:** @flying-sheep | **Comments:** 0 | **Created:** 2026-11-05 | **Labels:** on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/4095
@@ -210,12 +5077,6 @@ Since scverse-doc 0.5, headers above toctrees show in the sidebar: https://githu
 Which is great, but means that one needs to place toctrees with care.
 
 This PR fixes the only case where we’re affected here. This PR’s docs should look exactly like the current `latest` but every build with `scverse-doc>=0.5` and without this PR will have the “Background” and “Use cases” user guide subpages appear under a new “Citation” sidebar entry, which isn’t ideal.
-
-## #4094: Backport PR #4091 on branch 1.5.x (docs: move to scverse-doc and adopt the shared scverse docs TOC)
-**PR:** #4094 | **Last activity:** 2026-11-03T15:02:35Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-11-03 | **Labels:** on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/4094
-
-Backport PR #4091: docs: move to scverse-doc and adopt the shared scverse docs TOC
 
 ## #4091: docs: move to scverse-doc and adopt the shared scverse docs TOC
 **PR:** #4091 | **Last activity:** 2026-11-03T14:29:28Z
@@ -250,24 +5111,6 @@ Please go ahead and thank you!
 
 **@ori-kron-wis on `docs/index.md`:** Yeah I see it now. ok.
 
-## #4093: Backport PR #4092 on branch 1.5.x ([pre-commit.ci] pre-commit autoupdate)
-**PR:** #4093 | **Last activity:** 2026-11-03T09:15:34Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-11-03 | **Labels:** on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/4093
-
-Backport PR #4092: [pre-commit.ci] pre-commit autoupdate
-
-## #4090: Backport PR #4089 on branch 1.5.x (build(deps): bump the actions-deps group with 3 updates)
-**PR:** #4090 | **Last activity:** 2026-11-02T16:10:23Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-11-02 | **Labels:** dependencies, on-merge: backport to 1.5.x, github_actions | **URL:** https://github.com/scverse/scvi-tools/pull/4090
-
-Backport PR #4089: build(deps): bump the actions-deps group with 3 updates
-
-## #4088: Backport PR #4087 on branch 1.5.x (fix(distributions): stabilize float32 NB gradient with respect to mu)
-**PR:** #4088 | **Last activity:** 2026-11-01T16:35:47Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-11-01 | **Labels:** autotune, cuda tests, optional tests, windows tests, macos tests, on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/4088
-
-Backport PR #4087: fix(distributions): stabilize float32 NB gradient with respect to mu
-
 ## #4087: fix(distributions): stabilize float32 NB gradient with respect to mu
 **PR:** #4087 | **Last activity:** 2026-11-01T14:25:12Z
 **State:** merged | **Author:** @ori-kron-wis | **Comments:** 0 | **Created:** 2026-10-30 | **Labels:** autotune, cuda tests, optional tests, windows tests, macos tests, on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/4087
@@ -276,43 +5119,13 @@ close https://github.com/scverse/scvi-tools/issues/4086.
 
 Extended the issue for multi-modal models.
 
-## #4085: Backport PR #4084 on branch 1.5.x (docs: automated update of tutorials)
-**PR:** #4085 | **Last activity:** 2026-10-28T10:56:23Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-10-28 | **Labels:** on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/4085
-
-Backport PR #4084: docs: automated update of tutorials
-
-## #4083: Backport PR #4082 on branch 1.5.x (release: v1.5.2)
-**PR:** #4083 | **Last activity:** 2026-10-28T10:52:52Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-10-28 | **Labels:** on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/4083
-
-Backport PR #4082: release: v1.5.2
-
 ## #4082: release: v1.5.2
 **PR:** #4082 | **Last activity:** 2026-10-28T10:37:17Z
 **State:** merged | **Author:** @ori-kron-wis | **Comments:** 0 | **Created:** 2026-10-28 | **Labels:** on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/4082
 
-## #4081: Backport PR #4080 on branch 1.5.x ([pre-commit.ci] pre-commit autoupdate)
-**PR:** #4081 | **Last activity:** 2026-10-28T10:33:21Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-10-28 | **Labels:** on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/4081
-
-Backport PR #4080: [pre-commit.ci] pre-commit autoupdate
-
-## #4078: Backport PR #4077 on branch 1.5.x (docs: point spatial and DiagVI tutorial links to scVIVA-Tools)
-**PR:** #4078 | **Last activity:** 2026-10-25T15:52:26Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-10-25 | **Labels:** internet tests, on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/4078
-
-Backport PR #4077: docs: point spatial and DiagVI tutorial links to scVIVA-Tools
-
 ## #4077: docs: point spatial and DiagVI tutorial links to scVIVA-Tools
 **PR:** #4077 | **Last activity:** 2026-10-25T15:39:10Z
 **State:** merged | **Author:** @ori-kron-wis | **Comments:** 0 | **Created:** 2026-10-25 | **Labels:** internet tests, on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/4077
-
-## #4076: Backport PR #4075 on branch 1.5.x (fix(scbasset): compute training AUROC on CPU when the model is on MPS)
-**PR:** #4076 | **Last activity:** 2026-10-25T15:38:57Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-10-25 | **Labels:** macos tests, mps, on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/4076
-
-Backport PR #4075: fix(scbasset): compute training AUROC on CPU when the model is on MPS
 
 ## #4075: fix(scbasset): compute training AUROC on CPU when the model is on MPS
 **PR:** #4075 | **Last activity:** 2026-10-25T14:40:19Z
@@ -332,21 +5145,9 @@ close https://github.com/scverse/scvi-tools/issues/4071
 **PR:** #4074 | **Last activity:** 2026-10-23T12:06:41Z
 **State:** closed | **Author:** @moinfar | **Comments:** 0 | **Created:** 2026-10-23 | **URL:** https://github.com/scverse/scvi-tools/pull/4074
 
-## #4067: Backport PR #4066 on branch 1.5.x (fix(scanvi): register from_scvi_model datamodule registry as SCANVI so the model can be reloaded)
-**PR:** #4067 | **Last activity:** 2026-10-22T13:52:56Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-10-22 | **Labels:** custom_dataloader, on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/4067
-
-Backport PR #4066: fix(scanvi): register from_scvi_model datamodule registry as SCANVI so the model can be reloaded
-
 ## #4066: fix(scanvi): register from_scvi_model datamodule registry as SCANVI so the model can be reloaded
 **PR:** #4066 | **Last activity:** 2026-10-22T12:30:50Z
 **State:** merged | **Author:** @ori-kron-wis | **Comments:** 0 | **Created:** 2026-10-22 | **Labels:** custom_dataloader, on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/4066
-
-## #4065: Backport PR #4051 on branch 1.5.x ( fix: SCANVI registry, NB mixture sampling/theta2, MULTIVI protein covariates)
-**PR:** #4065 | **Last activity:** 2026-10-22T09:26:20Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-10-21 | **Labels:** on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/4065
-
-Backport PR #4051:  fix: SCANVI registry, NB mixture sampling/theta2, MULTIVI protein covariates
 
 ## #4051: fix: SCANVI registry, NB mixture sampling/theta2, MULTIVI protein covariates
 **PR:** #4051 | **Last activity:** 2026-10-21T12:18:48Z
@@ -424,39 +5225,9 @@ m = CondSCVI(sc) …
 **PR:** #4063 | **Last activity:** 2026-10-20T10:51:47Z
 **State:** merged | **Author:** @ori-kron-wis | **Comments:** 0 | **Created:** 2026-10-20 | **URL:** https://github.com/scverse/scvi-tools/pull/4063
 
-## #4062: Backport PR #4058 on branch 1.5.x (fix(data): pair pbmc_dataset counts with the right cell on barcode collision)
-**PR:** #4062 | **Last activity:** 2026-10-20T10:15:55Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-10-20 | **Labels:** on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/4062
-
-Backport PR #4058: fix(data): pair pbmc_dataset counts with the right cell on barcode collision
-
 ## #4058: fix(data): pair pbmc_dataset counts with the right cell on barcode collision
 **PR:** #4058 | **Last activity:** 2026-10-20T10:05:55Z
 **State:** merged | **Author:** @ori-kron-wis | **Comments:** 0 | **Created:** 2026-10-15 | **Labels:** on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/4058
-
-## #4061: Backport PR #4060 on branch 1.5.x ([pre-commit.ci] pre-commit autoupdate)
-**PR:** #4061 | **Last activity:** 2026-10-20T08:09:09Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-10-20 | **Labels:** on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/4061
-
-Backport PR #4060: [pre-commit.ci] pre-commit autoupdate
-
-## #4056: Backport PR #4054 on branch 1.5.x ([pre-commit.ci] pre-commit autoupdate)
-**PR:** #4056 | **Last activity:** 2026-10-14T07:36:11Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-10-14 | **Labels:** on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/4056
-
-Backport PR #4054: [pre-commit.ci] pre-commit autoupdate
-
-## #3919: Backport PR #3918 on branch 1.5.x ([pre-commit.ci] pre-commit autoupdate)
-**PR:** #3919 | **Last activity:** 2026-10-12T06:30:37Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-07-14 | **Labels:** on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/3919
-
-Backport PR #3918: [pre-commit.ci] pre-commit autoupdate
-
-## #4053: Backport PR #4048 on branch 1.5.x (fix(cytovi): DE test mode, DA stability/alignment, posterior scale, supplied AnnData)
-**PR:** #4053 | **Last activity:** 2026-10-11T17:48:59Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-10-11 | **Labels:** on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/4053
-
-Backport PR #4048: fix(cytovi): DE test mode, DA stability/alignment, posterior scale, supplied AnnData
 
 ## #4048: fix(cytovi): DE test mode, DA stability/alignment, posterior scale, supplied AnnData
 **PR:** #4048 | **Last activity:** 2026-10-11T17:34:44Z
@@ -470,21 +5241,9 @@ Backport PR #4048: fix(cytovi): DE test mode, DA stability/alignment, posterior 
 
 Adds regression unit tests for each fix and changelog entries.
 
-## #3917: Backport PR #3916 on branch 1.5.x (ci: update github workflows)
-**PR:** #3917 | **Last activity:** 2026-10-11T07:01:49Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-07-12 | **Labels:** on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/3917
-
-Backport PR #3916: ci: update github workflows
-
 ## #3916: ci: update github workflows
 **PR:** #3916 | **Last activity:** 2026-10-10T14:00:45Z
 **State:** merged | **Author:** @ori-kron-wis | **Comments:** 0 | **Created:** 2026-07-12 | **Labels:** on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/3916
-
-## #3915: Backport PR #3914 on branch 1.5.x (docs: Adding moving messages for diagvi)
-**PR:** #3915 | **Last activity:** 2026-10-10T10:31:07Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-07-12 | **Labels:** on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/3915
-
-Backport PR #3914: docs: Adding moving messages for diagvi
 
 ## #3914: docs: Adding moving messages for diagvi
 **PR:** #3914 | **Last activity:** 2026-10-10T09:30:34Z
@@ -529,18 +5288,6 @@ I reproduced both points in this environment: scvi-tools main, drvi-py 0.2.7, sc
 
 1. Jump in plot_latent_dimension_stats (residual=True)  -> In short: I kept as is
 This is expected behavior, which may happen even if residual=False. Dimensions are ranked by reconstruction effect. Vanished dimensions retain a small baseline effect. Consequently, weakly active dimensions (e.g., with rare activity) can rank below the vanished baseline. The x-axis "jump" simply happens because remove_vanished=True hides the vanished block. I think it makes sense to keep this ranking logic as is. But if you see it is too bad experience, I can up …
-
-## #3913: Backport PR #3912 on branch 1.5.x (docs: automated update of tutorials)
-**PR:** #3913 | **Last activity:** 2026-10-07T18:30:39Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-07-09 | **Labels:** on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/3913
-
-Backport PR #3912: docs: automated update of tutorials
-
-## #3911: Backport PR #3910 on branch 1.5.x (fix: Removed stacked-linear-from-DRVI)
-**PR:** #3911 | **Last activity:** 2026-10-07T18:01:45Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-07-09 | **Labels:** on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/3911
-
-Backport PR #3910: fix: Removed stacked-linear-from-DRVI
 
 ## #3910: fix: Removed stacked-linear-from-DRVI
 **PR:** #3910 | **Last activity:** 2026-10-07T17:31:48Z
@@ -789,12 +5536,6 @@ helper in `scvi/data/_utils.py`, next to the existing
 argument, so an argument is only reported when the caller diverged from the
 default, and the mes …
 
-## #4050: Backport PR #4049 on branch 1.5.x (perf: remove per-minibatch overhead in data loading and inference)
-**PR:** #4050 | **Last activity:** 2026-10-07T11:20:59Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-10-07 | **Labels:** on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/4050
-
-Backport PR #4049: perf: remove per-minibatch overhead in data loading and inference
-
 ## #4049: perf: remove per-minibatch overhead in data loading and inference
 **PR:** #4049 | **Last activity:** 2026-10-07T10:59:17Z
 **State:** merged | **Author:** @ori-kron-wis | **Comments:** 1 | **Created:** 2026-10-06 | **Labels:** on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/4049
@@ -814,18 +5555,6 @@ Trimmed port of #4017, plus the crash fix from #4018. Outputs are
   get_normalized_expression -20%, training epoch -5.5%.
 
 **@ori-kron-wis on `src/scvi/model/base/_rnamixin.py`:** Valid edge case, but it's pre-existing rather than introduced here: on main the non-n_samples_overall path already labels rows with adata.obs_names[indices] while rows follow the loader's emitted order, so backing AnnData with unsorted indices (or shuffle=True via data_loader_kwargs) already mislabels rows there, and the same assumption holds for every per-cell output method. This PR only fixes the shape crash and follows the existing convention. Tracking the emitted order properly touches all per-cell outputs across models, so I'll open a separate issue for it rather than widen this perf PR.
-
-## #3907: Backport PR #3906 on branch 1.5.x (docs: automated update of tutorials)
-**PR:** #3907 | **Last activity:** 2026-10-07T07:31:09Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-07-09 | **Labels:** on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/3907
-
-Backport PR #3906: docs: automated update of tutorials
-
-## #3905: Backport PR #3904 on branch 1.5.x (fix: remove local_mode from autotune)
-**PR:** #3905 | **Last activity:** 2026-10-06T16:00:48Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-07-08 | **Labels:** autotune, internet tests, on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/3905
-
-Backport PR #3904: fix: remove local_mode from autotune
 
 ## #3904: fix: remove local_mode from autotune
 **PR:** #3904 | **Last activity:** 2026-10-06T15:31:20Z
@@ -1050,24 +5779,6 @@ The full upstream CI matrix has not been run locally.
 
 **@ori-kron-wis:** was solved here: https://github.com/scverse/scvi-tools/pull/4048
 
-## #4047: Backport PR #4046 on branch 1.5.x ([pre-commit.ci] pre-commit autoupdate)
-**PR:** #4047 | **Last activity:** 2026-10-06T07:28:00Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-10-06 | **Labels:** on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/4047
-
-Backport PR #4046: [pre-commit.ci] pre-commit autoupdate
-
-## #4045: Backport PR #4020 on branch 1.5.x (feat: Extract some methods of DRVI for easier extention + code improvement)
-**PR:** #4045 | **Last activity:** 2026-10-06T05:47:34Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-10-05 | **Labels:** on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/4045
-
-Backport PR #4020: feat: Extract some methods of DRVI for easier extention + code improvement
-
-## #3903: Backport PR #3866 on branch 1.4.x (Add DRVI)
-**PR:** #3903 | **Last activity:** 2026-10-05T14:02:00Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-07-07 | **Labels:** cuda tests, on-merge: backport to 1.4.x | **URL:** https://github.com/scverse/scvi-tools/pull/3903
-
-Backport PR #3866: Add DRVI
-
 ## #3866: feat: Add DRVI
 **PR:** #3866 | **Last activity:** 2026-10-05T13:32:14Z
 **State:** merged | **Author:** @moinfar | **Comments:** 36 | **Created:** 2026-06-21 | **Labels:** cuda tests, on-merge: backport to 1.4.x | **URL:** https://github.com/scverse/scvi-tools/pull/3866
@@ -1240,18 +5951,6 @@ I pushed the patch (22ee41acc3bd691dfd4d71e74002e212e820123b).
 **@moinfar:** @cvduffy
 This will address your comment: https://github.com/theislab/DRVI/pull/130
 
-## #3902: Backport PR #3901 on branch 1.4.x (docs: automated update of tutorials)
-**PR:** #3902 | **Last activity:** 2026-10-05T12:01:09Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-07-07 | **Labels:** on-merge: backport to 1.4.x | **URL:** https://github.com/scverse/scvi-tools/pull/3902
-
-Backport PR #3901: docs: automated update of tutorials
-
-## #4044: Backport PR #4019 on branch 1.5.x (feat: FCLayers residual and forward kwargs)
-**PR:** #4044 | **Last activity:** 2026-10-05T11:59:58Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-10-05 | **Labels:** on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/4044
-
-Backport PR #4019: feat: FCLayers residual and forward kwargs
-
 ## #4019: feat: FCLayers residual and forward kwargs
 **PR:** #4019 | **Last activity:** 2026-10-05T11:47:52Z
 **State:** merged | **Author:** @moinfar | **Comments:** 1 | **Created:** 2026-09-14 | **Labels:** on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/4019
@@ -1272,18 +5971,6 @@ I am making this PR to add two small, backwards-compatible extensions to `FCLaye
 **@ori-kron-wis:** @moinfar Approved. Thank you.
 
 small point :  because FCLayers.forward now accepts **kwargs, a mistyped keyword is silently ignored instead of raising a TypeError. Its ok, as it is not exposed in the package API top level, and I expect no misuse of this option. It can only be done by a developer writing a new module, which would show up quickly in their own tests.
-
-## #4043: Backport PR #4042 on branch 1.5.x ([pre-commit.ci] pre-commit autoupdate)
-**PR:** #4043 | **Last activity:** 2026-10-04T15:07:05Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-10-04 | **Labels:** on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/4043
-
-Backport PR #4042: [pre-commit.ci] pre-commit autoupdate
-
-## #3900: Backport PR #3899 on branch 1.4.x (fix: annbatch memory test)
-**PR:** #3900 | **Last activity:** 2026-10-03T11:00:22Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-07-05 | **Labels:** custom_dataloader, on-merge: backport to 1.4.x | **URL:** https://github.com/scverse/scvi-tools/pull/3900
-
-Backport PR #3899: fix: annbatch memory test
 
 ## #3899: fix: annbatch memory test
 **PR:** #3899 | **Last activity:** 2026-10-03T10:30:42Z
@@ -1401,12 +6088,6 @@ if they are not needed remove those functions, otherwise you will need to add te
 
 **@ori-kron-wis on `docs/tutorials/index_spatial.md`:** I saw 4 tutorials in harreman docs, is that the only one you consider to add?
 
-## #3898: Backport PR #3880 on branch 1.4.x (Fix: Extract some methods from FCLayers for easier inheritance)
-**PR:** #3898 | **Last activity:** 2026-09-28T12:01:12Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-06-30 | **Labels:** cuda tests, on-merge: backport to 1.4.x | **URL:** https://github.com/scverse/scvi-tools/pull/3898
-
-Backport PR #3880: Fix: Extract some methods from FCLayers for easier inheritance
-
 ## #3880: Fix: Extract some methods from FCLayers for easier inheritance
 **PR:** #3880 | **Last activity:** 2026-09-28T11:33:00Z
 **State:** merged | **Author:** @moinfar | **Comments:** 0 | **Created:** 2026-06-24 | **Labels:** cuda tests, on-merge: backport to 1.4.x | **URL:** https://github.com/scverse/scvi-tools/pull/3880
@@ -1414,12 +6095,6 @@ Backport PR #3880: Fix: Extract some methods from FCLayers for easier inheritanc
 Add _build_layer, _is_linear_layer, _apply_batch_norm, and _apply_layer as overridable hooks so subclasses (e.g. SplitFCLayers in DRVI) can customise layer construction and dispatch without duplicating the forward loop and scArches logic. Store constructor args as instance attributes so _build_layer can reference them.
 
 Also, fix set_online_update_hooks to use [..., dims_to_update] instead of [:, dims_to_update] so the gradient mask works on 3-D weight tensors (as in DRVI decoder).
-
-## #3897: Backport PR #3879 on branch 1.4.x (Fix: scArches query mapping for models using a batch embedding)
-**PR:** #3897 | **Last activity:** 2026-09-28T11:01:23Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-06-30 | **Labels:** cuda tests, on-merge: backport to 1.4.x | **URL:** https://github.com/scverse/scvi-tools/pull/3897
-
-Backport PR #3879: Fix: scArches query mapping for models using a batch embedding
 
 ## #3879: Fix: scArches query mapping for models using a batch embedding
 **PR:** #3879 | **Last activity:** 2026-09-28T11:00:58Z
@@ -1443,29 +6118,11 @@ During surgery, _set_params_online_update freezes the whole network except a sma
 # Important note
 If a query dataset also contains reference batch categories, those reference embedding rows would receive a gradient. This can also be fixed with a few more line …
 
-## #3896: Backport PR #3895 on branch 1.4.x ([pre-commit.ci] pre-commit autoupdate)
-**PR:** #3896 | **Last activity:** 2026-09-28T07:31:25Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-06-30 | **Labels:** on-merge: backport to 1.4.x | **URL:** https://github.com/scverse/scvi-tools/pull/3896
-
-Backport PR #3895: [pre-commit.ci] pre-commit autoupdate
-
-## #3894: Backport PR #3893 on branch 1.4.x (docs: adding docs messages for spatial models  migration to scviva-tools)
-**PR:** #3894 | **Last activity:** 2026-09-27T12:01:04Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-06-29 | **Labels:** cuda tests, on-merge: backport to 1.4.x | **URL:** https://github.com/scverse/scvi-tools/pull/3894
-
-Backport PR #3893: docs: adding docs messages for spatial models  migration to scviva-tools
-
 ## #3893: docs: adding docs messages for spatial models  migration to scviva-tools
 **PR:** #3893 | **Last activity:** 2026-09-27T11:30:59Z
 **State:** merged | **Author:** @ori-kron-wis | **Comments:** 0 | **Created:** 2026-06-29 | **Labels:** cuda tests, on-merge: backport to 1.4.x | **URL:** https://github.com/scverse/scvi-tools/pull/3893
 
 and fix JE scvi tests for both CPU and GPU
-
-## #3892: Backport PR #3883 on branch 1.4.x (feat: Add JointEmbeddingSCVI model)
-**PR:** #3892 | **Last activity:** 2026-09-27T10:31:40Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-06-29 | **Labels:** on-merge: backport to 1.4.x | **URL:** https://github.com/scverse/scvi-tools/pull/3892
-
-Backport PR #3883: feat: Add JointEmbeddingSCVI model
 
 ## #3883: feat: Add JointEmbeddingSCVI model
 **PR:** #3883 | **Last activity:** 2026-09-27T10:30:35Z
@@ -1503,23 +6160,11 @@ I want to make several changes and have made my own copy of this branch here: ht
 
 Feel free to merge that branch into this one (of course, the tutorial will also need to adapt), or continue there.
 
-## #3891: Backport PR #3890 on branch 1.4.x (docs: automated update of tutorials)
-**PR:** #3891 | **Last activity:** 2026-09-26T16:01:11Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-06-28 | **Labels:** on-merge: backport to 1.4.x | **URL:** https://github.com/scverse/scvi-tools/pull/3891
-
-Backport PR #3890: docs: automated update of tutorials
-
 ## #3884: feat: joint embedding scvi
 **PR:** #3884 | **Last activity:** 2026-09-26T15:31:08Z
 **State:** closed | **Author:** @ori-kron-wis | **Comments:** 0 | **Created:** 2026-06-25 | **Labels:** on-merge: backport to 1.4.x | **URL:** https://github.com/scverse/scvi-tools/pull/3884
 
 Ori's revision
-
-## #4039: Backport PR #4038 on branch 1.5.x (fix: support for annbatch 0.3)
-**PR:** #4039 | **Last activity:** 2026-09-26T12:09:55Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-09-24 | **Labels:** cuda tests, custom_dataloader, on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/4039
-
-Backport PR #4038: fix: support for annbatch 0.3
 
 ## #3748: feat: JointEmbeddingSCVI
 **PR:** #3748 | **Last activity:** 2026-09-26T12:00:21Z
@@ -1531,23 +6176,11 @@ added files from Valentine's repo
 
 **@ori-kron-wis:** copy of https://github.com/scverse/scvi-tools/pull/3884
 
-## #3889: Backport PR #3885 on branch 1.4.x (docs: updated docs of models with ref links)
-**PR:** #3889 | **Last activity:** 2026-09-26T12:00:17Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-06-28 | **Labels:** on-merge: backport to 1.4.x | **URL:** https://github.com/scverse/scvi-tools/pull/3889
-
-Backport PR #3885: docs: updated docs of models with ref links
-
 ## #3885: docs: updated docs of models with ref links
 **PR:** #3885 | **Last activity:** 2026-09-26T11:30:17Z
 **State:** merged | **Author:** @ori-kron-wis | **Comments:** 0 | **Created:** 2026-06-25 | **Labels:** on-merge: backport to 1.4.x | **URL:** https://github.com/scverse/scvi-tools/pull/3885
 
 also imputed several model descriptions
-
-## #3888: Backport PR #3887 on branch 1.4.x (fix(resolvi): reduce peak memory during RESOLVI.load())
-**PR:** #3888 | **Last activity:** 2026-09-26T11:30:12Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-06-28 | **Labels:** optional tests, on-merge: backport to 1.4.x | **URL:** https://github.com/scverse/scvi-tools/pull/3888
-
-Backport PR #3887: fix(resolvi): reduce peak memory during RESOLVI.load()
 
 ## #3887: fix(resolvi): reduce peak memory during RESOLVI.load()
 **PR:** #3887 | **Last activity:** 2026-09-26T11:01:02Z
@@ -1575,57 +6208,15 @@ Fixes #4022
 - [ ] Default unit efficiency is unchanged
 - [ ] Posterior-predictive protein rate uses the same scaled foreground
 
-## #4031: Backport PR #4021 on branch 1.5.x ([pre-commit.ci] pre-commit autoupdate)
-**PR:** #4031 | **Last activity:** 2026-09-23T08:45:12Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-09-23 | **Labels:** on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/4031
-
-Backport PR #4021: [pre-commit.ci] pre-commit autoupdate
-
-## #4032: Backport PR #4030 on branch 1.5.x (build(deps): bump the actions-deps group with 2 updates)
-**PR:** #4032 | **Last activity:** 2026-09-23T08:39:41Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-09-23 | **Labels:** dependencies, on-merge: backport to 1.5.x, github_actions | **URL:** https://github.com/scverse/scvi-tools/pull/4032
-
-Backport PR #4030: build(deps): bump the actions-deps group with 2 updates
-
-## #3882: Backport PR #3881 on branch 1.4.x (fix: support validation set in DestVI training and raise clear errors for unsupported validation in RESOLVI)
-**PR:** #3882 | **Last activity:** 2026-09-22T12:30:58Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-06-24 | **Labels:** on-merge: backport to 1.4.x | **URL:** https://github.com/scverse/scvi-tools/pull/3882
-
-Backport PR #3881: fix: support validation set in DestVI training and raise clear errors for unsupported validation in RESOLVI
-
 ## #3881: fix: support validation set in DestVI training and raise clear errors for unsupported validation in RESOLVI
 **PR:** #3881 | **Last activity:** 2026-09-22T12:01:40Z
 **State:** merged | **Author:** @ori-kron-wis | **Comments:** 0 | **Created:** 2026-06-24 | **Labels:** on-merge: backport to 1.4.x | **URL:** https://github.com/scverse/scvi-tools/pull/3881
-
-## #3878: Backport PR #3877 on branch 1.4.x (docs: gimvi)
-**PR:** #3878 | **Last activity:** 2026-09-21T13:30:45Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-06-23 | **Labels:** on-merge: backport to 1.4.x | **URL:** https://github.com/scverse/scvi-tools/pull/3878
-
-Backport PR #3877: docs: gimvi
 
 ## #3877: docs: gimvi
 **PR:** #3877 | **Last activity:** 2026-09-21T13:01:46Z
 **State:** merged | **Author:** @ori-kron-wis | **Comments:** 0 | **Created:** 2026-06-23 | **Labels:** on-merge: backport to 1.4.x | **URL:** https://github.com/scverse/scvi-tools/pull/3877
 
 close https://github.com/scverse/scvi-tools/issues/1177
-
-## #3876: Backport PR #3875 on branch 1.4.x ([pre-commit.ci] pre-commit autoupdate)
-**PR:** #3876 | **Last activity:** 2026-09-20T20:31:29Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-06-22 | **Labels:** on-merge: backport to 1.4.x | **URL:** https://github.com/scverse/scvi-tools/pull/3876
-
-Backport PR #3875: [pre-commit.ci] pre-commit autoupdate
-
-## #3874: Backport PR #3873 on branch 1.4.x (docs: automated update of tutorials)
-**PR:** #3874 | **Last activity:** 2026-09-20T16:00:17Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-06-22 | **Labels:** on-merge: backport to 1.4.x | **URL:** https://github.com/scverse/scvi-tools/pull/3874
-
-Backport PR #3873: docs: automated update of tutorials
-
-## #3872: Backport PR #3871 on branch 1.4.x (docs: add within-cluster differential expression example)
-**PR:** #3872 | **Last activity:** 2026-09-20T15:31:20Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-06-22 | **Labels:** on-merge: backport to 1.4.x | **URL:** https://github.com/scverse/scvi-tools/pull/3872
-
-Backport PR #3871: docs: add within-cluster differential expression example
 
 ## #3871: docs: add within-cluster differential expression example
 **PR:** #3871 | **Last activity:** 2026-09-20T14:30:56Z
@@ -1653,67 +6244,25 @@ Another place that can show your addition is here: https://docs.scvi-tools.org/e
 
 **@joeydufourd:** Thanks for the guidance! I’ll move the example out of the background/theory section and adapt it into the downstream analysis tasks page instead, around the differential expression use case.
 
-## #3870: Backport PR #3867 on branch 1.4.x (fix: mrvi sqrtm_batch to handle new scipy version)
-**PR:** #3870 | **Last activity:** 2026-09-20T11:01:27Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-06-22 | **Labels:** optional tests, on-merge: backport to 1.4.x | **URL:** https://github.com/scverse/scvi-tools/pull/3870
-
-Backport PR #3867: fix: mrvi sqrtm_batch to handle new scipy version
-
 ## #3867: fix: mrvi sqrtm_batch to handle new scipy version
 **PR:** #3867 | **Last activity:** 2026-09-20T11:00:44Z
 **State:** merged | **Author:** @ori-kron-wis | **Comments:** 0 | **Created:** 2026-06-21 | **Labels:** optional tests, on-merge: backport to 1.4.x | **URL:** https://github.com/scverse/scvi-tools/pull/3867
 
 added a link to totalanvi tutorial as well
 
-## #3869: Backport PR #3868 on branch 1.4.x (docs: automated update of tutorials)
-**PR:** #3869 | **Last activity:** 2026-09-19T18:00:22Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-06-21 | **Labels:** on-merge: backport to 1.4.x | **URL:** https://github.com/scverse/scvi-tools/pull/3869
-
-Backport PR #3868: docs: automated update of tutorials
-
-## #3864: Backport PR #3863 on branch 1.4.x (fix: torchmrvi annbatch test)
-**PR:** #3864 | **Last activity:** 2026-09-16T18:01:09Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-06-18 | **Labels:** custom_dataloader, on-merge: backport to 1.4.x | **URL:** https://github.com/scverse/scvi-tools/pull/3864
-
-Backport PR #3863: fix: torchmrvi annbatch test
-
 ## #3863: fix: torchmrvi annbatch test
 **PR:** #3863 | **Last activity:** 2026-09-16T17:31:52Z
 **State:** merged | **Author:** @ori-kron-wis | **Comments:** 0 | **Created:** 2026-06-18 | **Labels:** custom_dataloader, on-merge: backport to 1.4.x | **URL:** https://github.com/scverse/scvi-tools/pull/3863
 
-## #3861: Backport PR #3830 on branch 1.4.x (refactor(external): share cyclic loader for GIMVI and DIAGVI)
-**PR:** #3861 | **Last activity:** 2026-09-16T15:30:39Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-06-18 | **Labels:** on-merge: backport to 1.4.x | **URL:** https://github.com/scverse/scvi-tools/pull/3861
-
-Backport PR #3830: refactor(external): share cyclic loader for GIMVI and DIAGVI
-
-## #3862: Backport PR #3860 on branch 1.4.x (docs: automated update of tutorials)
-**PR:** #3862 | **Last activity:** 2026-09-16T13:30:27Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-06-18 | **Labels:** on-merge: backport to 1.4.x | **URL:** https://github.com/scverse/scvi-tools/pull/3862
-
-Backport PR #3860: docs: automated update of tutorials
-
 ## #3830: refactor(external): share cyclic loader for GIMVI and DIAGVI
 **PR:** #3830 | **Last activity:** 2026-09-16T13:01:31Z
 **State:** merged | **Author:** @ori-kron-wis | **Comments:** 0 | **Created:** 2026-06-02 | **Labels:** on-merge: backport to 1.4.x | **URL:** https://github.com/scverse/scvi-tools/pull/3830
-
-## #3859: Backport PR #3786 on branch 1.4.x (refactor: Dropping Jax from scvi-tools)
-**PR:** #3859 | **Last activity:** 2026-09-16T08:30:41Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-06-18 | **Labels:** cuda tests, on-merge: backport to 1.4.x | **URL:** https://github.com/scverse/scvi-tools/pull/3859
-
-Backport PR #3786: refactor: Dropping Jax from scvi-tools
 
 ## #3786: refactor: Dropping Jax from scvi-tools
 **PR:** #3786 | **Last activity:** 2026-09-16T08:00:56Z
 **State:** merged | **Author:** @ori-kron-wis | **Comments:** 1 | **Created:** 2026-04-19 | **Labels:** cuda tests, on-merge: backport to 1.4.x | **URL:** https://github.com/scverse/scvi-tools/pull/3786
 
 **@ori-kron-wis:** We will need to transform Tangram to Torch before we remove Jax. Afterwards it will also move to scviva-tools @canergen
-
-## #3858: Backport PR #3857 on branch 1.4.x (fix: anndata0.14 integration mudata saving bug)
-**PR:** #3858 | **Last activity:** 2026-09-16T07:30:44Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-06-18 | **Labels:** on-merge: backport to 1.4.x | **URL:** https://github.com/scverse/scvi-tools/pull/3858
-
-Backport PR #3857: fix: anndata0.14 integration mudata saving bug
 
 ## #3857: fix: anndata0.14 integration mudata saving bug
 **PR:** #3857 | **Last activity:** 2026-09-16T07:01:16Z
@@ -1726,18 +6275,6 @@ close https://github.com/scverse/scvi-tools/issues/3854
 ## #3821: feat: add rapids singlecell support for cytovi
 **PR:** #3821 | **Last activity:** 2026-09-15T16:30:27Z
 **State:** merged | **Author:** @ori-kron-wis | **Comments:** 0 | **Created:** 2026-05-19 | **Labels:** optional tests, on-merge: backport to 1.4.x | **URL:** https://github.com/scverse/scvi-tools/pull/3821
-
-## #3853: Backport PR #3821 on branch 1.4.x (feat: add rapids singlecell support for cytovi)
-**PR:** #3853 | **Last activity:** 2026-09-15T16:30:24Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-06-17 | **Labels:** optional tests, on-merge: backport to 1.4.x | **URL:** https://github.com/scverse/scvi-tools/pull/3853
-
-Backport PR #3821: feat: add rapids singlecell support for cytovi
-
-## #3852: Backport PR #3620 on branch 1.4.x (feat: Adding support for Annbatch)
-**PR:** #3852 | **Last activity:** 2026-09-15T16:01:10Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-06-17 | **Labels:** custom_dataloader, on-merge: backport to 1.4.x | **URL:** https://github.com/scverse/scvi-tools/pull/3852
-
-Backport PR #3620: feat: Adding support for Annbatch
 
 ## #3620: feat: Adding support for Annbatch
 **PR:** #3620 | **Last activity:** 2026-09-15T15:31:19Z
@@ -1790,12 +6327,6 @@ Can it then be optimized with the annbatch backend? This is what we would expect
 I will remove those commits from here and put them on a side branch for later use: Ori-annbatch-resolvi
 
 **@ilan-gold on `src/scvi/dataloaders/_custom_dataloaders.py`:** I believe this [has been resolved](https://github.com/scverse/annbatch/pull/144): https://github.com/scverse/annbatch/blob/main/src/annbatch/loader.py#L222-L223
-
-## #3851: Backport PR #3850 on branch 1.4.x (docs: automated update of tutorials)
-**PR:** #3851 | **Last activity:** 2026-09-15T15:01:13Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-06-17 | **Labels:** on-merge: backport to 1.4.x | **URL:** https://github.com/scverse/scvi-tools/pull/3851
-
-Backport PR #3850: docs: automated update of tutorials
 
 ## #3571: model: SENAVAE
 **PR:** #3571 | **Last activity:** 2026-09-15T12:36:50Z
@@ -1858,47 +6389,17 @@ escribió:
 > […](#)
 > *ori-kron-wis* left a comment ([scverse/scvi-tools#3571](https://github.com/scverse/scvi-tools/pull/3571)) <[#3571 (comment)](https://github.com/scverse/scvi-tool …
 
-## #3849: Backport PR #3848 on branch 1.4.x (fix mcp repolink)
-**PR:** #3849 | **Last activity:** 2026-09-14T14:01:12Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-06-16 | **Labels:** on-merge: backport to 1.4.x | **URL:** https://github.com/scverse/scvi-tools/pull/3849
-
-Backport PR #3848: fix mcp repolink
-
 ## #3848: fix: mcp repolink
 **PR:** #3848 | **Last activity:** 2026-09-14T13:31:34Z
 **State:** merged | **Author:** @ori-kron-wis | **Comments:** 0 | **Created:** 2026-06-16 | **Labels:** on-merge: backport to 1.4.x | **URL:** https://github.com/scverse/scvi-tools/pull/3848
-
-## #3842: Backport PR #3841 on branch 1.4.x (fix:  conftest file changes to work with new pytest)
-**PR:** #3842 | **Last activity:** 2026-09-12T12:30:17Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-06-14 | **Labels:** on-merge: backport to 1.4.x | **URL:** https://github.com/scverse/scvi-tools/pull/3842
-
-Backport PR #3841: fix:  conftest file changes to work with new pytest
 
 ## #3841: fix:  conftest file changes to work with new pytest
 **PR:** #3841 | **Last activity:** 2026-09-12T12:00:38Z
 **State:** merged | **Author:** @ori-kron-wis | **Comments:** 0 | **Created:** 2026-06-14 | **Labels:** on-merge: backport to 1.4.x | **URL:** https://github.com/scverse/scvi-tools/pull/3841
 
-## #4016: Backport PR #4015 on branch 1.5.x (docs: automated update of tutorials)
-**PR:** #4016 | **Last activity:** 2026-09-10T11:48:44Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-09-10 | **Labels:** on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/4016
-
-Backport PR #4015: docs: automated update of tutorials
-
-## #4013: Backport PR #4012 on branch 1.5.x (fix(cytovi): fix subsample() groupby crash on pandas>=3.0)
-**PR:** #4013 | **Last activity:** 2026-09-10T08:49:06Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-09-10 | **Labels:** on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/4013
-
-Backport PR #4012: fix(cytovi): fix subsample() groupby crash on pandas>=3.0
-
 ## #4012: fix(cytovi): fix subsample() groupby crash on pandas>=3.0
 **PR:** #4012 | **Last activity:** 2026-09-10T08:17:46Z
 **State:** merged | **Author:** @ori-kron-wis | **Comments:** 0 | **Created:** 2026-09-10 | **Labels:** on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/4012
-
-## #4011: Backport PR #3954 on branch 1.5.x (Feat: VIVS: conditional-randomization-test model for gene-level variable selection against niche composition or other obsm responses)
-**PR:** #4011 | **Last activity:** 2026-09-09T11:54:00Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-09-09 | **Labels:** cuda tests, on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/4011
-
-Backport PR #3954: Feat: VIVS: conditional-randomization-test model for gene-level variable selection against niche composition or other obsm responses
 
 ## #3954: Feat: VIVS: conditional-randomization-test model for gene-level variable selection against niche composition or other obsm responses
 **PR:** #3954 | **Last activity:** 2026-09-09T11:35:54Z
@@ -1940,29 +6441,11 @@ the gene-selection procedure from the VIVS reproducibility code), builds a
 synthetic response that is a nonlinear function of a handful of "true" genes
 plus Gaussian noise, fits VIVS, and plots the conditional-randomiza …
 
-## #4010: Backport PR #4009 on branch 1.5.x (docs: automated update of tutorials)
-**PR:** #4010 | **Last activity:** 2026-09-09T11:29:29Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-09-09 | **Labels:** on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/4010
-
-Backport PR #4009: docs: automated update of tutorials
-
-## #4008: Backport PR #4007 on branch 1.5.x (fix(cytovi): avoid nan loss with beta likelihood on merged overlapping panels)
-**PR:** #4008 | **Last activity:** 2026-09-09T07:41:24Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-09-09 | **Labels:** on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/4008
-
-Backport PR #4007: fix(cytovi): avoid nan loss with beta likelihood on merged overlapping panels
-
 ## #4007: fix(cytovi): avoid nan loss with beta likelihood on merged overlapping panels
 **PR:** #4007 | **Last activity:** 2026-09-09T07:30:37Z
 **State:** merged | **Author:** @ori-kron-wis | **Comments:** 1 | **Created:** 2026-09-09 | **Labels:** on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/4007
 
 **@ori-kron-wis:** close https://github.com/scverse/scvi-tools/issues/4006
-
-## #4005: Backport PR #4004 on branch 1.5.x (ci(windows): enable MSVC cl.exe so torch.compile tests can run)
-**PR:** #4005 | **Last activity:** 2026-09-08T08:41:24Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-09-08 | **Labels:** windows tests, on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/4005
-
-Backport PR #4004: ci(windows): enable MSVC cl.exe so torch.compile tests can run
 
 ## #3981: Take the MPS CPU detour only when the torch build needs it
 **PR:** #3981 | **Last activity:** 2026-09-08T08:40:22Z
@@ -2142,24 +6625,6 @@ PYTORCH_ENABLE_MPS_FALLBACK=0
 **PR:** #4004 | **Last activity:** 2026-09-08T06:40:19Z
 **State:** merged | **Author:** @ori-kron-wis | **Comments:** 0 | **Created:** 2026-09-08 | **Labels:** windows tests, on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/4004
 
-## #4003: Backport PR #4002 on branch 1.5.x ([pre-commit.ci] pre-commit autoupdate)
-**PR:** #4003 | **Last activity:** 2026-09-08T06:06:10Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-09-08 | **Labels:** on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/4003
-
-Backport PR #4002: [pre-commit.ci] pre-commit autoupdate
-
-## #4001: Backport PR #4000 on branch 1.5.x (build(deps): bump aws-actions/configure-aws-credentials from 6.2.3 to 6.2.4 in the actions-deps group)
-**PR:** #4001 | **Last activity:** 2026-09-07T14:12:07Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-09-07 | **Labels:** dependencies, on-merge: backport to 1.5.x, github_actions | **URL:** https://github.com/scverse/scvi-tools/pull/4001
-
-Backport PR #4000: build(deps): bump aws-actions/configure-aws-credentials from 6.2.3 to 6.2.4 in the actions-deps group
-
-## #3999: Backport PR #3981 on branch 1.5.x (Take the MPS CPU detour only when the torch build needs it)
-**PR:** #3999 | **Last activity:** 2026-09-07T09:17:44Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-09-07 | **Labels:** cuda tests, optional tests, macos tests, mps, on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/3999
-
-Backport PR #3981: Take the MPS CPU detour only when the torch build needs it
-
 ## #3998: Use fused Adam where available, and stop torch.compile leaking dynamo state
 **PR:** #3998 | **Last activity:** 2026-09-07T08:11:34Z
 **State:** closed | **Author:** @BenjaminDEMAILLE | **Comments:** 1 | **Created:** 2026-09-06 | **URL:** https://github.com/scverse/scvi-tools/pull/3998
@@ -2200,18 +6665,6 @@ m …
 
 **@ori-kron-wis:** This will be part of https://github.com/scverse/scvi-tools/pull/3981
 
-## #3838: Backport PR #3835 on branch 1.4.x (ci: bump codecov-action to v6 and fail CI on upload error)
-**PR:** #3838 | **Last activity:** 2026-09-07T06:30:31Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-06-08 | **Labels:** on-merge: backport to 1.4.x | **URL:** https://github.com/scverse/scvi-tools/pull/3838
-
-Backport PR #3835: ci: bump codecov-action to v6 and fail CI on upload error
-
-## #3837: Backport PR #3836 on branch 1.4.x ([pre-commit.ci] pre-commit autoupdate)
-**PR:** #3837 | **Last activity:** 2026-09-06T20:31:40Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-06-08 | **Labels:** on-merge: backport to 1.4.x | **URL:** https://github.com/scverse/scvi-tools/pull/3837
-
-Backport PR #3836: [pre-commit.ci] pre-commit autoupdate
-
 ## #3835: ci: bump codecov-action to v6 and fail CI on upload error
 **PR:** #3835 | **Last activity:** 2026-09-06T20:31:12Z
 **State:** merged | **Author:** @timtreis | **Comments:** 1 | **Created:** 2026-06-08 | **Labels:** on-merge: backport to 1.4.x | **URL:** https://github.com/scverse/scvi-tools/pull/3835
@@ -2224,12 +6677,6 @@ Two changes to every codecov upload step in this repo:
 Ref: https://github.com/codecov/codecov-action/issues/1956
 
 **@ori-kron-wis:** thanks @timtreis !
-
-## #3996: Backport PR #3995 on branch 1.5.x (fix(model): resolve BaseModelClass.view_registry  AttributeError and align _registry/registry access)
-**PR:** #3996 | **Last activity:** 2026-09-06T10:16:46Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-09-06 | **Labels:** on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/3996
-
-Backport PR #3995: fix(model): resolve BaseModelClass.view_registry  AttributeError and align _registry/registry access
 
 ## #3992: fix(totalvae): validate library_log_vars instead of library_log_means twice
 **PR:** #3992 | **Last activity:** 2026-09-06T09:40:34Z
@@ -2313,27 +6760,9 @@ Every other method in the same block already uses `self …
 **@ori-kron-wis:** close https://github.com/scverse/scvi-tools/pull/3991
 close https://github.com/scverse/scvi-tools/pull/3992
 
-## #3994: Backport PR #3993 on branch 1.5.x (fix(data): handle nullable-string-array var index encoding when reading h5ad for annbatch)
-**PR:** #3994 | **Last activity:** 2026-09-06T07:58:50Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-09-06 | **Labels:** cuda tests, custom_dataloader, on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/3994
-
-Backport PR #3993: fix(data): handle nullable-string-array var index encoding when reading h5ad for annbatch
-
 ## #3993: fix(data): handle nullable-string-array var index encoding when reading h5ad for annbatch
 **PR:** #3993 | **Last activity:** 2026-09-06T07:44:40Z
 **State:** merged | **Author:** @ori-kron-wis | **Comments:** 0 | **Created:** 2026-09-06 | **Labels:** cuda tests, custom_dataloader, on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/3993
-
-## #3988: Backport PR #3987 on branch 1.5.x (fix(data): retry transient connection errors when downloading built-in datasets)
-**PR:** #3988 | **Last activity:** 2026-09-03T12:19:07Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-09-02 | **Labels:** internet tests, on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/3988
-
-Backport PR #3987: fix(data): retry transient connection errors when downloading built-in datasets
-
-## #3990: Backport PR #3989 on branch 1.5.x (Fix: MPS crash in multiVI)
-**PR:** #3990 | **Last activity:** 2026-09-03T11:54:35Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-09-03 | **Labels:** on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/3990
-
-Backport PR #3989: Fix: MPS crash in multiVI
 
 ## #3989: Fix: MPS crash in multiVI
 **PR:** #3989 | **Last activity:** 2026-09-03T11:38:02Z
@@ -2343,79 +6772,19 @@ Backport PR #3989: Fix: MPS crash in multiVI
 **PR:** #3987 | **Last activity:** 2026-09-02T15:50:27Z
 **State:** merged | **Author:** @ori-kron-wis | **Comments:** 0 | **Created:** 2026-09-02 | **Labels:** internet tests, on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/3987
 
-## #3986: Backport PR #3985 on branch 1.5.x ( fix(data): drop duplicated cd4_t_helper batch in purified_pbmc_dataset)
-**PR:** #3986 | **Last activity:** 2026-09-02T11:51:42Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-09-02 | **Labels:** on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/3986
-
-Backport PR #3985:  fix(data): drop duplicated cd4_t_helper batch in purified_pbmc_dataset
-
 ## #3985: fix(data): drop duplicated cd4_t_helper batch in purified_pbmc_dataset
 **PR:** #3985 | **Last activity:** 2026-09-02T11:31:52Z
 **State:** merged | **Author:** @ori-kron-wis | **Comments:** 0 | **Created:** 2026-09-02 | **Labels:** on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/3985
 
 closes https://github.com/scverse/scvi-tools/issues/3984
 
-## #3983: Backport PR #3982 on branch 1.5.x (build(deps): bump re-actors/alls-green from 1.2.2 to 1.3.0 in the actions-deps group)
-**PR:** #3983 | **Last activity:** 2026-09-02T08:05:55Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-09-02 | **Labels:** dependencies, on-merge: backport to 1.5.x, github_actions | **URL:** https://github.com/scverse/scvi-tools/pull/3983
-
-Backport PR #3982: build(deps): bump re-actors/alls-green from 1.2.2 to 1.3.0 in the actions-deps group
-
 ## #3840: feat: supporting sparse mode in DataSplitter
 **PR:** #3840 | **Last activity:** 2026-09-02T08:03:00Z
 **State:** open | **Author:** @ori-kron-wis | **Comments:** 0 | **Created:** 2026-06-11 | **Labels:** cuda tests, on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/3840
 
-## #3832: Backport PR #3831 on branch 1.4.x (fix: scviva differential duplicates genes)
-**PR:** #3832 | **Last activity:** 2026-09-01T16:01:11Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-06-03 | **Labels:** optional tests, on-merge: backport to 1.4.x | **URL:** https://github.com/scverse/scvi-tools/pull/3832
-
-Backport PR #3831: fix: scviva differential duplicates genes
-
 ## #3831: fix: scviva differential duplicates genes
 **PR:** #3831 | **Last activity:** 2026-09-01T15:31:13Z
 **State:** merged | **Author:** @ori-kron-wis | **Comments:** 0 | **Created:** 2026-06-03 | **Labels:** optional tests, on-merge: backport to 1.4.x | **URL:** https://github.com/scverse/scvi-tools/pull/3831
-
-## #3979: Backport PR #3978 on branch 1.5.x ([pre-commit.ci] pre-commit autoupdate)
-**PR:** #3979 | **Last activity:** 2026-09-01T09:07:57Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-09-01 | **Labels:** on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/3979
-
-Backport PR #3978: [pre-commit.ci] pre-commit autoupdate
-
-## #3829: Backport PR #3828 on branch 1.4.x ([pre-commit.ci] pre-commit autoupdate)
-**PR:** #3829 | **Last activity:** 2026-08-30T19:30:44Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-06-01 | **Labels:** on-merge: backport to 1.4.x | **URL:** https://github.com/scverse/scvi-tools/pull/3829
-
-Backport PR #3828: [pre-commit.ci] pre-commit autoupdate
-
-## #3976: Backport PR #3973 on branch 1.5.x (build(deps): bump the actions-deps group with 2 updates)
-**PR:** #3976 | **Last activity:** 2026-08-25T15:03:25Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-08-25 | **Labels:** dependencies, on-merge: backport to 1.5.x, github_actions | **URL:** https://github.com/scverse/scvi-tools/pull/3976
-
-Backport PR #3973: build(deps): bump the actions-deps group with 2 updates
-
-## #3975: Backport PR #3974 on branch 1.5.x ([pre-commit.ci] pre-commit autoupdate)
-**PR:** #3975 | **Last activity:** 2026-08-25T14:14:35Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-08-25 | **Labels:** on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/3975
-
-Backport PR #3974: [pre-commit.ci] pre-commit autoupdate
-
-## #3826: Backport PR #3825 on branch 1.4.x ([pre-commit.ci] pre-commit autoupdate)
-**PR:** #3826 | **Last activity:** 2026-08-23T20:01:35Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-05-25 | **Labels:** on-merge: backport to 1.4.x | **URL:** https://github.com/scverse/scvi-tools/pull/3826
-
-Backport PR #3825: [pre-commit.ci] pre-commit autoupdate
-
-## #3972: Backport PR #3971 on branch 1.5.x ([pre-commit.ci] pre-commit autoupdate)
-**PR:** #3972 | **Last activity:** 2026-08-18T06:00:36Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-08-18 | **Labels:** on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/3972
-
-Backport PR #3971: [pre-commit.ci] pre-commit autoupdate
-
-## #3970: Backport PR #3962 on branch 1.5.x (fix: crash extending batch categories with missing values at query time)
-**PR:** #3970 | **Last activity:** 2026-08-17T15:04:47Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-08-17 | **Labels:** on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/3970
-
-Backport PR #3962: fix: crash extending batch categories with missing values at query time
 
 ## #3967: feat: perturbations tutorial indexing
 **PR:** #3967 | **Last activity:** 2026-08-17T11:57:59Z
@@ -2425,27 +6794,9 @@ Backport PR #3962: fix: crash extending batch categories with missing values at 
 **PR:** #3962 | **Last activity:** 2026-08-17T11:55:15Z
 **State:** merged | **Author:** @ori-kron-wis | **Comments:** 0 | **Created:** 2026-08-09 | **Labels:** on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/3962
 
-## #3820: Backport PR #3818 on branch 1.4.x ([pre-commit.ci] pre-commit autoupdate)
-**PR:** #3820 | **Last activity:** 2026-08-17T07:00:13Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-05-19 | **Labels:** on-merge: backport to 1.4.x | **URL:** https://github.com/scverse/scvi-tools/pull/3820
-
-Backport PR #3818: [pre-commit.ci] pre-commit autoupdate
-
-## #3969: Backport PR #3968 on branch 1.5.x (docs: Adding link to pertpy's scgen)
-**PR:** #3969 | **Last activity:** 2026-08-16T12:02:48Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-08-16 | **Labels:** on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/3969
-
-Backport PR #3968: docs: Adding link to pertpy's scgen
-
 ## #3968: docs: Adding link to pertpy's scgen
 **PR:** #3968 | **Last activity:** 2026-08-16T11:47:35Z
 **State:** merged | **Author:** @ori-kron-wis | **Comments:** 0 | **Created:** 2026-08-16 | **Labels:** on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/3968
-
-## #3817: Backport PR #3816 on branch 1.4.x (Fix: list of metrics to be recorded in autotune as well as removal of MLX from CUDA installation)
-**PR:** #3817 | **Last activity:** 2026-08-15T12:00:22Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-05-17 | **Labels:** autotune, macos tests, on-merge: backport to 1.4.x | **URL:** https://github.com/scverse/scvi-tools/pull/3817
-
-Backport PR #3816: Fix: list of metrics to be recorded in autotune as well as removal of MLX from CUDA installation
 
 ## #3816: Fix: list of metrics to be recorded in autotune as well as removal of MLX from CUDA installation
 **PR:** #3816 | **Last activity:** 2026-08-15T12:00:11Z
@@ -2453,12 +6804,6 @@ Backport PR #3816: Fix: list of metrics to be recorded in autotune as well as re
 
 close https://github.com/scverse/scvi-tools/issues/3814
 close https://github.com/scverse/scvi-tools/issues/3815
-
-## #3813: Backport PR #3789 on branch 1.4.x (fix: differential abundance and aggregated posterior computations)
-**PR:** #3813 | **Last activity:** 2026-08-11T17:02:47Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-05-13 | **Labels:** on-merge: backport to 1.4.x | **URL:** https://github.com/scverse/scvi-tools/pull/3813
-
-Backport PR #3789: fix: differential abundance and aggregated posterior computations
 
 ## #3789: fix: differential abundance and aggregated posterior computations
 **PR:** #3789 | **Last activity:** 2026-08-11T16:31:50Z
@@ -2471,33 +6816,9 @@ Fixes:
 
 **@ori-kron-wis:** @lordy5, please remove the redundant .vscode or .claude
 
-## #3812: Backport PR #3811 on branch 1.4.x (feat: support for rapids singlecell in scvi-tools)
-**PR:** #3812 | **Last activity:** 2026-08-11T16:31:40Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-05-13 | **Labels:** on-merge: backport to 1.4.x | **URL:** https://github.com/scverse/scvi-tools/pull/3812
-
-Backport PR #3811: feat: support for rapids singlecell in scvi-tools
-
 ## #3811: feat: support for rapids singlecell in scvi-tools
 **PR:** #3811 | **Last activity:** 2026-08-11T16:30:51Z
 **State:** merged | **Author:** @ori-kron-wis | **Comments:** 0 | **Created:** 2026-05-13 | **Labels:** on-merge: backport to 1.4.x | **URL:** https://github.com/scverse/scvi-tools/pull/3811
-
-## #3966: Backport PR #3965 on branch 1.5.x ([pre-commit.ci] pre-commit autoupdate)
-**PR:** #3966 | **Last activity:** 2026-08-11T06:08:18Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-08-11 | **Labels:** on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/3966
-
-Backport PR #3965: [pre-commit.ci] pre-commit autoupdate
-
-## #3964: Backport PR #3963 on branch 1.5.x (build(deps): bump the actions-deps group with 3 updates)
-**PR:** #3964 | **Last activity:** 2026-08-10T13:52:58Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-08-10 | **Labels:** dependencies, on-merge: backport to 1.5.x, github_actions | **URL:** https://github.com/scverse/scvi-tools/pull/3964
-
-Backport PR #3963: build(deps): bump the actions-deps group with 3 updates
-
-## #3810: Backport PR #3575 on branch 1.4.x (Model: DiagVI (new))
-**PR:** #3810 | **Last activity:** 2026-08-10T13:33:37Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-05-12 | **Labels:** on-merge: backport to 1.4.x | **URL:** https://github.com/scverse/scvi-tools/pull/3810
-
-Backport PR #3575: Model: DiagVI (new)
 
 ## #3575: Model: DiagVI (new)
 **PR:** #3575 | **Last activity:** 2026-08-10T13:33:22Z
@@ -2602,12 +6923,6 @@ So, in order to use that, we need to install scvi-tools[diagvi], as recalled
 
 **@michelta00 on `src/scvi/external/diagvi/_utils.py`:** Similar to above, the updated graph handling resolves this.
 
-## #3809: Backport PR #3805 on branch 1.4.x (Fix: grouped-label classification when use_labels_groups=True need to use logits =false.)
-**PR:** #3809 | **Last activity:** 2026-08-10T13:33:08Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-05-12 | **Labels:** on-merge: backport to 1.4.x | **URL:** https://github.com/scverse/scvi-tools/pull/3809
-
-Backport PR #3805: Fix: grouped-label classification when use_labels_groups=True need to use logits =false.
-
 ## #3805: Fix: grouped-label classification when use_labels_groups=True need to use logits =false.
 **PR:** #3805 | **Last activity:** 2026-08-10T13:00:15Z
 **State:** merged | **Author:** @ori-kron-wis | **Comments:** 2 | **Created:** 2026-05-11 | **Labels:** on-merge: backport to 1.4.x | **URL:** https://github.com/scverse/scvi-tools/pull/3805
@@ -2618,21 +6933,9 @@ close https://github.com/scverse/scvi-tools/issues/3804
 
 **@ori-kron-wis on `src/scvi/module/_scanvae.py`:** @codex address this issue
 
-## #3808: Backport PR #3803 on branch 1.4.x (fix: updates for mudata, scarches tests for anndata 13)
-**PR:** #3808 | **Last activity:** 2026-08-10T13:00:08Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-05-12 | **Labels:** on-merge: backport to 1.4.x | **URL:** https://github.com/scverse/scvi-tools/pull/3808
-
-Backport PR #3803: fix: updates for mudata, scarches tests for anndata 13
-
 ## #3803: fix: updates for mudata, scarches tests for anndata 13
 **PR:** #3803 | **Last activity:** 2026-08-10T12:01:05Z
 **State:** merged | **Author:** @ori-kron-wis | **Comments:** 0 | **Created:** 2026-05-10 | **Labels:** on-merge: backport to 1.4.x | **URL:** https://github.com/scverse/scvi-tools/pull/3803
-
-## #3807: Backport PR #3797 on branch 1.4.x (feat: Add mudata support for TOTALANVI)
-**PR:** #3807 | **Last activity:** 2026-08-10T12:01:02Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-05-12 | **Labels:** on-merge: backport to 1.4.x | **URL:** https://github.com/scverse/scvi-tools/pull/3807
-
-Backport PR #3797: feat: Add mudata support for TOTALANVI
 
 ## #3797: feat: Add mudata support for TOTALANVI
 **PR:** #3797 | **Last activity:** 2026-08-10T11:01:08Z
@@ -2671,43 +6974,13 @@ The alternative as mentioned would be to build off base cuda to make sure this i
 
 **@ori-kron-wis:** Reverted as it made problems in our GitHub actions self hosted CUDA stations; Well reconsider again in the future
 
-## #3961: Backport PR #3955 on branch 1.5.x (build(deps): bump the actions-deps group with 2 updates)
-**PR:** #3961 | **Last activity:** 2026-08-05T06:23:40Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-08-05 | **Labels:** dependencies, on-merge: backport to 1.5.x, github_actions | **URL:** https://github.com/scverse/scvi-tools/pull/3961
-
-Backport PR #3955: build(deps): bump the actions-deps group with 2 updates
-
-## #3959: Backport PR #3958 on branch 1.5.x (fix: methylvi mudata updates)
-**PR:** #3959 | **Last activity:** 2026-08-04T12:39:00Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-08-04 | **Labels:** on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/3959
-
-Backport PR #3958: fix: methylvi mudata updates
-
 ## #3958: fix: methylvi mudata updates
 **PR:** #3958 | **Last activity:** 2026-08-04T12:27:50Z
 **State:** merged | **Author:** @ori-kron-wis | **Comments:** 0 | **Created:** 2026-08-04 | **Labels:** on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/3958
 
-## #3957: Backport PR #3956 on branch 1.5.x ([pre-commit.ci] pre-commit autoupdate)
-**PR:** #3957 | **Last activity:** 2026-08-04T06:50:38Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-08-04 | **Labels:** on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/3957
-
-Backport PR #3956: [pre-commit.ci] pre-commit autoupdate
-
-## #3953: Backport PR #3952 on branch 1.5.x (fix: defer requests import in scvi.hub._url to point of use)
-**PR:** #3953 | **Last activity:** 2026-07-29T08:19:14Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-07-29 | **Labels:** on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/3953
-
-Backport PR #3952: fix: defer requests import in scvi.hub._url to point of use
-
 ## #3952: fix: defer requests import in scvi.hub._url to point of use
 **PR:** #3952 | **Last activity:** 2026-07-29T07:37:03Z
 **State:** merged | **Author:** @ori-kron-wis | **Comments:** 0 | **Created:** 2026-07-29 | **Labels:** on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/3952
-
-## #3951: Backport PR #3950 on branch 1.5.x (fix: defer huggingface_hub import in scvi.hub to point of use)
-**PR:** #3951 | **Last activity:** 2026-07-29T07:04:15Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-07-29 | **Labels:** hub, private tests, internet tests, on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/3951
-
-Backport PR #3950: fix: defer huggingface_hub import in scvi.hub to point of use
 
 ## #3778: refactor: Warning messages for scviva tools spatial models in scvi-tools
 **PR:** #3778 | **Last activity:** 2026-07-29T07:02:32Z
@@ -3124,24 +7397,6 @@ I think the behaviour should be as follows:
 
 **@Hrovatin on `src/scvi/module/_vae.py`:** That also sounds good as loong as all can be injected
 
-## #3908: Refactor [WIP]: Removed the spatial models from scvi-tools in v1.6 and move them to scVIVA-Tools
-**PR:** #3908 | **Last activity:** 2026-07-28T11:35:38Z
-**State:** open | **Author:** @ori-kron-wis | **Comments:** 0 | **Created:** 2026-07-09 | **Labels:** cuda tests, on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/3908
-
-inc all peripheral classes/functions that are no longer used
-
-## #3946: Backport PR #3943 on branch 1.5.x (build(deps): bump the actions-deps group with 3 updates)
-**PR:** #3946 | **Last activity:** 2026-07-28T11:21:49Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-07-28 | **Labels:** dependencies, on-merge: backport to 1.5.x, github_actions | **URL:** https://github.com/scverse/scvi-tools/pull/3946
-
-Backport PR #3943: build(deps): bump the actions-deps group with 3 updates
-
-## #3945: Backport PR #3944 on branch 1.5.x (fix: GitHub withholds repo Actions secrets (CODECOV_TOKEN) from workow runs triggered by dependabot[bot])
-**PR:** #3945 | **Last activity:** 2026-07-28T11:00:44Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-07-28 | **Labels:** on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/3945
-
-Backport PR #3944: fix: GitHub withholds repo Actions secrets (CODECOV_TOKEN) from workow runs triggered by dependabot[bot]
-
 ## #3754: feat: add shared memory for DDP data deduplication
 **PR:** #3754 | **Last activity:** 2026-07-28T10:44:34Z
 **State:** open | **Author:** @ori-kron-wis | **Comments:** 0 | **Created:** 2026-03-19 | **Labels:** on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/3754
@@ -3153,18 +7408,6 @@ Backport PR #3944: fix: GitHub withholds repo Actions secrets (CODECOV_TOKEN) fr
 close https://github.com/scverse/scvi-tools/issues/3698
 
 **@ori-kron-wis:** Only VAE has this change for now
-
-## #3796: Backport PR #3795 on branch 1.4.x (docs: automated update of tutorials)
-**PR:** #3796 | **Last activity:** 2026-07-28T10:01:02Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-04-29 | **Labels:** on-merge: backport to 1.4.x | **URL:** https://github.com/scverse/scvi-tools/pull/3796
-
-Backport PR #3795: docs: automated update of tutorials
-
-## #3942: Backport PR #3607 on branch 1.5.x (refactor: use the scverse cookiecutter template)
-**PR:** #3942 | **Last activity:** 2026-07-28T09:54:02Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-07-28 | **Labels:** autotune, hub, cuda tests, custom_dataloader, optional tests, internet tests, windows tests, macos tests, mlflow, on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/3942
-
-Backport PR #3607: refactor: use the scverse cookiecutter template
 
 ## #3823: feat: scVI-X release
 **PR:** #3823 | **Last activity:** 2026-07-28T09:37:23Z
@@ -3282,48 +7525,6 @@ Do we have an agent for this specific task? If so, sure, let's run it.
 
 **@Zethson:** Looks like everything is green 🚀
 
-## #3941: Backport PR #3940 on branch 1.5.x ([pre-commit.ci] pre-commit autoupdate)
-**PR:** #3941 | **Last activity:** 2026-07-27T19:02:46Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-07-27 | **Labels:** on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/3941
-
-Backport PR #3940: [pre-commit.ci] pre-commit autoupdate
-
-## #3794: Backport PR #3793 on branch 1.4.x ([pre-commit.ci] pre-commit autoupdate)
-**PR:** #3794 | **Last activity:** 2026-07-27T06:30:49Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-04-28 | **Labels:** on-merge: backport to 1.4.x | **URL:** https://github.com/scverse/scvi-tools/pull/3794
-
-Backport PR #3793: [pre-commit.ci] pre-commit autoupdate
-
-## #3939: Backport PR #3938 on branch 1.5.x (docs: automated update of tutorials)
-**PR:** #3939 | **Last activity:** 2026-07-26T13:40:15Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-07-26 | **Labels:** on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/3939
-
-Backport PR #3938: docs: automated update of tutorials
-
-## #3791: Backport PR #3778 on branch 1.4.x (refactor: Warning messages for scviva tools spatial models in scvi-tools)
-**PR:** #3791 | **Last activity:** 2026-07-22T13:40:35Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-04-23 | **Labels:** on-merge: backport to 1.4.x | **URL:** https://github.com/scverse/scvi-tools/pull/3791
-
-Backport PR #3778: refactor: Warning messages for scviva tools spatial models in scvi-tools
-
-## #3936: Backport PR #3935 on branch 1.5.x (docs: Update docs with recent changes and RAPIDS comments)
-**PR:** #3936 | **Last activity:** 2026-07-22T13:15:18Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-07-22 | **Labels:** on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/3936
-
-Backport PR #3935: docs: Update docs with recent changes and RAPIDS comments
-
-## #3934: Backport PR #3933 on branch 1.5.x (fix: emit warnings that were silently discarded)
-**PR:** #3934 | **Last activity:** 2026-07-22T11:08:16Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-07-22 | **Labels:** on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/3934
-
-Backport PR #3933: fix: emit warnings that were silently discarded
-
-## #3790: Backport PR #3788 on branch 1.4.x ([pre-commit.ci] pre-commit autoupdate)
-**PR:** #3790 | **Last activity:** 2026-07-22T09:31:48Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-04-23 | **Labels:** on-merge: backport to 1.4.x | **URL:** https://github.com/scverse/scvi-tools/pull/3790
-
-Backport PR #3788: [pre-commit.ci] pre-commit autoupdate
-
 ## #3933: fix: emit warnings that were silently discarded
 **PR:** #3933 | **Last activity:** 2026-07-22T07:25:29Z
 **State:** merged | **Author:** @jissen706 | **Comments:** 1 | **Created:** 2026-07-21 | **Labels:** on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/3933
@@ -3367,42 +7568,6 @@ Adds `tests/test_warnings.py`:
 1. `test_no_bare_warning_statements` — an AST scan asse …
 
 **@ori-kron-wis:** Approved. Thank you!
-
-## #3932: Backport PR #3931 on branch 1.5.x (docs: Update changlog)
-**PR:** #3932 | **Last activity:** 2026-07-21T12:25:34Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-07-21 | **Labels:** on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/3932
-
-Backport PR #3931: docs: Update changlog
-
-## #3930: Backport PR #3928 on branch 1.5.x ([pre-commit.ci] pre-commit autoupdate)
-**PR:** #3930 | **Last activity:** 2026-07-21T07:58:18Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-07-21 | **Labels:** on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/3930
-
-Backport PR #3928: [pre-commit.ci] pre-commit autoupdate
-
-## #3929: Backport PR #3927 on branch 1.5.x (fix: saving mudata with ray autotune)
-**PR:** #3929 | **Last activity:** 2026-07-21T07:22:40Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-07-21 | **Labels:** autotune, on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/3929
-
-Backport PR #3927: fix: saving mudata with ray autotune
-
-## #3926: Backport PR #3925 on branch 1.5.x (docs: update to RTD)
-**PR:** #3926 | **Last activity:** 2026-07-20T12:04:48Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-07-20 | **Labels:** on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/3926
-
-Backport PR #3925: docs: update to RTD
-
-## #3924: Backport PR #3923 on branch 1.5.x (docs: taking care of docstring for methylvi and other RTD errors fixes)
-**PR:** #3924 | **Last activity:** 2026-07-20T08:59:47Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-07-20 | **Labels:** on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/3924
-
-Backport PR #3923: docs: taking care of docstring for methylvi and other RTD errors fixes
-
-## #3922: Backport PR #3921 on branch 1.5.x (docs: render de_silent docstring placeholder in model methods)
-**PR:** #3922 | **Last activity:** 2026-07-20T08:04:06Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-07-20 | **Labels:** on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/3922
-
-Backport PR #3921: docs: render de_silent docstring placeholder in model methods
 
 ## #3921: docs: render de_silent docstring placeholder in model methods
 **PR:** #3921 | **Last activity:** 2026-07-20T07:40:02Z
@@ -3449,12 +7614,6 @@ The change is documentation-only in effect: it adds the decorator (and the
 
 **@ori-kron-wis:** @jissen706 Thank you! That was missed indeed. merged (I will take care of the followup)
 
-## #3787: Backport PR #3783 on branch 1.4.x (fix: adding sysvi DE option and test.)
-**PR:** #3787 | **Last activity:** 2026-07-18T13:00:31Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-04-19 | **Labels:** autotune, on-merge: backport to 1.4.x | **URL:** https://github.com/scverse/scvi-tools/pull/3787
-
-Backport PR #3783: fix: adding sysvi DE option and test.
-
 ## #3783: fix: adding sysvi DE option and test.
 **PR:** #3783 | **Last activity:** 2026-07-18T12:30:31Z
 **State:** merged | **Author:** @ori-kron-wis | **Comments:** 1 | **Created:** 2026-04-16 | **Labels:** autotune, on-merge: backport to 1.4.x | **URL:** https://github.com/scverse/scvi-tools/pull/3783
@@ -3463,18 +7622,6 @@ also remove local_mode=True from updated ray version autotune tests.
 close https://github.com/scverse/scvi-tools/issues/3782
 
 **@ori-kron-wis:** also Jax updated version is not installed now. pinning it
-
-## #3781: Backport PR #3780 on branch 1.4.x ([pre-commit.ci] pre-commit autoupdate)
-**PR:** #3781 | **Last activity:** 2026-07-13T08:32:13Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-04-14 | **Labels:** on-merge: backport to 1.4.x | **URL:** https://github.com/scverse/scvi-tools/pull/3781
-
-Backport PR #3780: [pre-commit.ci] pre-commit autoupdate
-
-## #3779: Backport PR #3727 on branch 1.4.x (docs: add documentation for new differential abundance method)
-**PR:** #3779 | **Last activity:** 2026-07-12T13:30:42Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-04-13 | **Labels:** user guide, on-merge: backport to 1.4.x | **URL:** https://github.com/scverse/scvi-tools/pull/3779
-
-Backport PR #3727: docs: add documentation for new differential abundance method
 
 ## #3727: docs: add documentation for new differential abundance method
 **PR:** #3727 | **Last activity:** 2026-07-12T13:00:59Z
@@ -3487,12 +7634,6 @@ Added a page in the user guide to explain the new differential abundance method,
 **@lordy5:** @ori-kron-wis Hi Ori,
 This is finished now and should be ready to merge.
 
-## #3777: Backport PR #3776 on branch 1.4.x (fix: AttributeError after rich upgrade and MultiVI errors after Mudata upgrade)
-**PR:** #3777 | **Last activity:** 2026-07-11T10:30:29Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-04-12 | **Labels:** on-merge: backport to 1.4.x | **URL:** https://github.com/scverse/scvi-tools/pull/3777
-
-Backport PR #3776: fix: AttributeError after rich upgrade and MultiVI errors after Mudata upgrade
-
 ## #3776: fix: AttributeError after rich upgrade and MultiVI errors after Mudata upgrade
 **PR:** #3776 | **Last activity:** 2026-07-11T10:30:25Z
 **State:** merged | **Author:** @ori-kron-wis | **Comments:** 1 | **Created:** 2026-04-12 | **Labels:** on-merge: backport to 1.4.x | **URL:** https://github.com/scverse/scvi-tools/pull/3776
@@ -3501,41 +7642,17 @@ Backport PR #3776: fix: AttributeError after rich upgrade and MultiVI errors aft
 close https://github.com/scverse/scvi-tools/issues/3774
 close https://github.com/scverse/scvi-tools/issues/3774
 
-## #3772: Backport PR #3741 on branch 1.4.x (docs: added docs for LLM agent integration with scvi-tools)
-**PR:** #3772 | **Last activity:** 2026-07-08T12:31:22Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-04-09 | **Labels:** macos tests, on-merge: backport to 1.4.x | **URL:** https://github.com/scverse/scvi-tools/pull/3772
-
-Backport PR #3741: docs: added docs for LLM agent integration with scvi-tools
-
 ## #3741: docs: added docs for LLM agent integration with scvi-tools
 **PR:** #3741 | **Last activity:** 2026-07-08T12:30:52Z
 **State:** merged | **Author:** @ori-kron-wis | **Comments:** 1 | **Created:** 2026-03-05 | **Labels:** macos tests, on-merge: backport to 1.4.x | **URL:** https://github.com/scverse/scvi-tools/pull/3741
 
 **@ori-kron-wis:** close https://github.com/scverse/scvi-tools/issues/3769
 
-## #3771: Backport PR #3768 on branch 1.4.x ([pre-commit.ci] pre-commit autoupdate)
-**PR:** #3771 | **Last activity:** 2026-07-08T10:01:02Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-04-09 | **Labels:** on-merge: backport to 1.4.x | **URL:** https://github.com/scverse/scvi-tools/pull/3771
-
-Backport PR #3768: [pre-commit.ci] pre-commit autoupdate
-
 ## #3798: feat: Add RESOLVI graph dataloader integration and benchmark CI
 **PR:** #3798 | **Last activity:** 2026-07-07T14:09:52Z
 **State:** open | **Author:** @ori-kron-wis | **Comments:** 1 | **Created:** 2026-05-05 | **Labels:** on-merge: backport to 1.5.x | **URL:** https://github.com/scverse/scvi-tools/pull/3798
 
 **@canergen on `src/scvi/dataloaders/_graph_dataloader.py`:** You still use this construct.
-
-## #3767: Backport PR #3766 on branch 1.4.x (docs: updated for mlx)
-**PR:** #3767 | **Last activity:** 2026-07-02T15:00:39Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-04-03 | **Labels:** on-merge: backport to 1.4.x | **URL:** https://github.com/scverse/scvi-tools/pull/3767
-
-Backport PR #3766: docs: updated for mlx
-
-## #3765: Backport PR #3764 on branch 1.4.x ([pre-commit.ci] pre-commit autoupdate)
-**PR:** #3765 | **Last activity:** 2026-06-29T07:30:53Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-03-31 | **Labels:** on-merge: backport to 1.4.x | **URL:** https://github.com/scverse/scvi-tools/pull/3765
-
-Backport PR #3764: [pre-commit.ci] pre-commit autoupdate
 
 ## #3886: fix(resolvi): reduce peak memory during RESOLVI.load()
 **PR:** #3886 | **Last activity:** 2026-06-28T10:56:38Z
@@ -3592,12 +7709,6 @@ This adds `flax` to the import guard in `_trainingplans.py` to match the upstrea
 
 **@ori-kron-wis:** Added it without the additional test
 
-## #3761: Backport PR #3760 on branch 1.4.x ([pre-commit.ci] pre-commit autoupdate)
-**PR:** #3761 | **Last activity:** 2026-06-22T08:31:05Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-03-24 | **Labels:** on-merge: backport to 1.4.x | **URL:** https://github.com/scverse/scvi-tools/pull/3761
-
-Backport PR #3760: [pre-commit.ci] pre-commit autoupdate
-
 ## #3699: Add DRVI
 **PR:** #3699 | **Last activity:** 2026-06-21T08:45:19Z
 **State:** closed | **Author:** @moinfar | **Comments:** 3 | **Created:** 2026-02-04 | **Labels:** on-merge: backport to 1.4.x | **URL:** https://github.com/scverse/scvi-tools/pull/3699
@@ -3629,29 +7740,11 @@ Thanks for your time.
 I don't know why this was automatically closed after I hard reset my main branch in the forked repo.
 I made a new pull request #3866 with much more reuse of scvi code and removed as much extra functionality as possible (2k compared to 8k lines here). I added more info there.
 
-## #3758: Backport PR #3756 on branch 1.4.x (fix: use persistent=False for n_obs_per_sample buffer in TorchMRVAE to avoid state_dict conflict on load of custom dataloader module)
-**PR:** #3758 | **Last activity:** 2026-06-20T16:00:47Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-03-22 | **Labels:** custom_dataloader, on-merge: backport to 1.4.x | **URL:** https://github.com/scverse/scvi-tools/pull/3758
-
-Backport PR #3756: fix: use persistent=False for n_obs_per_sample buffer in TorchMRVAE to avoid state_dict conflict on load of custom dataloader module
-
-## #3757: Backport PR #3563 on branch 1.4.x (build: Adding support for python3.14)
-**PR:** #3757 | **Last activity:** 2026-06-20T14:30:39Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-03-22 | **Labels:** jax, autotune, hub, cuda tests, private tests, resolution tests, custom_dataloader, optional tests, internet tests, windows tests, macos tests, on-merge: backport to 1.4.x, nonJAX, mlflow | **URL:** https://github.com/scverse/scvi-tools/pull/3757
-
-Backport PR #3563: build: Adding support for python3.14 [WIP]
-
 ## #3563: build: Adding support for python3.14
 **PR:** #3563 | **Last activity:** 2026-06-20T14:30:20Z
 **State:** merged | **Author:** @ori-kron-wis | **Comments:** 0 | **Created:** 2025-10-20 | **Labels:** jax, autotune, hub, cuda tests, private tests, resolution tests, custom_dataloader, optional tests, internet tests, windows tests, macos tests, mps, on-merge: backport to 1.4.x, nonJAX, mlflow | **URL:** https://github.com/scverse/scvi-tools/pull/3563
 
 PR is ready but we will wait for other packages to be supportive (https://github.com/ray-project/ray/issues/56434)
-
-## #3755: Backport PR #3749 on branch 1.4.x (fix: PyTorch MRVI to match JAX implementation and work on GPU)
-**PR:** #3755 | **Last activity:** 2026-06-17T18:00:54Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-03-19 | **Labels:** jax, on-merge: backport to 1.4.x, nonJAX | **URL:** https://github.com/scverse/scvi-tools/pull/3755
-
-Backport PR #3749: fix: PyTorch MRVI to match JAX implementation and work on GPU
 
 ## #3749: fix: PyTorch MRVI to match JAX implementation and work on GPU
 **PR:** #3749 | **Last activity:** 2026-06-17T16:30:59Z
@@ -3702,36 +7795,6 @@ Absolutely, something I had to fix sometime ago. It's about adding carry‑forwa
 
 **@ori-kron-wis:** @justjhong can  we merge?
 
-## #3847: Backport PR #3844 on branch 1.4.x ([pre-commit.ci] pre-commit autoupdate)
-**PR:** #3847 | **Last activity:** 2026-06-16T06:02:30Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-06-16 | **Labels:** on-merge: backport to 1.4.x | **URL:** https://github.com/scverse/scvi-tools/pull/3847
-
-Backport PR #3844: [pre-commit.ci] pre-commit autoupdate
-
-## #3753: Backport PR #3752 on branch 1.4.x (ci: Update for codecov definitions with carry‑forward flags.)
-**PR:** #3753 | **Last activity:** 2026-06-15T14:03:51Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-03-17 | **Labels:** on-merge: backport to 1.4.x | **URL:** https://github.com/scverse/scvi-tools/pull/3753
-
-Backport PR #3752: ci: Update for codecov definitions with carry‑forward flags.
-
-## #3751: Backport PR #3750 on branch 1.4.x ([pre-commit.ci] pre-commit autoupdate)
-**PR:** #3751 | **Last activity:** 2026-06-14T20:00:11Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-03-16 | **Labels:** on-merge: backport to 1.4.x | **URL:** https://github.com/scverse/scvi-tools/pull/3751
-
-Backport PR #3750: [pre-commit.ci] pre-commit autoupdate
-
-## #3747: Backport PR #3746 on branch 1.4.x ([pre-commit.ci] pre-commit autoupdate)
-**PR:** #3747 | **Last activity:** 2026-06-07T22:00:34Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-03-09 | **Labels:** on-merge: backport to 1.4.x | **URL:** https://github.com/scverse/scvi-tools/pull/3747
-
-Backport PR #3746: [pre-commit.ci] pre-commit autoupdate
-
-## #3745: Backport PR #3743 on branch 1.4.x (tests: change download files from github repo of scvi-data to scverse s3)
-**PR:** #3745 | **Last activity:** 2026-06-07T08:01:10Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-03-09 | **Labels:** autotune, internet tests, on-merge: backport to 1.4.x | **URL:** https://github.com/scverse/scvi-tools/pull/3745
-
-Backport PR #3743: tests: change download files from github repo of scvi-data to scverse s3
-
 ## #3833: implementing scpoli in scvi tools 🚧
 **PR:** #3833 | **Last activity:** 2026-06-06T10:41:56Z
 **State:** closed | **Author:** @ishitamjain | **Comments:** 1 | **Created:** 2026-06-06 | **URL:** https://github.com/scverse/scvi-tools/pull/3833
@@ -3740,57 +7803,9 @@ Integrating scpoli with the scvi tools, initial commit now will start tranining
 
 **@ishitamjain:** Wrong repo
 
-## #3740: Backport PR #3739 on branch 1.4.x (docs: automated update of tutorials)
-**PR:** #3740 | **Last activity:** 2026-06-01T12:01:25Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-03-03 | **Labels:** on-merge: backport to 1.4.x | **URL:** https://github.com/scverse/scvi-tools/pull/3740
-
-Backport PR #3739: docs: automated update of tutorials
-
-## #3737: Backport PR #3736 on branch 1.4.x ([pre-commit.ci] pre-commit autoupdate)
-**PR:** #3737 | **Last activity:** 2026-05-31T19:00:35Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-03-02 | **Labels:** on-merge: backport to 1.4.x | **URL:** https://github.com/scverse/scvi-tools/pull/3737
-
-Backport PR #3736: [pre-commit.ci] pre-commit autoupdate
-
-## #3735: Backport PR #3733 on branch 1.4.x (fix: scvi-hub tests)
-**PR:** #3735 | **Last activity:** 2026-05-31T16:00:39Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-03-02 | **Labels:** private tests, on-merge: backport to 1.4.x | **URL:** https://github.com/scverse/scvi-tools/pull/3735
-
-Backport PR #3733: fix: scvi-hub tests
-
-## #3732: Backport PR #3728 on branch 1.4.x (release: Prepare for release 1.4.2)
-**PR:** #3732 | **Last activity:** 2026-05-27T12:00:29Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-02-26 | **Labels:** on-merge: backport to 1.4.x | **URL:** https://github.com/scverse/scvi-tools/pull/3732
-
-Backport PR #3728: release: Prepare for release 1.4.2
-
-## #3731: Backport PR #3730 on branch 1.4.x (docs: automated update of tutorials)
-**PR:** #3731 | **Last activity:** 2026-05-27T10:31:58Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-02-26 | **Labels:** on-merge: backport to 1.4.x | **URL:** https://github.com/scverse/scvi-tools/pull/3731
-
-Backport PR #3730: docs: automated update of tutorials
-
-## #3729: Backport PR #3722 on branch 1.4.x (feat: MLX SCVI addons)
-**PR:** #3729 | **Last activity:** 2026-05-27T10:31:32Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-02-26 | **Labels:** macos tests, on-merge: backport to 1.4.x | **URL:** https://github.com/scverse/scvi-tools/pull/3729
-
-Backport PR #3722: feat: MLX SCVI addons
-
 ## #3722: feat: MLX SCVI addons
 **PR:** #3722 | **Last activity:** 2026-05-27T10:01:19Z
 **State:** merged | **Author:** @ori-kron-wis | **Comments:** 0 | **Created:** 2026-02-22 | **Labels:** macos tests, on-merge: backport to 1.4.x | **URL:** https://github.com/scverse/scvi-tools/pull/3722
-
-## #3726: Backport PR #3725 on branch 1.4.x ([pre-commit.ci] pre-commit autoupdate)
-**PR:** #3726 | **Last activity:** 2026-05-25T08:10:41Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-02-24 | **Labels:** on-merge: backport to 1.4.x | **URL:** https://github.com/scverse/scvi-tools/pull/3726
-
-Backport PR #3725: [pre-commit.ci] pre-commit autoupdate
-
-## #3724: Backport PR #3618 on branch 1.4.x (feat: add differential abundance for scvi-tools models)
-**PR:** #3724 | **Last activity:** 2026-05-24T14:00:41Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-02-23 | **Labels:** on-merge: backport to 1.4.x | **URL:** https://github.com/scverse/scvi-tools/pull/3724
-
-Backport PR #3618: feat: add differential abundance for scvi-tools models
 
 ## #3618: feat: add differential abundance for scvi-tools models
 **PR:** #3618 | **Last activity:** 2026-05-24T14:00:20Z
@@ -3827,12 +7842,6 @@ Thanks for the feedback and thoughts. I was also thinking about many of these th
 
 **@florianingelfinger:** I think for CytoVI I would keep the DA as is (otherwise there may be some adaptation needed). I would also expose the aggregation function as for many cases the logsumexp favors high DA scores for outlier samples compared to sth like the logmedian.
 
-## #3723: Backport PR #3701 on branch 1.4.x (feat: Resolvi fix)
-**PR:** #3723 | **Last activity:** 2026-05-24T13:30:58Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-02-23 | **Labels:** windows tests, on-merge: backport to 1.4.x | **URL:** https://github.com/scverse/scvi-tools/pull/3723
-
-Backport PR #3701: feat: Resolvi fix
-
 ## #3701: feat: Resolvi fix
 **PR:** #3701 | **Last activity:** 2026-05-24T13:00:34Z
 **State:** merged | **Author:** @ori-kron-wis | **Comments:** 0 | **Created:** 2026-02-08 | **Labels:** windows tests, on-merge: backport to 1.4.x | **URL:** https://github.com/scverse/scvi-tools/pull/3701
@@ -3841,63 +7850,15 @@ This is the addition added to ResolVI, following peer-reviews.
 
 We can see the codes changes more clearly here.
 
-## #3721: Backport PR #3720 on branch 1.4.x (tests: adding scheduled flag to work only from scverse/scvi-tools repo)
-**PR:** #3721 | **Last activity:** 2026-05-23T12:30:09Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-02-22 | **Labels:** on-merge: backport to 1.4.x | **URL:** https://github.com/scverse/scvi-tools/pull/3721
-
-Backport PR #3720: tests: adding scheduled flag to work only from scverse/scvi-tools repo
-
-## #3719: Backport PR #3598 on branch 1.4.x (feat: Support for MLX in scvi model)
-**PR:** #3719 | **Last activity:** 2026-05-20T14:30:32Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-02-19 | **Labels:** macos tests, on-merge: backport to 1.4.x | **URL:** https://github.com/scverse/scvi-tools/pull/3719
-
-Backport PR #3598: feat: Support for MLX in scvi model
-
 ## #3598: feat: Support for MLX in scvi model
 **PR:** #3598 | **Last activity:** 2026-05-20T14:01:08Z
 **State:** merged | **Author:** @ori-kron-wis | **Comments:** 0 | **Created:** 2025-11-12 | **Labels:** macos tests, on-merge: backport to 1.4.x | **URL:** https://github.com/scverse/scvi-tools/pull/3598
 
 close https://github.com/scverse/scvi-tools/issues/3268
 
-## #3716: Backport PR #3715 on branch 1.4.x ([pre-commit.ci] pre-commit autoupdate)
-**PR:** #3716 | **Last activity:** 2026-05-18T10:35:40Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-02-17 | **Labels:** on-merge: backport to 1.4.x | **URL:** https://github.com/scverse/scvi-tools/pull/3716
-
-Backport PR #3715: [pre-commit.ci] pre-commit autoupdate
-
-## #3714: Backport PR #3712 on branch 1.4.x (fix: in mlflow, add index to tables for better aggregations and visualizations)
-**PR:** #3714 | **Last activity:** 2026-05-17T09:00:45Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-02-16 | **Labels:** on-merge: backport to 1.4.x, mlflow | **URL:** https://github.com/scverse/scvi-tools/pull/3714
-
-Backport PR #3712: fix: in mlflow, add index to tables for better aggregations and visualizations
-
-## #3710: Backport PR #3708 on branch 1.4.x (fix: update for the resolvi IS again)
-**PR:** #3710 | **Last activity:** 2026-05-12T08:30:57Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-02-11 | **Labels:** optional tests, on-merge: backport to 1.4.x | **URL:** https://github.com/scverse/scvi-tools/pull/3710
-
-Backport PR #3708: fix: update for the resolvi IS again
-
-## #3707: Backport PR #3697 on branch 1.4.x (fix: Revert the resolvi flag of IS)
-**PR:** #3707 | **Last activity:** 2026-05-11T12:03:03Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-02-10 | **Labels:** optional tests, on-merge: backport to 1.4.x | **URL:** https://github.com/scverse/scvi-tools/pull/3707
-
-Backport PR #3697: fix: Revert the resolvi flag of IS
-
 ## #3697: fix: Revert the resolvi flag of IS
 **PR:** #3697 | **Last activity:** 2026-05-11T11:31:41Z
 **State:** merged | **Author:** @ori-kron-wis | **Comments:** 0 | **Created:** 2026-02-02 | **Labels:** optional tests, on-merge: backport to 1.4.x | **URL:** https://github.com/scverse/scvi-tools/pull/3697
-
-## #3706: Backport PR #3705 on branch 1.4.x ([pre-commit.ci] pre-commit autoupdate)
-**PR:** #3706 | **Last activity:** 2026-05-10T21:00:57Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-02-09 | **Labels:** on-merge: backport to 1.4.x | **URL:** https://github.com/scverse/scvi-tools/pull/3706
-
-Backport PR #3705: [pre-commit.ci] pre-commit autoupdate
-
-## #3704: Backport PR #3703 on branch 1.4.x (refactor: improve slow tests in scvi-tools and put all jax tests under new flag)
-**PR:** #3704 | **Last activity:** 2026-05-10T12:02:11Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-02-09 | **URL:** https://github.com/scverse/scvi-tools/pull/3704
-
-Backport PR #3703: refactor: improve slow tests in scvi-tools and put all jax tests under new flag
 
 ## #3703: refactor: improve slow tests in scvi-tools and put all jax tests under new flag
 **PR:** #3703 | **Last activity:** 2026-05-10T11:39:05Z
@@ -3921,18 +7882,6 @@ Backport PR #3703: refactor: improve slow tests in scvi-tools and put all jax te
 
 to check what are the changes from main once we update the branch
 
-## #3696: Backport PR #3679 on branch 1.4.x (fix: Adding a flag of whether to run Importance Sampling in RESOLVI Differential Experssion)
-**PR:** #3696 | **Last activity:** 2026-05-02T18:00:37Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-02-01 | **Labels:** cuda tests, optional tests, on-merge: backport to 1.4.x | **URL:** https://github.com/scverse/scvi-tools/pull/3696
-
-Backport PR #3679: fix: Adding a flag of whether to run Importance Sampling in RESOLVI Differential Experssion
-
-## #3695: Backport PR #3694 on branch 1.4.x (Fix: Numpyro updates for dist.Normal that affects MrVI JAX)
-**PR:** #3695 | **Last activity:** 2026-05-02T17:30:05Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-02-01 | **Labels:** optional tests, on-merge: backport to 1.4.x, nonJAX | **URL:** https://github.com/scverse/scvi-tools/pull/3695
-
-Backport PR #3694: Fix: Numpyro updates for dist.Normal that affects MrVI JAX
-
 ## #3679: fix: Adding a flag of whether to run Importance Sampling in RESOLVI Differential Experssion
 **PR:** #3679 | **Last activity:** 2026-05-02T17:30:05Z
 **State:** merged | **Author:** @ori-kron-wis | **Comments:** 2 | **Created:** 2026-01-19 | **Labels:** cuda tests, optional tests, on-merge: backport to 1.4.x | **URL:** https://github.com/scverse/scvi-tools/pull/3679
@@ -3955,29 +7904,11 @@ In any case the flag of IS + num of samples / Monte Carlo steps should be open f
 
 Changed from dist.Normal(...).to_event(1) to MultivariateNormal with diagonal covariance because numpyro's MixtureSameFamily no longer accepts Independent distributions as components
 
-## #3693: Backport PR #3690 on branch 1.4.x (Feat: Add support for running scVI-Tools on TPU)
-**PR:** #3693 | **Last activity:** 2026-05-02T14:30:29Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-02-01 | **Labels:** cuda tests, on-merge: backport to 1.4.x, nonJAX | **URL:** https://github.com/scverse/scvi-tools/pull/3693
-
-Backport PR #3690: Feat: Add support for running scVI-Tools on TPU
-
-## #3692: Backport PR #3691 on branch 1.4.x (Fix: case of loading a minified adata into a non-minified-model)
-**PR:** #3692 | **Last activity:** 2026-05-02T12:30:51Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-02-01 | **Labels:** hub, private tests, optional tests, internet tests, on-merge: backport to 1.4.x | **URL:** https://github.com/scverse/scvi-tools/pull/3692
-
-Backport PR #3691: Fix: case of loading a minified adata into a non-minified-model
-
 ## #3690: Feat: Add support for running scVI-Tools on TPU
 **PR:** #3690 | **Last activity:** 2026-05-02T12:30:40Z
 **State:** merged | **Author:** @ori-kron-wis | **Comments:** 0 | **Created:** 2026-01-28 | **Labels:** cuda tests, on-merge: backport to 1.4.x, nonJAX | **URL:** https://github.com/scverse/scvi-tools/pull/3690
 
 close https://github.com/scverse/scvi-tools/issues/3688
-
-## #3689: Backport PR #3638 on branch 1.4.x (refactor: pandas3 support)
-**PR:** #3689 | **Last activity:** 2026-04-28T12:30:42Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-01-28 | **Labels:** autotune, cuda tests, private tests, custom_dataloader, optional tests, internet tests, on-merge: backport to 1.4.x, nonJAX, mlflow | **URL:** https://github.com/scverse/scvi-tools/pull/3689
-
-Backport PR #3638: refactor: pandas3 support
 
 ## #3638: refactor: pandas3 support
 **PR:** #3638 | **Last activity:** 2026-04-28T12:00:49Z
@@ -3989,35 +7920,11 @@ need to wait for anndata, mudata, scanpy updates
 
 **@ori-kron-wis:** We will have to remove all `pip install git+https://github.com/scverse/anndata appears` in the yaml of test once anndata is released as well as the changes in pyproject (will not need to pin anything)
 
-## #3686: Backport PR #3685 on branch 1.4.x ([pre-commit.ci] pre-commit autoupdate)
-**PR:** #3686 | **Last activity:** 2026-04-26T19:01:29Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-01-26 | **Labels:** on-merge: backport to 1.4.x | **URL:** https://github.com/scverse/scvi-tools/pull/3686
-
-Backport PR #3685: [pre-commit.ci] pre-commit autoupdate
-
-## #3681: Backport PR #3680 on branch 1.4.x ([pre-commit.ci] pre-commit autoupdate)
-**PR:** #3681 | **Last activity:** 2026-04-21T09:00:58Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-01-21 | **Labels:** on-merge: backport to 1.4.x | **URL:** https://github.com/scverse/scvi-tools/pull/3681
-
-Backport PR #3680: [pre-commit.ci] pre-commit autoupdate
-
-## #3678: Backport PR #3677 on branch 1.4.x (Tests: Added dispersion tests, including for scviva (+support))
-**PR:** #3678 | **Last activity:** 2026-04-18T11:30:08Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-01-18 | **Labels:** on-merge: backport to 1.4.x | **URL:** https://github.com/scverse/scvi-tools/pull/3678
-
-Backport PR #3677: Tests: Added dispersion tests, including for scviva (+support)
-
 ## #3677: Tests: Added dispersion tests, including for scviva (+support)
 **PR:** #3677 | **Last activity:** 2026-04-18T10:30:19Z
 **State:** merged | **Author:** @ori-kron-wis | **Comments:** 0 | **Created:** 2026-01-18 | **Labels:** on-merge: backport to 1.4.x | **URL:** https://github.com/scverse/scvi-tools/pull/3677
 
 close https://github.com/scverse/scvi-tools/issues/3676
-
-## #3675: Backport PR #3666 on branch 1.4.x (feat: Introduce plan/trainer config objects with merge helpers. (#2904))
-**PR:** #3675 | **Last activity:** 2026-04-15T17:00:36Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-01-15 | **Labels:** autotune, hub, cuda tests, custom_dataloader, optional tests, internet tests, on-merge: backport to 1.4.x, nonJAX, mlflow | **URL:** https://github.com/scverse/scvi-tools/pull/3675
-
-Backport PR #3666: feat: Introduce plan/trainer config objects with merge helpers. (#2904)
 
 ## #3666: feat: Introduce plan/trainer config objects with merge helpers. (#2904)
 **PR:** #3666 | **Last activity:** 2026-04-15T14:33:33Z
@@ -4043,61 +7950,13 @@ Backport PR #3666: feat: Introduce plan/trainer config objects with merge helper
 
 **@ori-kron-wis:** Looks fine to me, thanks @Sprengmeister-dev
 
-## #3671: Backport PR #3670 on branch 1.4.x ([pre-commit.ci] pre-commit autoupdate)
-**PR:** #3671 | **Last activity:** 2026-04-12T19:00:35Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-01-12 | **Labels:** on-merge: backport to 1.4.x | **URL:** https://github.com/scverse/scvi-tools/pull/3671
-
-Backport PR #3670: [pre-commit.ci] pre-commit autoupdate
-
-## #3668: Backport PR #3667 on branch 1.4.x (refactor: Changing figshare storage to SCVERSE S3)
-**PR:** #3668 | **Last activity:** 2026-04-08T09:36:03Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-01-08 | **Labels:** internet tests, on-merge: backport to 1.4.x | **URL:** https://github.com/scverse/scvi-tools/pull/3668
-
-Backport PR #3667: refactor: Changing figshare storage to SCVERSE S3
-
-## #3661: Backport PR #3660 on branch 1.4.x (fix: IG gets cont and categ covs in the reverse order)
-**PR:** #3661 | **Last activity:** 2026-03-31T09:30:30Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-12-31 | **Labels:** on-merge: backport to 1.4.x | **URL:** https://github.com/scverse/scvi-tools/pull/3661
-
-Backport PR #3660: fix: IG gets cont and categ covs in the reverse order
-
 ## #3660: fix: IG gets cont and categ covs in the reverse order
 **PR:** #3660 | **Last activity:** 2026-03-31T09:00:28Z
 **State:** merged | **Author:** @ori-kron-wis | **Comments:** 0 | **Created:** 2025-12-31 | **Labels:** on-merge: backport to 1.4.x | **URL:** https://github.com/scverse/scvi-tools/pull/3660
 
-## #3659: Backport PR #3658 on branch 1.4.x (Fix: Resolvi module lognormal calculation)
-**PR:** #3659 | **Last activity:** 2026-03-28T14:30:30Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-12-28 | **Labels:** on-merge: backport to 1.4.x | **URL:** https://github.com/scverse/scvi-tools/pull/3659
-
-Backport PR #3658: Fix: Resolvi module lognormal calculation
-
 ## #3658: Fix: Resolvi module lognormal calculation
 **PR:** #3658 | **Last activity:** 2026-03-28T14:00:34Z
 **State:** merged | **Author:** @ori-kron-wis | **Comments:** 0 | **Created:** 2025-12-28 | **Labels:** on-merge: backport to 1.4.x | **URL:** https://github.com/scverse/scvi-tools/pull/3658
-
-## #3657: Backport PR #3656 on branch 1.4.x ([pre-commit.ci] pre-commit autoupdate)
-**PR:** #3657 | **Last activity:** 2026-03-22T18:30:44Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-12-22 | **Labels:** on-merge: backport to 1.4.x | **URL:** https://github.com/scverse/scvi-tools/pull/3657
-
-Backport PR #3656: [pre-commit.ci] pre-commit autoupdate
-
-## #3652: Backport PR #3651 on branch 1.4.x (Fix: checkpointing for TOTALVI)
-**PR:** #3652 | **Last activity:** 2026-03-18T14:30:20Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-12-18 | **Labels:** on-merge: backport to 1.4.x | **URL:** https://github.com/scverse/scvi-tools/pull/3652
-
-Backport PR #3651: Fix: checkpointing for TOTALVI
-
-## #3653: Backport PR #3648 on branch 1.4.x ([pre-commit.ci] pre-commit autoupdate)
-**PR:** #3653 | **Last activity:** 2026-03-18T14:05:01Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-12-18 | **Labels:** on-merge: backport to 1.4.x | **URL:** https://github.com/scverse/scvi-tools/pull/3653
-
-Backport PR #3648: [pre-commit.ci] pre-commit autoupdate
-
-## #3654: Backport PR #3649 on branch 1.4.x (Fix bug in computing MRVI stratifications for adata other than self.adata)
-**PR:** #3654 | **Last activity:** 2026-03-18T14:04:55Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-12-18 | **Labels:** on-merge: backport to 1.4.x | **URL:** https://github.com/scverse/scvi-tools/pull/3654
-
-Backport PR #3649: Fix bug in computing MRVI stratifications for adata other than self.adata
 
 ## #3649: Fix bug in computing MRVI stratifications for adata other than self.adata
 **PR:** #3649 | **Last activity:** 2026-03-18T14:04:31Z
@@ -4107,43 +7966,13 @@ Addresses issue of running `get_local_sample_distances` on an anndata object oth
 
 **@ori-kron-wis (review, approved):** LGTM
 
-## #3646: Backport PR #3643 on branch 1.4.x (release: prepare files for release v1.4.1)
-**PR:** #3646 | **Last activity:** 2026-03-10T11:01:03Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-12-10 | **Labels:** autotune, cuda tests, private tests, resolution tests, custom_dataloader, optional tests, internet tests, macos tests, on-merge: backport to 1.4.x, nonJAX, mlflow | **URL:** https://github.com/scverse/scvi-tools/pull/3646
-
-Backport PR #3643: release: prepare files for release v1.4.1
-
 ## #3643: release: prepare files for release v1.4.1
 **PR:** #3643 | **Last activity:** 2026-03-10T11:00:52Z
 **State:** merged | **Author:** @ori-kron-wis | **Comments:** 0 | **Created:** 2025-12-10 | **Labels:** autotune, cuda tests, private tests, resolution tests, custom_dataloader, optional tests, internet tests, macos tests, on-merge: backport to 1.4.x, nonJAX, mlflow | **URL:** https://github.com/scverse/scvi-tools/pull/3643
 
-## #3642: Backport PR #3641 on branch 1.4.x (fix: issue with mrvi in lamin custom dataloader)
-**PR:** #3642 | **Last activity:** 2026-03-09T12:30:57Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-12-09 | **Labels:** custom_dataloader, optional tests, on-merge: backport to 1.4.x, nonJAX | **URL:** https://github.com/scverse/scvi-tools/pull/3642
-
-Backport PR #3641: fix: issue with mrvi in lamin custom dataloader
-
 ## #3641: fix: issue with mrvi in lamin custom dataloader
 **PR:** #3641 | **Last activity:** 2026-03-09T12:30:45Z
 **State:** merged | **Author:** @ori-kron-wis | **Comments:** 0 | **Created:** 2025-12-09 | **Labels:** custom_dataloader, optional tests, on-merge: backport to 1.4.x, nonJAX | **URL:** https://github.com/scverse/scvi-tools/pull/3641
-
-## #3640: Backport PR #3639 on branch 1.4.x ([pre-commit.ci] pre-commit autoupdate)
-**PR:** #3640 | **Last activity:** 2026-03-08T22:00:36Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-12-08 | **Labels:** on-merge: backport to 1.4.x | **URL:** https://github.com/scverse/scvi-tools/pull/3640
-
-Backport PR #3639: [pre-commit.ci] pre-commit autoupdate
-
-## #3637: Backport PR #3628 on branch 1.4.x (Fix: loading a model with adata=None and adata not exists)
-**PR:** #3637 | **Last activity:** 2026-03-08T09:00:42Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-12-08 | **Labels:** on-merge: backport to 1.4.x | **URL:** https://github.com/scverse/scvi-tools/pull/3637
-
-Backport PR #3628: Fix: loading a model with adata=None and adata not exists
-
-## #3636: Backport PR #3615 on branch 1.4.x (fix: loading mechanism for new mrvi)
-**PR:** #3636 | **Last activity:** 2026-03-08T08:31:18Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-12-08 | **Labels:** on-merge: backport to 1.4.x | **URL:** https://github.com/scverse/scvi-tools/pull/3636
-
-Backport PR #3615: fix: loading mechanism for new mrvi
 
 ## #3628: Fix: loading a model with adata=None and adata not exists
 **PR:** #3628 | **Last activity:** 2026-03-08T08:31:17Z
@@ -4155,12 +7984,6 @@ Have support to still load model with adata=None where adata not exists (like wi
 
 **@ori-kron-wis:** close https://github.com/scverse/scvi-tools/issues/3623
 
-## #3635: Backport PR #3622 on branch 1.4.x (fix: use the modality name and not hard coded "rna" or "atac" in multivi)
-**PR:** #3635 | **Last activity:** 2026-03-08T08:31:04Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-12-08 | **Labels:** on-merge: backport to 1.4.x | **URL:** https://github.com/scverse/scvi-tools/pull/3635
-
-Backport PR #3622: fix: use the modality name and not hard coded "rna" or "atac" in multivi
-
 ## #3615: fix: loading mechanism for new mrvi
 **PR:** #3615 | **Last activity:** 2026-03-08T08:30:56Z
 **State:** merged | **Author:** @ori-kron-wis | **Comments:** 0 | **Created:** 2025-11-23 | **Labels:** on-merge: backport to 1.4.x | **URL:** https://github.com/scverse/scvi-tools/pull/3615
@@ -4169,37 +7992,13 @@ Backport PR #3622: fix: use the modality name and not hard coded "rna" or "atac"
 **PR:** #3622 | **Last activity:** 2026-03-08T08:00:59Z
 **State:** merged | **Author:** @ori-kron-wis | **Comments:** 0 | **Created:** 2025-11-26 | **Labels:** on-merge: backport to 1.4.x | **URL:** https://github.com/scverse/scvi-tools/pull/3622
 
-## #3634: Backport PR #3629 on branch 1.4.x (Fix: batch size setting problem in ContrastiveVI)
-**PR:** #3634 | **Last activity:** 2026-03-08T08:00:34Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-12-08 | **Labels:** on-merge: backport to 1.4.x | **URL:** https://github.com/scverse/scvi-tools/pull/3634
-
-Backport PR #3629: Fix: batch size setting problem in ContrastiveVI
-
-## #3633: Backport PR #3632 on branch 1.4.x (build: support for ray 2.51+, igraph 1.0.0+)
-**PR:** #3633 | **Last activity:** 2026-03-08T08:00:11Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-12-08 | **Labels:** autotune, internet tests, windows tests, on-merge: backport to 1.4.x | **URL:** https://github.com/scverse/scvi-tools/pull/3633
-
-Backport PR #3632: build: support for ray 2.51+, igraph 1.0.0+
-
 ## #3632: build: support for ray 2.51+, igraph 1.0.0+
 **PR:** #3632 | **Last activity:** 2026-03-08T07:30:11Z
 **State:** merged | **Author:** @ori-kron-wis | **Comments:** 0 | **Created:** 2025-12-07 | **Labels:** autotune, internet tests, windows tests, on-merge: backport to 1.4.x | **URL:** https://github.com/scverse/scvi-tools/pull/3632
 
-## #3631: Backport PR #3630 on branch 1.4.x ([pre-commit.ci] pre-commit autoupdate)
-**PR:** #3631 | **Last activity:** 2026-03-02T08:00:16Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-12-02 | **Labels:** on-merge: backport to 1.4.x | **URL:** https://github.com/scverse/scvi-tools/pull/3631
-
-Backport PR #3630: [pre-commit.ci] pre-commit autoupdate
-
 ## #3713: feat: new features benchmark branch mlx assymetric annbatch
 **PR:** #3713 | **Last activity:** 2026-02-26T09:46:04Z
 **State:** closed | **Author:** @ori-kron-wis | **Comments:** 0 | **Created:** 2026-02-12 | **URL:** https://github.com/scverse/scvi-tools/pull/3713
-
-## #3621: Backport PR #3380 on branch 1.4.x (Feat: Update DestVI V2 model )
-**PR:** #3621 | **Last activity:** 2026-02-24T16:05:24Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-11-26 | **Labels:** on-merge: backport to 1.4.x | **URL:** https://github.com/scverse/scvi-tools/pull/3621
-
-Backport PR #3380: Feat: Update DestVI V2 model
 
 ## #3380: Feat: Update DestVI V2 model
 **PR:** #3380 | **Last activity:** 2026-02-24T15:31:18Z
@@ -4208,12 +8007,6 @@ Backport PR #3380: Feat: Update DestVI V2 model
 merge with main branch
 
 **@ori-kron-wis:** close https://github.com/scverse/scvi-tools/issues/1826
-
-## #3619: Backport PR #3617 on branch 1.4.x ([pre-commit.ci] pre-commit autoupdate)
-**PR:** #3619 | **Last activity:** 2026-02-23T08:00:07Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-11-25 | **Labels:** on-merge: backport to 1.4.x | **URL:** https://github.com/scverse/scvi-tools/pull/3619
-
-Backport PR #3617: [pre-commit.ci] pre-commit autoupdate
 
 ## #3616: feat: differential abundance for scvi-tools models
 **PR:** #3616 | **Last activity:** 2026-02-22T20:05:42Z
@@ -4229,29 +8022,11 @@ I still need to update comments, function headers, figure out return type for DA
 
 Yes I didn't mean to do that I will fix it.
 
-## #3718: Backport PR #3717 on branch 1.4.x (feat: Added support for MutliGPU & covariates in JaxSCVI, and put MRVI default to Torch instread of JAX)
-**PR:** #3718 | **Last activity:** 2026-02-19T14:23:20Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2026-02-19 | **Labels:** jax, on-merge: backport to 1.4.x | **URL:** https://github.com/scverse/scvi-tools/pull/3718
-
-Backport PR #3717: feat: Added support for MutliGPU & covariates in JaxSCVI, and put MRVI default to Torch instread of JAX
-
 ## #3717: feat: Added support for MutliGPU & covariates in JaxSCVI, and put MRVI default to Torch instread of JAX
 **PR:** #3717 | **Last activity:** 2026-02-19T13:44:15Z
 **State:** merged | **Author:** @ori-kron-wis | **Comments:** 0 | **Created:** 2026-02-18 | **Labels:** jax, on-merge: backport to 1.4.x | **URL:** https://github.com/scverse/scvi-tools/pull/3717
 
 Also changed default mrvi to torch and added multgpu for JAXSCVI and dealt with Sparse0.18 breaking change for PPC
-
-## #3614: Backport PR #3613 on branch 1.4.x (fix: reduce number of default mc_samples in DE so vmap will work for pytorch MRVI with GPU)
-**PR:** #3614 | **Last activity:** 2026-02-18T09:30:33Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-11-20 | **Labels:** on-merge: backport to 1.4.x | **URL:** https://github.com/scverse/scvi-tools/pull/3614
-
-Backport PR #3613: fix: reduce number of default mc_samples in DE so vmap will work for pytorch MRVI with GPU
-
-## #3612: Backport PR #3601 on branch 1.4.x (fix: Added a fix to all models that fail using external indices w/o test indices)
-**PR:** #3612 | **Last activity:** 2026-02-17T19:30:21Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-11-19 | **Labels:** private tests, on-merge: backport to 1.4.x | **URL:** https://github.com/scverse/scvi-tools/pull/3612
-
-Backport PR #3601: fix: Added a fix to all models that fail using external indices w/o test indices
 
 ## #3601: fix: Added a fix to all models that fail using external indices w/o test indices
 **PR:** #3601 | **Last activity:** 2026-02-17T19:30:05Z
@@ -4259,69 +8034,21 @@ Backport PR #3601: fix: Added a fix to all models that fail using external indic
 
 close https://github.com/scverse/scvi-tools/issues/3599
 
-## #3610: Backport PR #3609 on branch 1.4.x (docs: mrvi reference)
-**PR:** #3610 | **Last activity:** 2026-02-17T08:00:37Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-11-19 | **Labels:** on-merge: backport to 1.4.x | **URL:** https://github.com/scverse/scvi-tools/pull/3610
-
-Backport PR #3609: docs: mrvi reference
-
 ## #3609: docs: mrvi reference
 **PR:** #3609 | **Last activity:** 2026-02-17T07:31:06Z
 **State:** merged | **Author:** @ori-kron-wis | **Comments:** 0 | **Created:** 2025-11-19 | **Labels:** on-merge: backport to 1.4.x | **URL:** https://github.com/scverse/scvi-tools/pull/3609
-
-## #3608: Backport PR #3606 on branch 1.4.x (docs: adding scvi-hub reference)
-**PR:** #3608 | **Last activity:** 2026-02-16T15:31:15Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-11-18 | **Labels:** on-merge: backport to 1.4.x | **URL:** https://github.com/scverse/scvi-tools/pull/3608
-
-Backport PR #3606: docs: adding scvi-hub reference
 
 ## #3606: docs: adding scvi-hub reference
 **PR:** #3606 | **Last activity:** 2026-02-16T15:31:08Z
 **State:** merged | **Author:** @ori-kron-wis | **Comments:** 0 | **Created:** 2025-11-18 | **Labels:** on-merge: backport to 1.4.x | **URL:** https://github.com/scverse/scvi-tools/pull/3606
 
-## #3605: Backport PR #3602 on branch 1.4.x ([pre-commit.ci] pre-commit autoupdate)
-**PR:** #3605 | **Last activity:** 2026-02-16T10:30:43Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-11-18 | **Labels:** on-merge: backport to 1.4.x | **URL:** https://github.com/scverse/scvi-tools/pull/3605
-
-Backport PR #3602: [pre-commit.ci] pre-commit autoupdate
-
-## #3604: Backport PR #3603 on branch 1.4.x (Update contributing guide link in README.md)
-**PR:** #3604 | **Last activity:** 2026-02-16T08:00:36Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-11-18 | **Labels:** on-merge: backport to 1.4.x | **URL:** https://github.com/scverse/scvi-tools/pull/3604
-
-Backport PR #3603: Update contributing guide link in README.md
-
-## #3597: Backport PR #3596 on branch 1.4.x (docs: additional typos fix by AI for docstrings of functions)
-**PR:** #3597 | **Last activity:** 2026-02-10T13:31:00Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-11-12 | **Labels:** on-merge: backport to 1.4.x | **URL:** https://github.com/scverse/scvi-tools/pull/3597
-
-Backport PR #3596: docs: additional typos fix by AI for docstrings of functions
-
 ## #3596: docs: additional typos fix by AI for docstrings of functions
 **PR:** #3596 | **Last activity:** 2026-02-10T13:00:55Z
 **State:** merged | **Author:** @ori-kron-wis | **Comments:** 0 | **Created:** 2025-11-12 | **Labels:** on-merge: backport to 1.4.x | **URL:** https://github.com/scverse/scvi-tools/pull/3596
 
-## #3595: Backport PR #3573 on branch 1.4.x (Feat: ML FLow integration)
-**PR:** #3595 | **Last activity:** 2026-02-09T13:03:30Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-11-11 | **Labels:** on-merge: backport to 1.4.x, mlflow | **URL:** https://github.com/scverse/scvi-tools/pull/3595
-
-Backport PR #3573: Feat: ML FLow integration
-
-## #3594: Backport PR #3580 on branch 1.4.x (feat: Add configurable mudata filename during autotune run)
-**PR:** #3594 | **Last activity:** 2026-02-09T12:31:56Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-11-11 | **Labels:** autotune, on-merge: backport to 1.4.x | **URL:** https://github.com/scverse/scvi-tools/pull/3594
-
-Backport PR #3580: feat: Add configurable mudata filename during autotune run
-
 ## #3573: Feat: ML FLow integration
 **PR:** #3573 | **Last activity:** 2026-02-09T12:30:44Z
 **State:** merged | **Author:** @ori-kron-wis | **Comments:** 0 | **Created:** 2025-10-23 | **Labels:** on-merge: backport to 1.4.x, mlflow | **URL:** https://github.com/scverse/scvi-tools/pull/3573
-
-## #3593: Backport PR #3579 on branch 1.4.x (Feat: Adding get_normalized_expression to mrvi in torch)
-**PR:** #3593 | **Last activity:** 2026-02-09T12:01:13Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-11-11 | **Labels:** on-merge: backport to 1.4.x | **URL:** https://github.com/scverse/scvi-tools/pull/3593
-
-Backport PR #3579: Feat: Adding get_normalized_expression to mrvi in torch
 
 ## #3580: feat: Add configurable mudata filename during autotune run
 **PR:** #3580 | **Last activity:** 2026-02-09T12:00:47Z
@@ -4331,39 +8058,9 @@ Backport PR #3579: Feat: Adding get_normalized_expression to mrvi in torch
 
 **@ori-kron-wis:** close https://github.com/scverse/scvi-tools/issues/3537
 
-## #3592: Backport PR #3586 on branch 1.4.x (fix: torch mrvi inference on gpu)
-**PR:** #3592 | **Last activity:** 2026-02-09T10:31:26Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-11-11 | **Labels:** on-merge: backport to 1.4.x | **URL:** https://github.com/scverse/scvi-tools/pull/3592
-
-Backport PR #3586: fix: torch mrvi inference on gpu
-
-## #3591: Backport PR #3588 on branch 1.4.x ([pre-commit.ci] pre-commit autoupdate)
-**PR:** #3591 | **Last activity:** 2026-02-09T08:30:39Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-11-11 | **Labels:** on-merge: backport to 1.4.x | **URL:** https://github.com/scverse/scvi-tools/pull/3591
-
-Backport PR #3588: [pre-commit.ci] pre-commit autoupdate
-
-## #3590: Backport PR #3587 on branch 1.4.x (docs: Fixes to docs that were done using AI agent)
-**PR:** #3590 | **Last activity:** 2026-02-09T08:00:47Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-11-11 | **Labels:** on-merge: backport to 1.4.x | **URL:** https://github.com/scverse/scvi-tools/pull/3590
-
-Backport PR #3587: docs: Fixes to docs that were done using AI agent
-
 ## #3587: docs: Fixes to docs that were done using AI agent
 **PR:** #3587 | **Last activity:** 2026-02-09T08:00:12Z
 **State:** merged | **Author:** @ori-kron-wis | **Comments:** 0 | **Created:** 2025-11-10 | **Labels:** on-merge: backport to 1.4.x | **URL:** https://github.com/scverse/scvi-tools/pull/3587
-
-## #3584: Backport PR #3583 on branch 1.4.x (docs: automated update of tutorials)
-**PR:** #3584 | **Last activity:** 2026-02-04T11:01:43Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-11-06 | **Labels:** on-merge: backport to 1.4.x | **URL:** https://github.com/scverse/scvi-tools/pull/3584
-
-Backport PR #3583: docs: automated update of tutorials
-
-## #3582: Backport PR #3581 on branch 1.4.x ([pre-commit.ci] pre-commit autoupdate)
-**PR:** #3582 | **Last activity:** 2026-02-02T07:30:35Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-11-04 | **Labels:** on-merge: backport to 1.4.x | **URL:** https://github.com/scverse/scvi-tools/pull/3582
-
-Backport PR #3581: [pre-commit.ci] pre-commit autoupdate
 
 ## #3570: Model: DiagVI
 **PR:** #3570 | **Last activity:** 2026-01-28T08:00:32Z
@@ -4371,51 +8068,9 @@ Backport PR #3581: [pre-commit.ci] pre-commit autoupdate
 
 **@ori-kron-wis:** closing here, a duplicate of https://github.com/scverse/scvi-tools/pull/3575
 
-## #3577: Backport PR #3576 on branch 1.4.x ([pre-commit.ci] pre-commit autoupdate)
-**PR:** #3577 | **Last activity:** 2026-01-26T13:00:20Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-10-28 | **Labels:** on-merge: backport to 1.4.x | **URL:** https://github.com/scverse/scvi-tools/pull/3577
-
-Backport PR #3576: [pre-commit.ci] pre-commit autoupdate
-
-## #3569: Backport PR #3568 on branch 1.4.x ([pre-commit.ci] pre-commit autoupdate)
-**PR:** #3569 | **Last activity:** 2026-01-19T06:30:51Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-10-21 | **Labels:** on-merge: backport to 1.4.x | **URL:** https://github.com/scverse/scvi-tools/pull/3569
-
-Backport PR #3568: [pre-commit.ci] pre-commit autoupdate
-
-## #3567: Backport PR #3566 on branch 1.4.x (docs: automated update of tutorials)
-**PR:** #3567 | **Last activity:** 2026-01-18T12:05:12Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-10-20 | **Labels:** on-merge: backport to 1.4.x | **URL:** https://github.com/scverse/scvi-tools/pull/3567
-
-Backport PR #3566: docs: automated update of tutorials
-
-## #3565: Backport PR #3564 on branch 1.4.x (release: Release 1.4.0.post1)
-**PR:** #3565 | **Last activity:** 2026-01-18T08:30:42Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-10-20 | **Labels:** on-merge: backport to 1.4.x | **URL:** https://github.com/scverse/scvi-tools/pull/3565
-
-Backport PR #3564: release: Release 1.4.0.post1
-
 ## #3564: release: Release 1.4.0.post1
 **PR:** #3564 | **Last activity:** 2026-01-18T08:00:19Z
 **State:** merged | **Author:** @ori-kron-wis | **Comments:** 0 | **Created:** 2025-10-20 | **Labels:** on-merge: backport to 1.4.x | **URL:** https://github.com/scverse/scvi-tools/pull/3564
-
-## #3562: Backport PR #3561 on branch 1.4.x (Fix: Update totalvi legacy load function with new state_dict parameters)
-**PR:** #3562 | **Last activity:** 2026-01-17T14:01:14Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-10-19 | **Labels:** on-merge: backport to 1.4.x | **URL:** https://github.com/scverse/scvi-tools/pull/3562
-
-Backport PR #3561: Fix: Update totalvi legacy load function with new state_dict parameters
-
-## #3560: Backport PR #3556 on branch 1.4.x (Fix: Elaborate on exception during training start crash)
-**PR:** #3560 | **Last activity:** 2026-01-17T11:30:12Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-10-19 | **Labels:** jax, on-merge: backport to 1.4.x | **URL:** https://github.com/scverse/scvi-tools/pull/3560
-
-Backport PR #3556: Fix: Elaborate on exception during training start crash
-
-## #3559: Backport PR #3558 on branch 1.4.x (test: removing jax from test-suite)
-**PR:** #3559 | **Last activity:** 2026-01-17T11:30:06Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-10-19 | **Labels:** on-merge: backport to 1.4.x, nonJAX | **URL:** https://github.com/scverse/scvi-tools/pull/3559
-
-Backport PR #3558: test: removing jax from test-suite
 
 ## #3558: test: removing jax from test-suite
 **PR:** #3558 | **Last activity:** 2026-01-17T11:00:09Z
@@ -4477,12 +8132,6 @@ fix in LDA perplexity calc also
 
 close https://github.com/scverse/scvi-tools/issues/3445
 
-## #3555: Backport PR #3545 on branch 1.4.x (feat: Adding support for mudata in scib-metrics optimization)
-**PR:** #3555 | **Last activity:** 2026-01-13T11:30:27Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-10-15 | **Labels:** autotune, on-merge: backport to 1.4.x | **URL:** https://github.com/scverse/scvi-tools/pull/3555
-
-Backport PR #3545: feat: Adding support for mudata in scib-metrics optimization
-
 ## #3545: feat: Adding support for mudata in scib-metrics optimization
 **PR:** #3545 | **Last activity:** 2026-01-13T10:30:49Z
 **State:** merged | **Author:** @ori-kron-wis | **Comments:** 2 | **Created:** 2025-09-28 | **Labels:** autotune, on-merge: backport to 1.4.x | **URL:** https://github.com/scverse/scvi-tools/pull/3545
@@ -4490,18 +8139,6 @@ Backport PR #3545: feat: Adding support for mudata in scib-metrics optimization
 **@ori-kron-wis:** close https://github.com/scverse/scvi-tools/issues/3537
 
 **@ori-kron-wis:** Need to wait for this to be released first: https://github.com/YosefLab/scib-metrics/pull/234
-
-## #3554: Backport PR #3534 on branch 1.4.x (test: fixing lamin tests)
-**PR:** #3554 | **Last activity:** 2026-01-13T10:00:35Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-10-15 | **Labels:** custom_dataloader, on-merge: backport to 1.4.x | **URL:** https://github.com/scverse/scvi-tools/pull/3554
-
-Backport PR #3534: test: fixing lamin tests
-
-## #3553: Backport PR #3551 on branch 1.4.x ([pre-commit.ci] pre-commit autoupdate)
-**PR:** #3553 | **Last activity:** 2026-01-13T08:30:36Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-10-15 | **Labels:** on-merge: backport to 1.4.x | **URL:** https://github.com/scverse/scvi-tools/pull/3553
-
-Backport PR #3551: [pre-commit.ci] pre-commit autoupdate
 
 ## #3665: feat: Introduce plan/trainer config objects with merge helpers. (#2904)
 **PR:** #3665 | **Last activity:** 2026-01-01T19:32:06Z
@@ -4587,83 +8224,17 @@ Backport PR #3551: [pre-commit.ci] pre-commit autoupdate
   - `plan_kwargs` and `**trainer_kwargs` remain supported; explicit configs are additive.
   - Notebooks updated in the `docs/tutorials/notebooks` submodule.
 
-## #3550: Backport PR #3548 on branch 1.4.x ([pre-commit.ci] pre-commit autoupdate)
-**PR:** #3550 | **Last activity:** 2025-12-29T07:00:58Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-09-30 | **Labels:** on-merge: backport to 1.4.x | **URL:** https://github.com/scverse/scvi-tools/pull/3550
-
-Backport PR #3548: [pre-commit.ci] pre-commit autoupdate
-
-## #3547: Backport PR #3538 on branch 1.4.x (fix: UnboundLocalError for sliced_data in AnnTorchDataset.__getitem__)
-**PR:** #3547 | **Last activity:** 2025-12-28T12:00:46Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-09-29 | **Labels:** custom_dataloader, optional tests, on-merge: backport to 1.4.x | **URL:** https://github.com/scverse/scvi-tools/pull/3547
-
-Backport PR #3538: fix: UnboundLocalError for sliced_data in AnnTorchDataset.__getitem__
-
-## #3544: Backport PR #3543 on branch 1.4.x (Fix in non multiGPU training to have history saved in memory, and not on disk by default)
-**PR:** #3544 | **Last activity:** 2025-12-28T08:00:19Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-09-28 | **Labels:** cuda tests, on-merge: backport to 1.4.x | **URL:** https://github.com/scverse/scvi-tools/pull/3544
-
-Backport PR #3543: Fix in non multiGPU training to have history saved in memory, and not on disk by default
-
-## #3542: Backport PR #3540 on branch 1.4.x ([pre-commit.ci] pre-commit autoupdate)
-**PR:** #3542 | **Last activity:** 2025-12-24T06:00:20Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-09-25 | **Labels:** on-merge: backport to 1.4.x | **URL:** https://github.com/scverse/scvi-tools/pull/3542
-
-Backport PR #3540: [pre-commit.ci] pre-commit autoupdate
-
-## #3533: Backport PR #3532 on branch 1.4.x ([pre-commit.ci] pre-commit autoupdate)
-**PR:** #3533 | **Last activity:** 2025-12-15T10:30:44Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-09-16 | **Labels:** on-merge: backport to 1.4.x | **URL:** https://github.com/scverse/scvi-tools/pull/3533
-
-Backport PR #3532: [pre-commit.ci] pre-commit autoupdate
-
-## #3531: Backport PR #3530 on branch 1.4.x (docs: automated update of tutorials)
-**PR:** #3531 | **Last activity:** 2025-12-13T13:19:40Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-09-14 | **Labels:** on-merge: backport to 1.4.x | **URL:** https://github.com/scverse/scvi-tools/pull/3531
-
-Backport PR #3530: docs: automated update of tutorials
-
-## #3529: Backport PR #3527 on branch 1.4.x (docs: automated update of tutorials)
-**PR:** #3529 | **Last activity:** 2025-12-13T13:19:02Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-09-14 | **Labels:** on-merge: backport to 1.4.x | **URL:** https://github.com/scverse/scvi-tools/pull/3529
-
-Backport PR #3527: docs: automated update of tutorials
-
-## #3528: Backport PR #3526 on branch 1.4.x (release: v1.4)
-**PR:** #3528 | **Last activity:** 2025-12-13T13:19:01Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-09-14 | **Labels:** on-merge: backport to 1.4.x | **URL:** https://github.com/scverse/scvi-tools/pull/3528
-
-Backport PR #3526: release: v1.4
-
-## #3525: Backport PR #3524 on branch 1.3.x (feat: expose solver paramter to becnhmarker during autotune)
-**PR:** #3525 | **Last activity:** 2025-12-13T13:17:40Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-09-14 | **Labels:** on-merge: backport to 1.3.x | **URL:** https://github.com/scverse/scvi-tools/pull/3525
-
-Backport PR #3524: feat: expose solver paramter to becnhmarker during autotune
-
 ## #3524: feat: expose solver paramter to becnhmarker during autotune
 **PR:** #3524 | **Last activity:** 2025-12-13T13:17:03Z
 **State:** merged | **Author:** @ori-kron-wis | **Comments:** 1 | **Created:** 2025-09-14 | **Labels:** on-merge: backport to 1.3.x | **URL:** https://github.com/scverse/scvi-tools/pull/3524
 
 **@ori-kron-wis:** close https://github.com/scverse/scvi-tools/issues/3521
 
-## #3523: Backport PR #3494 on branch 1.3.x (feat: scviva scarches)
-**PR:** #3523 | **Last activity:** 2025-12-11T16:00:59Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-09-12 | **Labels:** on-merge: backport to 1.3.x | **URL:** https://github.com/scverse/scvi-tools/pull/3523
-
-Backport PR #3494: feat: scviva scarches
-
 ## #3494: feat: scviva scarches
 **PR:** #3494 | **Last activity:** 2025-12-11T12:30:18Z
 **State:** merged | **Author:** @ori-kron-wis | **Comments:** 1 | **Created:** 2025-09-02 | **Labels:** on-merge: backport to 1.3.x | **URL:** https://github.com/scverse/scvi-tools/pull/3494
 
 **@ori-kron-wis:** close https://github.com/scverse/scvi-tools/issues/3320
-
-## #3520: Backport PR #3426 on branch 1.3.x (Refactor: Make Jax optional dependency)
-**PR:** #3520 | **Last activity:** 2025-12-10T12:30:48Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-09-11 | **Labels:** autotune, hub, cuda tests, private tests, custom_dataloader, on-merge: backport to 1.3.x, optional tests, internet tests, cuda optional tests | **URL:** https://github.com/scverse/scvi-tools/pull/3520
-
-Backport PR #3426: Refactor: Make Jax optional dependency
 
 ## #3482: chore(deps): add constraint to jax and jaxlib
 **PR:** #3482 | **Last activity:** 2025-12-10T12:30:17Z
@@ -4704,18 +8275,6 @@ side note: i think the git pr should be merging into the mrvitorch impl pr since
 
 **@ori-kron-wis on `src/scvi/distributions/_negative_binomial.py`:** The idea with all of those additions is to check jax and its dependencies are installed, as this PR is all about making it optional. Once we will remove JAX , we will remove those things as well, without the need to consider lazy-load as well
 
-## #3519: Backport PR #3517 on branch 1.3.x (docs: automated update of tutorials)
-**PR:** #3519 | **Last activity:** 2025-12-10T11:30:49Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-09-11 | **Labels:** on-merge: backport to 1.3.x | **URL:** https://github.com/scverse/scvi-tools/pull/3519
-
-Backport PR #3517: docs: automated update of tutorials
-
-## #3518: Backport PR #3516 on branch 1.3.x (Fix: Added missing model history in case of MultiGPU and able to log on step)
-**PR:** #3518 | **Last activity:** 2025-12-10T11:30:49Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-09-11 | **Labels:** autotune, hub, cuda tests, private tests, custom_dataloader, on-merge: backport to 1.3.x, optional tests, internet tests, cuda optional tests | **URL:** https://github.com/scverse/scvi-tools/pull/3518
-
-Backport PR #3516: Fix: Added missing model history in case of MultiGPU and able to log on step
-
 ## #3516: Fix: Added missing model history in case of MultiGPU and able to log on step
 **PR:** #3516 | **Last activity:** 2025-12-10T11:00:17Z
 **State:** merged | **Author:** @ori-kron-wis | **Comments:** 1 | **Created:** 2025-09-10 | **Labels:** autotune, hub, cuda tests, private tests, custom_dataloader, on-merge: backport to 1.3.x, optional tests, internet tests, cuda optional tests | **URL:** https://github.com/scverse/scvi-tools/pull/3516
@@ -4744,12 +8303,6 @@ multivi & totalvi minification on mudata
 
 **@ori-kron-wis:** close https://github.com/scverse/scvi-tools/issues/2257
 
-## #3515: Backport PR #3506 on branch 1.3.x (tests: change the tests to be on py3.13 by default)
-**PR:** #3515 | **Last activity:** 2025-12-09T10:30:28Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-09-10 | **Labels:** autotune, hub, cuda tests, private tests, custom_dataloader, on-merge: backport to 1.3.x, optional tests, internet tests, cuda optional tests | **URL:** https://github.com/scverse/scvi-tools/pull/3515
-
-Backport PR #3506: tests: change the tests to be on py3.13 by default
-
 ## #3506: tests: change the tests to be on py3.13 by default
 **PR:** #3506 | **Last activity:** 2025-12-09T10:01:05Z
 **State:** merged | **Author:** @ori-kron-wis | **Comments:** 1 | **Created:** 2025-09-09 | **Labels:** autotune, hub, cuda tests, private tests, custom_dataloader, on-merge: backport to 1.3.x, optional tests, internet tests, cuda optional tests | **URL:** https://github.com/scverse/scvi-tools/pull/3506
@@ -4758,53 +8311,11 @@ to see all new installations are working
 
 **@ori-kron-wis:** close https://github.com/scverse/scvi-tools/issues/3453
 
-## #3514: Backport PR #3498 on branch 1.3.x (feat: mrVI backend parameter for torch or jax implementation)
-**PR:** #3514 | **Last activity:** 2025-12-09T08:30:07Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-09-10 | **Labels:** on-merge: backport to 1.3.x, optional tests | **URL:** https://github.com/scverse/scvi-tools/pull/3514
-
-Backport PR #3498: feat: mrVI backend parameter for torch or jax implementation
-
-## #3513: Backport PR #3501 on branch 1.3.x (feat: add a checkpoint to trainer fit)
-**PR:** #3513 | **Last activity:** 2025-12-09T07:00:41Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-09-10 | **Labels:** on-merge: backport to 1.3.x | **URL:** https://github.com/scverse/scvi-tools/pull/3513
-
-Backport PR #3501: feat: add a checkpoint to trainer fit
-
-## #3511: Backport PR #3510 on branch 1.3.x (test: update test files with py313 pre stage)
-**PR:** #3511 | **Last activity:** 2025-12-08T19:30:15Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-09-09 | **Labels:** on-merge: backport to 1.3.x | **URL:** https://github.com/scverse/scvi-tools/pull/3511
-
-Backport PR #3510: test: update test files with py313 pre stage
-
 ## #3510: test: update test files with py313 pre stage
 **PR:** #3510 | **Last activity:** 2025-12-08T19:00:34Z
 **State:** merged | **Author:** @ori-kron-wis | **Comments:** 0 | **Created:** 2025-09-09 | **Labels:** on-merge: backport to 1.3.x | **URL:** https://github.com/scverse/scvi-tools/pull/3510
 
 as a first change - we change all yaml to run on py3.13 so we can test the built image of py 3.13 with the custom tests
-
-## #3509: Backport PR #3508 on branch 1.3.x (docs: automated update of tutorials)
-**PR:** #3509 | **Last activity:** 2025-12-08T13:00:33Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-09-09 | **Labels:** on-merge: backport to 1.3.x | **URL:** https://github.com/scverse/scvi-tools/pull/3509
-
-Backport PR #3508: docs: automated update of tutorials
-
-## #3505: Backport PR #3504 on branch 1.3.x ([pre-commit.ci] pre-commit autoupdate)
-**PR:** #3505 | **Last activity:** 2025-12-08T06:30:16Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-09-09 | **Labels:** on-merge: backport to 1.3.x | **URL:** https://github.com/scverse/scvi-tools/pull/3505
-
-Backport PR #3504: [pre-commit.ci] pre-commit autoupdate
-
-## #3503: Backport PR #3502 on branch 1.3.x (docs: automated update of tutorials)
-**PR:** #3503 | **Last activity:** 2025-12-06T13:00:07Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-09-07 | **Labels:** on-merge: backport to 1.3.x | **URL:** https://github.com/scverse/scvi-tools/pull/3503
-
-Backport PR #3502: docs: automated update of tutorials
-
-## #3497: Backport PR #3304 on branch 1.3.x (refactor: implement MrVI in PyTorch)
-**PR:** #3497 | **Last activity:** 2025-12-02T11:30:27Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-09-03 | **Labels:** custom_dataloader, on-merge: backport to 1.3.x, optional tests | **URL:** https://github.com/scverse/scvi-tools/pull/3497
-
-Backport PR #3304: refactor: implement MrVI in PyTorch
 
 ## #3304: refactor: implement MrVI in PyTorch
 **PR:** #3304 | **Last activity:** 2025-12-02T09:30:25Z
@@ -4881,12 +8392,6 @@ Here, the current implementation adds noise to the embeddings, which does not al
 
 **@ori-kron-wis on `src/scvi/external/mrvi_torch/_components.py`:** no need i suppose
 
-## #3496: Backport PR #3495 on branch 1.3.x (update CytoVI docstrings/ fix RTD rendering issues)
-**PR:** #3496 | **Last activity:** 2025-12-02T06:30:26Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-09-03 | **Labels:** on-merge: backport to 1.3.x | **URL:** https://github.com/scverse/scvi-tools/pull/3496
-
-Backport PR #3495: update CytoVI docstrings/ fix RTD rendering issues
-
 ## #3495: update CytoVI docstrings/ fix RTD rendering issues
 **PR:** #3495 | **Last activity:** 2025-12-02T06:30:19Z
 **State:** merged | **Author:** @florianingelfinger | **Comments:** 0 | **Created:** 2025-09-02 | **Labels:** on-merge: backport to 1.3.x | **URL:** https://github.com/scverse/scvi-tools/pull/3495
@@ -4907,37 +8412,13 @@ Minor cleanups:
 	•	Fixed a couple of param-name mentions in text to match actual arguments.
 	•	Terminology changes.
 
-## #3493: Backport PR #3492 on branch 1.3.x (docs: more docs updates v2)
-**PR:** #3493 | **Last activity:** 2025-12-01T12:30:31Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-09-02 | **Labels:** on-merge: backport to 1.3.x | **URL:** https://github.com/scverse/scvi-tools/pull/3493
-
-Backport PR #3492: docs: more docs updates v2
-
 ## #3492: docs: more docs updates v2
 **PR:** #3492 | **Last activity:** 2025-12-01T12:30:23Z
 **State:** merged | **Author:** @ori-kron-wis | **Comments:** 0 | **Created:** 2025-09-02 | **Labels:** on-merge: backport to 1.3.x | **URL:** https://github.com/scverse/scvi-tools/pull/3492
 
-## #3491: Backport PR #3489 on branch 1.3.x ([pre-commit.ci] pre-commit autoupdate)
-**PR:** #3491 | **Last activity:** 2025-11-30T19:00:29Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-09-01 | **Labels:** on-merge: backport to 1.3.x | **URL:** https://github.com/scverse/scvi-tools/pull/3491
-
-Backport PR #3489: [pre-commit.ci] pre-commit autoupdate
-
-## #3490: Backport PR #3488 on branch 1.3.x (docs: more docs links update)
-**PR:** #3490 | **Last activity:** 2025-11-30T18:30:22Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-09-01 | **Labels:** on-merge: backport to 1.3.x | **URL:** https://github.com/scverse/scvi-tools/pull/3490
-
-Backport PR #3488: docs: more docs links update
-
 ## #3488: docs: more docs links update
 **PR:** #3488 | **Last activity:** 2025-11-30T18:00:30Z
 **State:** merged | **Author:** @ori-kron-wis | **Comments:** 0 | **Created:** 2025-09-01 | **Labels:** on-merge: backport to 1.3.x | **URL:** https://github.com/scverse/scvi-tools/pull/3488
-
-## #3487: Backport PR #3484 on branch 1.3.x ([pre-commit.ci] pre-commit autoupdate)
-**PR:** #3487 | **Last activity:** 2025-11-30T12:30:39Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-09-01 | **Labels:** on-merge: backport to 1.3.x | **URL:** https://github.com/scverse/scvi-tools/pull/3487
-
-Backport PR #3484: [pre-commit.ci] pre-commit autoupdate
 
 ## #3486: docs: Updated models internal links
 **PR:** #3486 | **Last activity:** 2025-11-30T12:30:09Z
@@ -4951,18 +8432,6 @@ updated docs links for models, removed setup_anndata for multivi for v1.4
 
 **@ori-kron-wis:** close https://github.com/scverse/scvi-tools/issues/1826
 
-## #3481: Backport PR #3443 on branch 1.3.x (feat: Downstream Analysis functions multi GPU support)
-**PR:** #3481 | **Last activity:** 2025-11-19T11:00:25Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-08-21 | **Labels:** on-merge: backport to 1.3.x, multiGPU tests | **URL:** https://github.com/scverse/scvi-tools/pull/3481
-
-Backport PR #3443: feat: Downstream Analysis functions multi GPU support
-
-## #3480: Backport PR #3478 on branch 1.3.x (test: additional tests for scviva DE)
-**PR:** #3480 | **Last activity:** 2025-11-18T07:30:34Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-08-20 | **Labels:** on-merge: backport to 1.3.x | **URL:** https://github.com/scverse/scvi-tools/pull/3480
-
-Backport PR #3478: additional tests for scviva DE
-
 ## #3603: Update contributing guide link in README.md
 **PR:** #3603 | **Last activity:** 2025-11-18T07:22:19Z
 **State:** merged | **Author:** @agdenadel | **Comments:** 1 | **Created:** 2025-11-18 | **Labels:** on-merge: backport to 1.4.x | **URL:** https://github.com/scverse/scvi-tools/pull/3603
@@ -4972,12 +8441,6 @@ Backport PR #3478: additional tests for scviva DE
 ## #3478: test: additional tests for scviva DE
 **PR:** #3478 | **Last activity:** 2025-11-18T06:30:08Z
 **State:** merged | **Author:** @LevyNat | **Comments:** 0 | **Created:** 2025-08-19 | **Labels:** on-merge: backport to 1.3.x | **URL:** https://github.com/scverse/scvi-tools/pull/3478
-
-## #3479: Backport PR #3477 on branch 1.3.x (feat: Fix scarches surgery in SysVI)
-**PR:** #3479 | **Last activity:** 2025-11-18T05:30:18Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-08-19 | **Labels:** on-merge: backport to 1.3.x | **URL:** https://github.com/scverse/scvi-tools/pull/3479
-
-Backport PR #3477: feat: Fix scarches surgery in SysVI
 
 ## #3477: feat: Fix scarches surgery in SysVI
 **PR:** #3477 | **Last activity:** 2025-11-17T15:00:18Z
@@ -5018,21 +8481,9 @@ The reason is clear to me. Lets think of a solution that involves the …
 
 **@Hrovatin:** @ori-kron-wis done
 
-## #3476: Backport PR #3474 on branch 1.3.x (docs: change location of mrvi,tahoe100,custom_dl new tutorials)
-**PR:** #3476 | **Last activity:** 2025-11-17T12:30:18Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-08-19 | **Labels:** on-merge: backport to 1.3.x | **URL:** https://github.com/scverse/scvi-tools/pull/3476
-
-Backport PR #3474: docs: change location of mrvi,tahoe100,custom_dl new tutorials
-
 ## #3474: docs: change location of mrvi,tahoe100,custom_dl new tutorials
 **PR:** #3474 | **Last activity:** 2025-11-17T12:00:28Z
 **State:** merged | **Author:** @ori-kron-wis | **Comments:** 0 | **Created:** 2025-08-19 | **Labels:** on-merge: backport to 1.3.x | **URL:** https://github.com/scverse/scvi-tools/pull/3474
-
-## #3475: Backport PR #3473 on branch 1.3.x (Fix: update several models' differential_accessibility issues)
-**PR:** #3475 | **Last activity:** 2025-11-17T12:00:27Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-08-19 | **Labels:** on-merge: backport to 1.3.x | **URL:** https://github.com/scverse/scvi-tools/pull/3475
-
-Backport PR #3473: Fix: update several models' differential_accessibility issues
 
 ## #3473: Fix: update several models' differential_accessibility issues
 **PR:** #3473 | **Last activity:** 2025-11-17T12:00:15Z
@@ -5040,27 +8491,9 @@ Backport PR #3473: Fix: update several models' differential_accessibility issues
 
 close https://github.com/scverse/scvi-tools/issues/3472
 
-## #3471: Backport PR #3469 on branch 1.3.x ([pre-commit.ci] pre-commit autoupdate)
-**PR:** #3471 | **Last activity:** 2025-11-17T06:30:15Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-08-19 | **Labels:** on-merge: backport to 1.3.x | **URL:** https://github.com/scverse/scvi-tools/pull/3471
-
-Backport PR #3469: [pre-commit.ci] pre-commit autoupdate
-
-## #3468: Backport PR #3441 on branch 1.3.x (build: Dropping the support of python 3.10 in scvi-tools v1.4)
-**PR:** #3468 | **Last activity:** 2025-11-16T13:00:32Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-08-18 | **Labels:** autotune, cuda tests, private tests, custom_dataloader, on-merge: backport to 1.3.x, optional tests, internet tests, cuda optional tests | **URL:** https://github.com/scverse/scvi-tools/pull/3468
-
-Backport PR #3441: build: Dropping the support of python 3.10 in scvi-tools v1.4
-
 ## #3441: build: Dropping the support of python 3.10 in scvi-tools v1.4
 **PR:** #3441 | **Last activity:** 2025-11-16T12:30:30Z
 **State:** merged | **Author:** @ori-kron-wis | **Comments:** 0 | **Created:** 2025-07-24 | **Labels:** autotune, cuda tests, private tests, custom_dataloader, on-merge: backport to 1.3.x, optional tests, internet tests, cuda optional tests | **URL:** https://github.com/scverse/scvi-tools/pull/3441
-
-## #3467: Backport PR #3456 on branch 1.3.x (feat: CytoVI)
-**PR:** #3467 | **Last activity:** 2025-11-16T09:30:41Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-08-18 | **Labels:** on-merge: backport to 1.3.x | **URL:** https://github.com/scverse/scvi-tools/pull/3467
-
-Backport PR #3456: feat: CytoVI
 
 ## #3456: feat: CytoVI
 **PR:** #3456 | **Last activity:** 2025-11-16T09:00:35Z
@@ -5183,30 +8616,6 @@ updates in shap
 
 **@ori-kron-wis:** putting this on hold for now.
 
-## #3464: Backport PR #3463 on branch 1.3.x ([pre-commit.ci] pre-commit autoupdate)
-**PR:** #3464 | **Last activity:** 2025-11-10T06:00:41Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-08-12 | **Labels:** on-merge: backport to 1.3.x | **URL:** https://github.com/scverse/scvi-tools/pull/3464
-
-Backport PR #3463: [pre-commit.ci] pre-commit autoupdate
-
-## #3462: Backport PR #3461 on branch 1.3.x (Fix: tileDB custom dataloader model with covariates, save and load)
-**PR:** #3462 | **Last activity:** 2025-11-09T12:00:20Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-08-11 | **Labels:** custom_dataloader, on-merge: backport to 1.3.x | **URL:** https://github.com/scverse/scvi-tools/pull/3462
-
-Backport PR #3461: Fix: tileDB custom dataloader model with covariates, save and load
-
-## #3458: Backport PR #3457 on branch 1.3.x ([pre-commit.ci] pre-commit autoupdate)
-**PR:** #3458 | **Last activity:** 2025-11-02T18:30:06Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-08-04 | **Labels:** on-merge: backport to 1.3.x | **URL:** https://github.com/scverse/scvi-tools/pull/3458
-
-Backport PR #3457: [pre-commit.ci] pre-commit autoupdate
-
-## #3455: Backport PR #3451 on branch 1.3.x (test: Put the slowest unit tests under tags)
-**PR:** #3455 | **Last activity:** 2025-11-02T12:00:27Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-08-04 | **Labels:** on-merge: backport to 1.3.x | **URL:** https://github.com/scverse/scvi-tools/pull/3455
-
-Backport PR #3451: test: Put the slowest unit tests under tags
-
 ## #3451: test: Put the slowest unit tests under tags
 **PR:** #3451 | **Last activity:** 2025-11-02T12:00:21Z
 **State:** merged | **Author:** @ori-kron-wis | **Comments:** 0 | **Created:** 2025-08-03 | **Labels:** on-merge: backport to 1.3.x | **URL:** https://github.com/scverse/scvi-tools/pull/3451
@@ -5222,12 +8631,6 @@ close https://github.com/scverse/scvi-tools/issues/2580
 
 **@ori-kron-wis:** also updated the installation page and the cuda workstations yaml files (to support jax changes)
 
-## #3450: Backport PR #3446 on branch 1.3.x (fix: need to have criticism module in init of scvi-tools)
-**PR:** #3450 | **Last activity:** 2025-11-01T07:00:08Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-08-03 | **Labels:** on-merge: backport to 1.3.x | **URL:** https://github.com/scverse/scvi-tools/pull/3450
-
-Backport PR #3446: fix: need to have criticism module in init of scvi-tools
-
 ## #3572: Fix installation command quotes in installation.md
 **PR:** #3572 | **Last activity:** 2025-10-30T07:36:40Z
 **State:** closed | **Author:** @alexandre-jf-fernandes | **Comments:** 2 | **Created:** 2025-10-22 | **Labels:** on-merge: backport to 1.4.x | **URL:** https://github.com/scverse/scvi-tools/pull/3572
@@ -5241,45 +8644,9 @@ In any case, I agree we can add a comment for other platforms (but we don't want
 
 **@ori-kron-wis:** will be part of https://github.com/scverse/scvi-tools/pull/3579
 
-## #3447: Backport PR #3444 on branch 1.3.x ([pre-commit.ci] pre-commit autoupdate)
-**PR:** #3447 | **Last activity:** 2025-10-29T11:00:22Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-07-31 | **Labels:** on-merge: backport to 1.3.x | **URL:** https://github.com/scverse/scvi-tools/pull/3447
-
-Backport PR #3444: [pre-commit.ci] pre-commit autoupdate
-
-## #3440: Backport PR #3439 on branch 1.3.x (fix: update the colab test , to be version agnostic)
-**PR:** #3440 | **Last activity:** 2025-10-21T16:00:10Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-07-23 | **Labels:** on-merge: backport to 1.3.x, internet tests | **URL:** https://github.com/scverse/scvi-tools/pull/3440
-
-Backport PR #3439: fix: update the colab test , to be version agnostic
-
 ## #3439: fix: update the colab test , to be version agnostic
 **PR:** #3439 | **Last activity:** 2025-10-21T15:30:35Z
 **State:** merged | **Author:** @ori-kron-wis | **Comments:** 0 | **Created:** 2025-07-23 | **Labels:** on-merge: backport to 1.3.x, internet tests | **URL:** https://github.com/scverse/scvi-tools/pull/3439
-
-## #3438: Backport PR #3418 on branch 1.3.x (Fix: DE)
-**PR:** #3438 | **Last activity:** 2025-10-21T13:30:37Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-07-23 | **Labels:** on-merge: backport to 1.3.x | **URL:** https://github.com/scverse/scvi-tools/pull/3438
-
-Backport PR #3418: Fix: DE
-
-## #3437: Backport PR #3430 on branch 1.3.x (fix: add SupervisedModuleClass to the classifier )
-**PR:** #3437 | **Last activity:** 2025-10-21T13:00:21Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-07-23 | **Labels:** on-merge: backport to 1.3.x | **URL:** https://github.com/scverse/scvi-tools/pull/3437
-
-Backport PR #3430: fix: add SupervisedModuleClass to the classifier
-
-## #3435: Backport PR #3417 on branch 1.3.x (Fix: remove a bad legacy code in archesmixin)
-**PR:** #3435 | **Last activity:** 2025-10-21T13:00:15Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-07-23 | **Labels:** custom_dataloader, on-merge: backport to 1.3.x | **URL:** https://github.com/scverse/scvi-tools/pull/3435
-
-Backport PR #3417: Fix: remove a bad legacy code in archesmixin
-
-## #3436: Backport PR #3434 on branch 1.3.x (docs: automated update of tutorials)
-**PR:** #3436 | **Last activity:** 2025-10-21T13:00:14Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-07-23 | **Labels:** on-merge: backport to 1.3.x | **URL:** https://github.com/scverse/scvi-tools/pull/3436
-
-Backport PR #3434: docs: automated update of tutorials
 
 ## #3430: fix: add SupervisedModuleClass to the classifier
 **PR:** #3430 | **Last activity:** 2025-10-21T13:00:11Z
@@ -5295,43 +8662,13 @@ also add test for save and load SOLO model, and updated the docs
 
 Also added a scarches test for resolvi
 
-## #3433: Backport PR #3420 on branch 1.3.x (refactor: remove DEPRECATED SaveBestState class )
-**PR:** #3433 | **Last activity:** 2025-10-21T12:30:42Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-07-23 | **Labels:** on-merge: backport to 1.3.x | **URL:** https://github.com/scverse/scvi-tools/pull/3433
-
-Backport PR #3420: refactor: remove DEPRECATED SaveBestState class
-
-## #3428: Backport PR #3427 on branch 1.3.x ([pre-commit.ci] pre-commit autoupdate)
-**PR:** #3428 | **Last activity:** 2025-10-20T11:30:21Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-07-22 | **Labels:** on-merge: backport to 1.3.x | **URL:** https://github.com/scverse/scvi-tools/pull/3428
-
-Backport PR #3427: [pre-commit.ci] pre-commit autoupdate
-
 ## #3454: [wip] hierarchical scanvi
 **PR:** #3454 | **Last activity:** 2025-10-15T12:46:40Z
 **State:** closed | **Author:** @PierreBoyeau | **Comments:** 0 | **Created:** 2025-08-04 | **Labels:** on-merge: backport to 1.4.x | **URL:** https://github.com/scverse/scvi-tools/pull/3454
 
-## #3425: Backport PR #3424 on branch 1.3.x (build: Added matplotlib as a dep for scVIVA)
-**PR:** #3425 | **Last activity:** 2025-10-14T11:00:24Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-07-16 | **Labels:** on-merge: backport to 1.3.x | **URL:** https://github.com/scverse/scvi-tools/pull/3425
-
-Backport PR #3424: build: Added matplotlib as a dep for scVIVA
-
 ## #3424: build: Added matplotlib as a dep for scVIVA
 **PR:** #3424 | **Last activity:** 2025-10-14T10:00:09Z
 **State:** merged | **Author:** @ori-kron-wis | **Comments:** 0 | **Created:** 2025-07-16 | **Labels:** on-merge: backport to 1.3.x | **URL:** https://github.com/scverse/scvi-tools/pull/3424
-
-## #3423: Backport PR #3422 on branch 1.3.x ([pre-commit.ci] pre-commit autoupdate)
-**PR:** #3423 | **Last activity:** 2025-10-13T07:00:35Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-07-15 | **Labels:** on-merge: backport to 1.3.x | **URL:** https://github.com/scverse/scvi-tools/pull/3423
-
-Backport PR #3422: [pre-commit.ci] pre-commit autoupdate
-
-## #3415: Backport PR #3414 on branch 1.3.x ([pre-commit.ci] pre-commit autoupdate)
-**PR:** #3415 | **Last activity:** 2025-10-06T06:30:14Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-07-08 | **Labels:** on-merge: backport to 1.3.x | **URL:** https://github.com/scverse/scvi-tools/pull/3415
-
-Backport PR #3414: [pre-commit.ci] pre-commit autoupdate
 
 ## #3362: feat: adding annCollection dataloader
 **PR:** #3362 | **Last activity:** 2025-10-04T15:30:09Z
@@ -5354,107 +8691,29 @@ Note that in order to use it count data should be in sparse form (sparse.csr_mat
 
 **@canergen:** There seems to be more legacy. Can your remove all and tag me? I can have another look then.
 
-## #3411: Backport PR #3401 on branch 1.3.x (tests: added colab test function)
-**PR:** #3411 | **Last activity:** 2025-10-04T13:30:14Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-07-06 | **Labels:** on-merge: backport to 1.3.x, internet tests | **URL:** https://github.com/scverse/scvi-tools/pull/3411
-
-Backport PR #3401: tests: added colab test function
-
 ## #3401: tests: added colab test function
 **PR:** #3401 | **Last activity:** 2025-10-04T13:30:10Z
 **State:** merged | **Author:** @ori-kron-wis | **Comments:** 1 | **Created:** 2025-06-26 | **Labels:** on-merge: backport to 1.3.x, internet tests | **URL:** https://github.com/scverse/scvi-tools/pull/3401
 
 **@ori-kron-wis:** selenium web tests
 
-## #3410: Backport PR #3409 on branch 1.3.x (docs: user guide docs links)
-**PR:** #3410 | **Last activity:** 2025-10-04T13:00:16Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-07-06 | **Labels:** on-merge: backport to 1.3.x | **URL:** https://github.com/scverse/scvi-tools/pull/3410
-
-Backport PR #3409: docs: user guide docs links
-
 ## #3409: docs: user guide docs links
 **PR:** #3409 | **Last activity:** 2025-10-04T13:00:08Z
 **State:** merged | **Author:** @ori-kron-wis | **Comments:** 0 | **Created:** 2025-07-06 | **Labels:** on-merge: backport to 1.3.x | **URL:** https://github.com/scverse/scvi-tools/pull/3409
-
-## #3408: Backport PR #3407 on branch 1.3.x (docs: user guide docs links)
-**PR:** #3408 | **Last activity:** 2025-10-04T12:00:16Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-07-06 | **Labels:** on-merge: backport to 1.3.x | **URL:** https://github.com/scverse/scvi-tools/pull/3408
-
-Backport PR #3407: docs: user guide docs links
 
 ## #3407: docs: user guide docs links
 **PR:** #3407 | **Last activity:** 2025-10-04T11:30:06Z
 **State:** merged | **Author:** @ori-kron-wis | **Comments:** 0 | **Created:** 2025-07-06 | **Labels:** on-merge: backport to 1.3.x | **URL:** https://github.com/scverse/scvi-tools/pull/3407
 
-## #3406: Backport PR #3405 on branch 1.3.x (docs: totalanvi docs links)
-**PR:** #3406 | **Last activity:** 2025-10-04T09:30:04Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-07-06 | **Labels:** on-merge: backport to 1.3.x | **URL:** https://github.com/scverse/scvi-tools/pull/3406
-
-Backport PR #3405: docs: totalanvi docs links
-
 ## #3405: docs: totalanvi docs links
 **PR:** #3405 | **Last activity:** 2025-10-04T08:30:11Z
 **State:** merged | **Author:** @ori-kron-wis | **Comments:** 0 | **Created:** 2025-07-03 | **Labels:** on-merge: backport to 1.3.x | **URL:** https://github.com/scverse/scvi-tools/pull/3405
-
-## #3404: Backport PR #3403 on branch 1.3.x ([pre-commit.ci] pre-commit autoupdate)
-**PR:** #3404 | **Last activity:** 2025-09-30T10:30:27Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-07-01 | **Labels:** on-merge: backport to 1.3.x | **URL:** https://github.com/scverse/scvi-tools/pull/3404
-
-Backport PR #3403: [pre-commit.ci] pre-commit autoupdate
-
-## #3400: Backport PR #3399 on branch 1.3.x (docs: automated update of tutorials)
-**PR:** #3400 | **Last activity:** 2025-09-24T12:30:46Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-06-26 | **Labels:** on-merge: backport to 1.3.x | **URL:** https://github.com/scverse/scvi-tools/pull/3400
-
-Backport PR #3399: docs: automated update of tutorials
-
-## #3398: Backport PR #3393 on branch 1.3.x ([pre-commit.ci] pre-commit autoupdate)
-**PR:** #3398 | **Last activity:** 2025-09-24T10:30:18Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-06-26 | **Labels:** on-merge: backport to 1.3.x | **URL:** https://github.com/scverse/scvi-tools/pull/3398
-
-Backport PR #3393: [pre-commit.ci] pre-commit autoupdate
-
-## #3397: Backport PR #3396 on branch 1.3.x (docs: automated update of tutorials)
-**PR:** #3397 | **Last activity:** 2025-09-24T09:00:23Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-06-26 | **Labels:** on-merge: backport to 1.3.x | **URL:** https://github.com/scverse/scvi-tools/pull/3397
-
-Backport PR #3396: docs: automated update of tutorials
-
-## #3395: Backport PR #3394 on branch 1.3.x (Update _utils.py)
-**PR:** #3395 | **Last activity:** 2025-09-24T09:00:09Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-06-26 | **Labels:** on-merge: backport to 1.3.x | **URL:** https://github.com/scverse/scvi-tools/pull/3395
-
-Backport PR #3394: Update _utils.py
-
-## #3392: Backport PR #3389 on branch 1.3.x (docs: update Tahoe100M cells tutorial)
-**PR:** #3392 | **Last activity:** 2025-09-21T08:30:16Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-06-23 | **Labels:** on-merge: backport to 1.3.x | **URL:** https://github.com/scverse/scvi-tools/pull/3392
-
-Backport PR #3389: docs: update Tahoe100M cells tutorial
-
-## #3388: Backport PR #3379 on branch 1.3.x (fix: scVIVA test names, minify functions)
-**PR:** #3388 | **Last activity:** 2025-09-20T11:00:13Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-06-22 | **Labels:** on-merge: backport to 1.3.x | **URL:** https://github.com/scverse/scvi-tools/pull/3388
-
-Backport PR #3379: fix: scVIVA test names, minify functions
 
 ## #3379: fix: scVIVA test names, minify functions
 **PR:** #3379 | **Last activity:** 2025-09-20T11:00:10Z
 **State:** merged | **Author:** @ori-kron-wis | **Comments:** 0 | **Created:** 2025-06-08 | **Labels:** on-merge: backport to 1.3.x | **URL:** https://github.com/scverse/scvi-tools/pull/3379
 
 fix testing names, minify in scviva
-
-## #3387: Backport PR #3385 on branch 1.3.x (release: scvi-tools 1.3.2)
-**PR:** #3387 | **Last activity:** 2025-09-20T11:00:05Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-06-22 | **Labels:** on-merge: backport to 1.3.x | **URL:** https://github.com/scverse/scvi-tools/pull/3387
-
-Backport PR #3385: release: scvi-tools 1.3.2
-
-## #3386: Backport PR #3384 on branch 1.3.x (fix: raise error on no model)
-**PR:** #3386 | **Last activity:** 2025-09-20T10:30:09Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-06-22 | **Labels:** on-merge: backport to 1.3.x | **URL:** https://github.com/scverse/scvi-tools/pull/3386
-
-Backport PR #3384: fix: raise error on no model
 
 ## #3385: release: scvi-tools 1.3.2
 **PR:** #3385 | **Last activity:** 2025-09-20T10:30:09Z
@@ -5485,12 +8744,6 @@ Reverts scverse/scvi-tools#3172
 **PR:** #3381 | **Last activity:** 2025-09-09T13:00:16Z
 **State:** closed | **Author:** @ori-kron-wis | **Comments:** 0 | **Created:** 2025-06-09 | **Labels:** on-merge: backport to 1.3.x | **URL:** https://github.com/scverse/scvi-tools/pull/3381
 
-## #3376: Backport PR #3247 on branch 1.3.x (feat: added python 3.13 support)
-**PR:** #3376 | **Last activity:** 2025-09-03T12:30:20Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-06-05 | **Labels:** on-merge: backport to 1.3.x | **URL:** https://github.com/scverse/scvi-tools/pull/3376
-
-Backport PR #3247: feat: added python 3.13 support
-
 ## #3247: feat: added python 3.13 support
 **PR:** #3247 | **Last activity:** 2025-09-03T12:00:24Z
 **State:** merged | **Author:** @ori-kron-wis | **Comments:** 3 | **Created:** 2025-03-12 | **Labels:** on-merge: backport to 1.3.x | **URL:** https://github.com/scverse/scvi-tools/pull/3247
@@ -5507,59 +8760,17 @@ are they not?
 
 Yep. Thanks for noticing!
 
-## #3375: Backport PR #3369 on branch 1.3.x (feat: added posterior predictive samples batch projection)
-**PR:** #3375 | **Last activity:** 2025-09-03T10:30:08Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-06-05 | **Labels:** on-merge: backport to 1.3.x | **URL:** https://github.com/scverse/scvi-tools/pull/3375
-
-Backport PR #3369: feat: added posterior predictive samples batch projection
-
-## #3374: Backport PR #3373 on branch 1.3.x (fix: Perplexity calculation in Amortized LDA)
-**PR:** #3374 | **Last activity:** 2025-09-03T10:00:29Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-06-05 | **Labels:** on-merge: backport to 1.3.x | **URL:** https://github.com/scverse/scvi-tools/pull/3374
-
-Backport PR #3373: fix: Perplexity calculation in Amortized LDA
-
 ## #3373: fix: Perplexity calculation in Amortized LDA
 **PR:** #3373 | **Last activity:** 2025-09-03T10:00:12Z
 **State:** merged | **Author:** @ori-kron-wis | **Comments:** 0 | **Created:** 2025-06-05 | **Labels:** on-merge: backport to 1.3.x | **URL:** https://github.com/scverse/scvi-tools/pull/3373
-
-## #3372: Backport PR #3371 on branch 1.3.x (docs: automated update of tutorials)
-**PR:** #3372 | **Last activity:** 2025-09-02T18:00:16Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-06-04 | **Labels:** on-merge: backport to 1.3.x | **URL:** https://github.com/scverse/scvi-tools/pull/3372
-
-Backport PR #3371: docs: automated update of tutorials
-
-## #3368: Backport PR #3350 on branch 1.3.x (feat: Nathan niche vi)
-**PR:** #3368 | **Last activity:** 2025-09-01T12:00:24Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-06-03 | **Labels:** on-merge: backport to 1.3.x | **URL:** https://github.com/scverse/scvi-tools/pull/3368
-
-Backport PR #3350: feat: Nathan niche vi
 
 ## #3350: feat: Nathan niche vi
 **PR:** #3350 | **Last activity:** 2025-09-01T11:30:53Z
 **State:** merged | **Author:** @ori-kron-wis | **Comments:** 0 | **Created:** 2025-05-22 | **Labels:** on-merge: backport to 1.3.x | **URL:** https://github.com/scverse/scvi-tools/pull/3350
 
-## #3367: Backport PR #3363 on branch 1.3.x (docs: add references in docs to new preprocessing tutorial)
-**PR:** #3367 | **Last activity:** 2025-09-01T11:30:50Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-06-03 | **Labels:** on-merge: backport to 1.3.x | **URL:** https://github.com/scverse/scvi-tools/pull/3367
-
-Backport PR #3363: docs: add references in docs to new preprocessing tutorial
-
 ## #3363: docs: add references in docs to new preprocessing tutorial
 **PR:** #3363 | **Last activity:** 2025-09-01T11:30:33Z
 **State:** merged | **Author:** @lordy5 | **Comments:** 0 | **Created:** 2025-05-29 | **Labels:** on-merge: backport to 1.3.x | **URL:** https://github.com/scverse/scvi-tools/pull/3363
-
-## #3366: Backport PR #3365 on branch 1.3.x ([pre-commit.ci] pre-commit autoupdate)
-**PR:** #3366 | **Last activity:** 2025-09-01T11:00:21Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-06-03 | **Labels:** on-merge: backport to 1.3.x | **URL:** https://github.com/scverse/scvi-tools/pull/3366
-
-Backport PR #3365: [pre-commit.ci] pre-commit autoupdate
-
-## #3361: Backport PR #3360 on branch 1.3.x (fix: change None column to "None" in IG single modality)
-**PR:** #3361 | **Last activity:** 2025-08-27T07:00:16Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-05-29 | **Labels:** on-merge: backport to 1.3.x | **URL:** https://github.com/scverse/scvi-tools/pull/3361
-
-Backport PR #3360: fix: change None column to "None" in IG single modality
 
 ## #3360: fix: change None column to "None" in IG single modality
 **PR:** #3360 | **Last activity:** 2025-08-27T06:30:18Z
@@ -5567,41 +8778,11 @@ Backport PR #3360: fix: change None column to "None" in IG single modality
 
 close https://github.com/scverse/scvi-tools/issues/3359
 
-## #3358: Backport PR #3324 on branch 1.3.x (fix: mrvi - change self.adata to just adata inside the function compute local statistics)
-**PR:** #3358 | **Last activity:** 2025-08-26T08:30:10Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-05-28 | **Labels:** on-merge: backport to 1.3.x, optional tests | **URL:** https://github.com/scverse/scvi-tools/pull/3358
-
-Backport PR #3324: fix: mrvi - change self.adata to just adata inside the function compute local statistics
-
-## #3357: Backport PR #3356 on branch 1.3.x ([pre-commit.ci] pre-commit autoupdate)
-**PR:** #3357 | **Last activity:** 2025-08-25T09:00:19Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-05-27 | **Labels:** on-merge: backport to 1.3.x | **URL:** https://github.com/scverse/scvi-tools/pull/3357
-
-Backport PR #3356: [pre-commit.ci] pre-commit autoupdate
-
 ## #3355: fix: totalanvi_scaraches fix
 **PR:** #3355 | **Last activity:** 2025-08-25T07:00:13Z
 **State:** merged | **Author:** @ori-kron-wis | **Comments:** 0 | **Created:** 2025-05-25 | **Labels:** Still Needs Manual Backport, on-merge: backport to 1.3.x | **URL:** https://github.com/scverse/scvi-tools/pull/3355
 
 totalavi sc arches fix, totalanvi tests fix, RTD changes, C.dataloder from scanvi from scvi fix.
-
-## #3354: Backport PR #3341 on branch 1.3.x (fix: getting protein probabilities in multivi)
-**PR:** #3354 | **Last activity:** 2025-08-23T11:30:09Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-05-25 | **Labels:** multivi, on-merge: backport to 1.3.x | **URL:** https://github.com/scverse/scvi-tools/pull/3354
-
-Backport PR #3341: fix: getting protein probabilities in multivi
-
-## #3351: Backport PR #3339 on branch 1.3.x ([pre-commit.ci] pre-commit autoupdate)
-**PR:** #3351 | **Last activity:** 2025-08-23T08:00:10Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-05-25 | **Labels:** on-merge: backport to 1.3.x | **URL:** https://github.com/scverse/scvi-tools/pull/3351
-
-Backport PR #3339: [pre-commit.ci] pre-commit autoupdate
-
-## #3348: Backport PR #3346 on branch 1.3.x (docs: update docs with correct tutorial refs)
-**PR:** #3348 | **Last activity:** 2025-08-20T17:00:10Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-05-22 | **Labels:** on-merge: backport to 1.3.x | **URL:** https://github.com/scverse/scvi-tools/pull/3348
-
-Backport PR #3346: docs: update docs with correct tutorial refs
 
 ## #3172: feat: nicheVI release
 **PR:** #3172 | **Last activity:** 2025-08-20T16:30:28Z
@@ -5688,12 +8869,6 @@ Can't it be inherited from updated DE , init and adjusted locally with those par
 ## #3346: docs: update docs with correct tutorial refs
 **PR:** #3346 | **Last activity:** 2025-08-20T15:01:03Z
 **State:** merged | **Author:** @ori-kron-wis | **Comments:** 0 | **Created:** 2025-05-22 | **Labels:** on-merge: backport to 1.3.x | **URL:** https://github.com/scverse/scvi-tools/pull/3346
-
-## #3345: Backport PR #3343 on branch 1.3.x (ci: make the tests of macos & windows work)
-**PR:** #3345 | **Last activity:** 2025-08-20T13:00:32Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-05-22 | **Labels:** on-merge: backport to 1.3.x, internet tests, windows tests, macos tests | **URL:** https://github.com/scverse/scvi-tools/pull/3345
-
-Backport PR #3343: ci: make the tests of macos & windows work
 
 ## #3343: ci: make the tests of macos & windows work
 **PR:** #3343 | **Last activity:** 2025-08-20T12:30:14Z
@@ -5784,12 +8959,6 @@ Update test_models_with_minified_data.py with to cpu()
 **State:** merged | **Author:** @ori-kron-wis | **Comments:** 0 | **Created:** 2025-03-05 | **Labels:** on-merge: backport to 1.3.x | **URL:** https://github.com/scverse/scvi-tools/pull/3238
 
 added get_norm property and check for all models + also the criticism guide
-
-## #3340: Backport PR #3336 on branch 1.3.x (docs: add missing descriptions and tags to new tutorials)
-**PR:** #3340 | **Last activity:** 2025-08-18T08:30:05Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-05-20 | **Labels:** tutorials, on-merge: backport to 1.3.x | **URL:** https://github.com/scverse/scvi-tools/pull/3340
-
-Backport PR #3336: add missing descriptions and tags to new tutorials
 
 ## #2939: In 1.1.5 autotune change in RunConfig parameter from local_dir to storage_path
 **PR:** #2939 | **Last activity:** 2025-08-18T08:28:43Z
@@ -5953,27 +9122,9 @@ Other considerations:
 
 Descriptions and tags were missing on the tutorial cards for some of the newer tutorials (on the new tutorials index page), and I added them.
 
-## #3338: Backport PR #3337 on branch 1.3.x (docs: automated update of tutorials)
-**PR:** #3338 | **Last activity:** 2025-08-17T12:42:25Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-05-19 | **Labels:** on-merge: backport to 1.3.x | **URL:** https://github.com/scverse/scvi-tools/pull/3338
-
-Backport PR #3337: docs: automated update of tutorials
-
-## #3334: Backport PR #3333 on branch 1.3.x (docs: update docs use cases with correct installations)
-**PR:** #3334 | **Last activity:** 2025-08-13T14:00:06Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-05-15 | **Labels:** on-merge: backport to 1.3.x | **URL:** https://github.com/scverse/scvi-tools/pull/3334
-
-Backport PR #3333: docs: update docs use cases with correct installations
-
 ## #3333: docs: update docs use cases with correct installations
 **PR:** #3333 | **Last activity:** 2025-08-13T13:30:16Z
 **State:** merged | **Author:** @ori-kron-wis | **Comments:** 0 | **Created:** 2025-05-15 | **Labels:** on-merge: backport to 1.3.x | **URL:** https://github.com/scverse/scvi-tools/pull/3333
-
-## #3332: Backport PR #3331 on branch 1.3.x (ci: update bug of installation with custom dataloder)
-**PR:** #3332 | **Last activity:** 2025-08-13T13:30:14Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-05-15 | **Labels:** custom_dataloader, on-merge: backport to 1.3.x | **URL:** https://github.com/scverse/scvi-tools/pull/3332
-
-Backport PR #3331: update bug of installation with custom dataloder
 
 ## #3328: ci: Ensure that compatible bionty version is installed
 **PR:** #3328 | **Last activity:** 2025-08-13T08:00:25Z
@@ -5982,18 +9133,6 @@ Backport PR #3331: update bug of installation with custom dataloder
 Might not make a difference in most or even all cases but this is how you're supposed to install lamindb and the correct bionty version.
 
 **@ori-kron-wis:** @Zethson Thanks. Added
-
-## #3329: Backport PR #3276 on branch 1.3.x (docs: tutorial index page with filterable list)
-**PR:** #3329 | **Last activity:** 2025-08-13T07:30:43Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-05-15 | **Labels:** on-merge: backport to 1.3.x | **URL:** https://github.com/scverse/scvi-tools/pull/3329
-
-Backport PR #3276: tutorial index page with filterable list
-
-## #3330: Backport PR #3328 on branch 1.3.x (ci: Ensure that compatible bionty version is installed)
-**PR:** #3330 | **Last activity:** 2025-08-13T07:30:42Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-05-15 | **Labels:** custom_dataloader, on-merge: backport to 1.3.x | **URL:** https://github.com/scverse/scvi-tools/pull/3330
-
-Backport PR #3328: Ensure that compatible bionty version is installed
 
 ## #3276: tutorial index page with filterable list
 **PR:** #3276 | **Last activity:** 2025-08-13T07:30:22Z
@@ -6039,12 +9178,6 @@ Still open for suggested changes and improvements of course.
 
 ![Screenshot 2025-03-03 at 8 07 07 PM](https://github.com/user-attachments/assets/6240212c-4b10-42bd-93f1-7f0991d238b3)
 
-## #3327: Backport PR #3326 on branch 1.3.x (fix: Remove collection.load() from MappedCollectionDataModule)
-**PR:** #3327 | **Last activity:** 2025-08-12T18:31:01Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-05-14 | **Labels:** custom_dataloader, on-merge: backport to 1.3.x | **URL:** https://github.com/scverse/scvi-tools/pull/3327
-
-Backport PR #3326: Remove collection.load() from MappedCollectionDataModule
-
 ## #3326: fix: Remove collection.load() from MappedCollectionDataModule
 **PR:** #3326 | **Last activity:** 2025-08-12T18:30:49Z
 **State:** merged | **Author:** @Koncopd | **Comments:** 1 | **Created:** 2025-05-14 | **Labels:** custom_dataloader, on-merge: backport to 1.3.x | **URL:** https://github.com/scverse/scvi-tools/pull/3326
@@ -6056,12 +9189,6 @@ Backport PR #3326: Remove collection.load() from MappedCollectionDataModule
 ## #3325: Update pyproject.toml
 **PR:** #3325 | **Last activity:** 2025-08-12T12:00:21Z
 **State:** merged | **Author:** @ori-kron-wis | **Comments:** 0 | **Created:** 2025-05-14 | **URL:** https://github.com/scverse/scvi-tools/pull/3325
-
-## #3318: Backport PR #2932 on branch 1.3.x (feat: Custom dataloader registry support)
-**PR:** #3318 | **Last activity:** 2025-08-11T14:02:22Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-05-13 | **Labels:** custom_dataloader, on-merge: backport to 1.3.x | **URL:** https://github.com/scverse/scvi-tools/pull/3318
-
-Backport PR #2932: Custom dataloader registry support
 
 ## #3317: docs: update docs use cases index
 **PR:** #3317 | **Last activity:** 2025-08-11T14:02:11Z
@@ -6328,35 +9455,11 @@ Your code above should work in multiGPU settings, just add `distributed_sampler=
 
 Besides that I made several other updates for this PR, census/lamin custom dataloaders should be working now for scvi/scnavi/scarches/load/save/multiGPU/covariates integration
 
-## #3316: Backport PR #3315 on branch 1.3.x (docs: automated update of tutorials)
-**PR:** #3316 | **Last activity:** 2025-08-11T13:30:37Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-05-13 | **Labels:** on-merge: backport to 1.3.x | **URL:** https://github.com/scverse/scvi-tools/pull/3316
-
-Backport PR #3315: docs: automated update of tutorials
-
-## #3314: Backport PR #3259 on branch 1.3.x (feat: TotalANVI model updated)
-**PR:** #3314 | **Last activity:** 2025-08-11T12:30:07Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-05-13 | **Labels:** on-merge: backport to 1.3.x | **URL:** https://github.com/scverse/scvi-tools/pull/3314
-
-Backport PR #3259: feat: TotalANVI model updated
-
-## #3312: Backport PR #3309 on branch 1.3.x (ci: remove Jax version constraint)
-**PR:** #3312 | **Last activity:** 2025-08-11T11:30:34Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-05-13 | **Labels:** on-merge: backport to 1.3.x, optional tests | **URL:** https://github.com/scverse/scvi-tools/pull/3312
-
-Backport PR #3309: ci: remove Jax version constraint
-
 ## #3309: ci: remove Jax version constraint
 **PR:** #3309 | **Last activity:** 2025-08-11T11:30:29Z
 **State:** merged | **Author:** @ori-kron-wis | **Comments:** 0 | **Created:** 2025-05-12 | **Labels:** on-merge: backport to 1.3.x, optional tests | **URL:** https://github.com/scverse/scvi-tools/pull/3309
 
 Removing the jax constraint and adding a warning for version in mrVI training, as jax <=0.4.35 is not supported by newer versions of CUDA which becomes more popular and default
-
-## #3311: Backport PR #3310 on branch 1.3.x ([pre-commit.ci] pre-commit autoupdate)
-**PR:** #3311 | **Last activity:** 2025-08-11T07:00:10Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-05-13 | **Labels:** on-merge: backport to 1.3.x | **URL:** https://github.com/scverse/scvi-tools/pull/3311
-
-Backport PR #3310: [pre-commit.ci] pre-commit autoupdate
 
 ## #3308: Fixes resolVI.
 **PR:** #3308 | **Last activity:** 2025-08-06T13:30:07Z
@@ -6371,135 +9474,21 @@ https://github.com/scverse/scvi-tools/issues/3267
 
 **@ori-kron-wis:** maybe better to add a changlog
 
-## #3306: Backport PR #3305 on branch 1.3.x ([pre-commit.ci] pre-commit autoupdate)
-**PR:** #3306 | **Last activity:** 2025-08-06T09:30:21Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-05-08 | **Labels:** on-merge: backport to 1.3.x | **URL:** https://github.com/scverse/scvi-tools/pull/3306
-
-Backport PR #3305: [pre-commit.ci] pre-commit autoupdate
-
-## #2695: Fixes to pyro model initialisation & sampling [WIP]
-**PR:** #2695 | **Last activity:** 2025-08-04T12:20:00Z
-**State:** open | **Author:** @vitkl | **Comments:** 9 | **Created:** 2024-04-07 | **Labels:** P1 | **URL:** https://github.com/scverse/scvi-tools/pull/2695
-
-Addresses https://github.com/scverse/scvi-tools/issues/2616
-
-Replaces https://github.com/scverse/scvi-tools/pull/1805
-
-**@vitkl:** I don't fully understand the reason for the errors - they don't happen in `test_pyro_bayesian_regression_low_level`, `test_pyro_bayesian_regression`, `test_pyro_bayesian_regression_jit` - but they happen when using `train()` directly. This approach works for cell2location.
-
-The difference maybe the timing when the plates are first used. I will look into this later.
-
-**@vitkl:** Also this code for posterior sampling is indeed ~2-3x faster but it creates samples of huge observed data matrixes (copies data n_samples times - eg 1000):
-```python
-        if isinstance(self.module.guide, poutine.messenger.Messenger):
-            # This already includes trace-replay behavior.
-            sample = self.module.guide(*args, **kwargs)
-```
-
-An alternative way to deal with this issue would be this:
-```python
-        if isinstance(self.module.guide, poutine.messenger.Messenger):
-            # This already includes trace-replay behavior.
-            sample = self.module.guide(*args, **kwargs)
-            # include and exclude requested sites
-            sample = {k: v for k, v in sample.items() if k in return_sites}
-            sample = {k: v for k, v in sample.ite …
-
-**@martinkim0:** @vitkl hey sorry for the delay, I'm planning on taking a look at this tomorrow!
-
-**@martinkim0:** This is actually my first time at taking a look at some of our Pyro code - I hadn't really interacted with it before. So I don't really understand the reason why some things are done, _e.g._, the warmup callbacks. I definitely need to take a deep dive into all of this.
-
-However, it looks like both `PyroJitGuideWarmup` and `PyroModelGuideWarmup` are just passing in a single minibatch through the guide prior to the training loop, so I like the idea of having a method like `setup_pyro_model` that does this. I think this makes more sense in the training plan though, using one of the Lightning hooks such as `on_train_start`. And there's definitely something weird going on with tensors on different devices, and I think using one of the Lightning hooks would solve this since their backend will …
-
-**@vitkl:** Just a brief reply. Happy to have a zoom call about pyro.
-
-Pyro automatic variational distribution (Guide) doesn’t have any parameters until you do a first pass through the model and guide. When moving my code to multi-GPU training I found that this needs to be done in setup step of the Lightning workflow - otherwise parameters created on GPU don’t get moved between devices correctly - so it’s it would not in on_train_start. However, in the latest version the setup step also doesn’t work - as reported in the original issue. Moving the code to this function and calling it before using any Lightning workflow steps seems to solve the problem for cell2location and my other project.
-
-Actually the reason for the errors might be resolved if you call both the model and guide with one batch (it’s p …
-
-**@canergen on `scvi/model/base/_pyromixin.py`:** Better to do next(iter(dataloader)) to get a single batch. I think still having the class makes sense. Within this class, there can be a manual_start function.
-
-**@canergen on `scvi/model/base/_pyromixin.py`:** Why do those two classes exist in the first place?
-
-**@canergen:** Please split into two PRs. One for the warmup changes and one for the inference changes. This makes it easier to follow changes.
-
-**@ori-kron-wis:** close https://github.com/scverse/scvi-tools/issues/2616
-
-## #3302: Backport PR #3300 on branch 1.3.x ([pre-commit.ci] pre-commit autoupdate)
-**PR:** #3302 | **Last activity:** 2025-07-28T18:30:07Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-04-29 | **Labels:** on-merge: backport to 1.3.x | **URL:** https://github.com/scverse/scvi-tools/pull/3302
-
-Backport PR #3300: [pre-commit.ci] pre-commit autoupdate
-
-## #3301: Backport PR #3294 on branch 1.3.x (feat: Linear SCVI adata minifiction)
-**PR:** #3301 | **Last activity:** 2025-07-28T08:00:39Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-04-29 | **Labels:** on-merge: backport to 1.3.x | **URL:** https://github.com/scverse/scvi-tools/pull/3301
-
-Backport PR #3294: feat: Linear SCVI adata minifiction
-
-## #3298: Backport PR #3297 on branch 1.3.x (fix: removed verbose from ReduceLROnPlateau to meet new torch version needs)
-**PR:** #3298 | **Last activity:** 2025-07-23T12:30:08Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-04-24 | **Labels:** on-merge: backport to 1.3.x | **URL:** https://github.com/scverse/scvi-tools/pull/3298
-
-Backport PR #3297: fix: removed verbose from ReduceLROnPlateau to meet new torch version needs
-
 ## #3297: fix: removed verbose from ReduceLROnPlateau to meet new torch version needs
 **PR:** #3297 | **Last activity:** 2025-07-23T12:00:15Z
 **State:** merged | **Author:** @ori-kron-wis | **Comments:** 0 | **Created:** 2025-04-24 | **Labels:** on-merge: backport to 1.3.x | **URL:** https://github.com/scverse/scvi-tools/pull/3297
-
-## #3293: Backport PR #3292 on branch 1.3.x ([pre-commit.ci] pre-commit autoupdate)
-**PR:** #3293 | **Last activity:** 2025-07-22T06:30:11Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-04-23 | **Labels:** on-merge: backport to 1.3.x | **URL:** https://github.com/scverse/scvi-tools/pull/3293
-
-Backport PR #3292: [pre-commit.ci] pre-commit autoupdate
-
-## #3291: Backport PR #3290 on branch 1.3.x ([pre-commit.ci] pre-commit autoupdate)
-**PR:** #3291 | **Last activity:** 2025-07-19T08:00:04Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-04-20 | **Labels:** on-merge: backport to 1.3.x | **URL:** https://github.com/scverse/scvi-tools/pull/3291
-
-Backport PR #3290: [pre-commit.ci] pre-commit autoupdate
-
-## #3288: Backport PR #3286 on branch 1.3.x ([pre-commit.ci] pre-commit autoupdate)
-**PR:** #3288 | **Last activity:** 2025-07-09T06:30:06Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-04-09 | **Labels:** on-merge: backport to 1.3.x | **URL:** https://github.com/scverse/scvi-tools/pull/3288
-
-Backport PR #3286: [pre-commit.ci] pre-commit autoupdate
-
-## #3413: Backport PR #3412 on branch 1.3.x (docs: automated update of tutorials)
-**PR:** #3413 | **Last activity:** 2025-07-06T15:39:25Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-07-06 | **Labels:** on-merge: backport to 1.3.x | **URL:** https://github.com/scverse/scvi-tools/pull/3413
-
-Backport PR #3412: docs: automated update of tutorials
 
 ## #3389: docs: update Tahoe100M cells tutorial
 **PR:** #3389 | **Last activity:** 2025-07-06T13:03:13Z
 **State:** merged | **Author:** @ori-kron-wis | **Comments:** 0 | **Created:** 2025-06-22 | **Labels:** on-merge: backport to 1.3.x | **URL:** https://github.com/scverse/scvi-tools/pull/3389
 
-## #3285: Backport PR #3284 on branch 1.3.x (fix: bring back cellxgene-census to pyproject under tag "file_sharing")
-**PR:** #3285 | **Last activity:** 2025-07-06T11:43:46Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-04-07 | **Labels:** on-merge: backport to 1.3.x, internet tests | **URL:** https://github.com/scverse/scvi-tools/pull/3285
-
-Backport PR #3284: fix: bring back cellxgene-census to pyproject under tag "file_sharing"
-
 ## #3284: fix: bring back cellxgene-census to pyproject under tag "file_sharing"
 **PR:** #3284 | **Last activity:** 2025-07-06T11:43:43Z
 **State:** merged | **Author:** @ori-kron-wis | **Comments:** 0 | **Created:** 2025-04-07 | **Labels:** on-merge: backport to 1.3.x, internet tests | **URL:** https://github.com/scverse/scvi-tools/pull/3284
 
-## #3281: Backport PR #3280 on branch 1.3.x (fix: changed the tqdm to track with a silent option in all models)
-**PR:** #3281 | **Last activity:** 2025-06-30T13:41:48Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-04-01 | **Labels:** on-merge: backport to 1.3.x | **URL:** https://github.com/scverse/scvi-tools/pull/3281
-
-Backport PR #3280: fix: changed the tqdm to track with a silent option in all models
-
 ## #3280: fix: changed the tqdm to track with a silent option in all models
 **PR:** #3280 | **Last activity:** 2025-06-30T12:00:23Z
 **State:** merged | **Author:** @ori-kron-wis | **Comments:** 0 | **Created:** 2025-04-01 | **Labels:** on-merge: backport to 1.3.x | **URL:** https://github.com/scverse/scvi-tools/pull/3280
-
-## #3279: Backport PR #3277 on branch 1.3.x (feat: extra_payload_autotune flag)
-**PR:** #3279 | **Last activity:** 2025-06-30T11:30:28Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-04-01 | **Labels:** autotune, on-merge: backport to 1.3.x | **URL:** https://github.com/scverse/scvi-tools/pull/3279
-
-Backport PR #3277: feat: extra_payload_autotune flag
 
 ## #3394: Update _utils.py
 **PR:** #3394 | **Last activity:** 2025-06-26T08:16:33Z
@@ -6513,12 +9502,6 @@ typo in warning
 
 Added sphinx directives to allow for filterable lists. Still need to create the actual list.
 
-## #3273: Backport PR #3246 on branch 1.3.x (feat: TQDM to transform_batch for loop & Update to WIS AWS S3)
-**PR:** #3273 | **Last activity:** 2025-06-22T15:12:38Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-03-24 | **Labels:** private tests, on-merge: backport to 1.3.x | **URL:** https://github.com/scverse/scvi-tools/pull/3273
-
-Backport PR #3246: feat: TQDM to transform_batch for loop & Update to WIS AWS S3
-
 ## #3246: feat: TQDM to transform_batch for loop & Update to WIS AWS S3
 **PR:** #3246 | **Last activity:** 2025-06-22T14:30:35Z
 **State:** merged | **Author:** @ori-kron-wis | **Comments:** 3 | **Created:** 2025-03-11 | **Labels:** private tests, on-merge: backport to 1.3.x | **URL:** https://github.com/scverse/scvi-tools/pull/3246
@@ -6529,33 +9512,9 @@ Backport PR #3246: feat: TQDM to transform_batch for loop & Update to WIS AWS S3
 
 **@ori-kron-wis on `src/scvi/external/contrastivevi/_model.py`:** https://github.com/scverse/scvi-tools/pull/3280
 
-## #3271: Backport PR #3264 on branch 1.3.x (fix: update IG for multimodal)
-**PR:** #3271 | **Last activity:** 2025-06-22T13:30:32Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-03-24 | **Labels:** on-merge: backport to 1.3.x | **URL:** https://github.com/scverse/scvi-tools/pull/3271
-
-Backport PR #3264: fix: update IG for multimodal
-
-## #3272: Backport PR #3262 on branch 1.3.x (feat: early stopping with kl warm up wait steps)
-**PR:** #3272 | **Last activity:** 2025-06-22T13:04:00Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-03-24 | **Labels:** on-merge: backport to 1.3.x | **URL:** https://github.com/scverse/scvi-tools/pull/3272
-
-Backport PR #3262: feat: early stopping with kl warm up wait steps
-
-## #3270: Backport PR #3269 on branch 1.3.x (feat: Add use_observed_lib_size to scvi/scanvi)
-**PR:** #3270 | **Last activity:** 2025-06-22T12:30:04Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-03-24 | **Labels:** on-merge: backport to 1.3.x | **URL:** https://github.com/scverse/scvi-tools/pull/3270
-
-Backport PR #3269: feat: Add use_observed_lib_size to scvi/scanvi
-
 ## #3269: feat: Add use_observed_lib_size to scvi/scanvi
 **PR:** #3269 | **Last activity:** 2025-06-22T12:08:50Z
 **State:** merged | **Author:** @ori-kron-wis | **Comments:** 0 | **Created:** 2025-03-24 | **Labels:** on-merge: backport to 1.3.x | **URL:** https://github.com/scverse/scvi-tools/pull/3269
-
-## #3261: Backport PR #3257 on branch 1.3.x (docs: general fixes to docs + expose SHAP params)
-**PR:** #3261 | **Last activity:** 2025-06-17T08:31:00Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-03-19 | **Labels:** on-merge: backport to 1.3.x | **URL:** https://github.com/scverse/scvi-tools/pull/3261
-
-Backport PR #3257: docs: general fixes to docs + expose SHAP params
 
 ## #3257: docs: general fixes to docs + expose SHAP params
 **PR:** #3257 | **Last activity:** 2025-06-17T08:00:17Z
@@ -6563,39 +9522,9 @@ Backport PR #3257: docs: general fixes to docs + expose SHAP params
 
 **@ori-kron-wis:** added here also the exposing of SHAP params and putting tune tests under label
 
-## #3260: Backport PR #3255 on branch 1.3.x (fix: sysVI get normalzied expression fix)
-**PR:** #3260 | **Last activity:** 2025-06-17T08:00:07Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-03-19 | **Labels:** on-merge: backport to 1.3.x | **URL:** https://github.com/scverse/scvi-tools/pull/3260
-
-Backport PR #3255: fix: sysVI get normalzied expression fix
-
-## #3258: Backport PR #3256 on branch 1.3.x ([pre-commit.ci] pre-commit autoupdate)
-**PR:** #3258 | **Last activity:** 2025-06-16T10:00:23Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-03-18 | **Labels:** on-merge: backport to 1.3.x | **URL:** https://github.com/scverse/scvi-tools/pull/3258
-
-Backport PR #3256: [pre-commit.ci] pre-commit autoupdate
-
-## #3254: Backport PR #3249 on branch 1.3.x (docs: automated update of tutorials)
-**PR:** #3254 | **Last activity:** 2025-06-15T10:00:16Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-03-17 | **Labels:** on-merge: backport to 1.3.x | **URL:** https://github.com/scverse/scvi-tools/pull/3254
-
-Backport PR #3249: docs: automated update of tutorials
-
-## #3250: Backport PR #3248 on branch 1.3.x (fix: fix with es bug for semisupervised data splitter)
-**PR:** #3250 | **Last activity:** 2025-06-11T17:00:11Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-03-13 | **Labels:** on-merge: backport to 1.3.x | **URL:** https://github.com/scverse/scvi-tools/pull/3250
-
-Backport PR #3248: fix: fix with es bug for semisupervised data splitter
-
 ## #3248: fix: fix with es bug for semisupervised data splitter
 **PR:** #3248 | **Last activity:** 2025-06-11T16:30:16Z
 **State:** merged | **Author:** @ori-kron-wis | **Comments:** 0 | **Created:** 2025-03-13 | **Labels:** on-merge: backport to 1.3.x | **URL:** https://github.com/scverse/scvi-tools/pull/3248
-
-## #3245: Backport PR #3244 on branch 1.3.x ([pre-commit.ci] pre-commit autoupdate)
-**PR:** #3245 | **Last activity:** 2025-06-09T12:30:13Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-03-11 | **Labels:** on-merge: backport to 1.3.x | **URL:** https://github.com/scverse/scvi-tools/pull/3245
-
-Backport PR #3244: [pre-commit.ci] pre-commit autoupdate
 
 ## #3377: Feat: DestVI-2 Model
 **PR:** #3377 | **Last activity:** 2025-06-08T07:42:50Z
@@ -6606,18 +9535,6 @@ Backport PR #3244: [pre-commit.ci] pre-commit autoupdate
 **State:** merged | **Author:** @ori-kron-wis | **Comments:** 0 | **Created:** 2025-05-14 | **URL:** https://github.com/scverse/scvi-tools/pull/3323
 
 bump next version
-
-## #3242: Backport PR #3238 on branch 1.3.x (feat: get_norm function property)
-**PR:** #3242 | **Last activity:** 2025-06-07T17:00:07Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-03-09 | **Labels:** on-merge: backport to 1.3.x | **URL:** https://github.com/scverse/scvi-tools/pull/3242
-
-Backport PR #3238: feat: get_norm function property
-
-## #3241: Backport PR #3231 on branch 1.3.x (Update Decipher docs)
-**PR:** #3241 | **Last activity:** 2025-06-04T17:00:06Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-03-06 | **Labels:** on-merge: backport to 1.3.x | **URL:** https://github.com/scverse/scvi-tools/pull/3241
-
-Backport PR #3231: Update Decipher docs
 
 ## #3187: add additional features to tutorial index page
 **PR:** #3187 | **Last activity:** 2025-06-03T19:06:11Z
@@ -6634,39 +9551,9 @@ Backport PR #3231: Update Decipher docs
 - [ ] Add search feature
 - [x] Add description for each group
 
-## #3239: Backport PR #3237 on branch 1.3.x (feat: supervised module class to be used with semisupervised models.)
-**PR:** #3239 | **Last activity:** 2025-06-03T16:31:15Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-03-05 | **Labels:** on-merge: backport to 1.3.x | **URL:** https://github.com/scverse/scvi-tools/pull/3239
-
-Backport PR #3237: feat: supervised module class to be used with semisupervised models.
-
-## #3236: Backport PR #3235 on branch 1.3.x (docs: automated update of tutorials)
-**PR:** #3236 | **Last activity:** 2025-06-02T14:30:29Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-03-04 | **Labels:** on-merge: backport to 1.3.x | **URL:** https://github.com/scverse/scvi-tools/pull/3236
-
-Backport PR #3235: docs: automated update of tutorials
-
-## #3234: Backport PR #3233 on branch 1.3.x (docs: general updates)
-**PR:** #3234 | **Last activity:** 2025-06-02T13:13:37Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-03-04 | **Labels:** on-merge: backport to 1.3.x | **URL:** https://github.com/scverse/scvi-tools/pull/3234
-
-Backport PR #3233: docs: general updates
-
 ## #3233: docs: general updates
 **PR:** #3233 | **Last activity:** 2025-06-02T12:30:35Z
 **State:** merged | **Author:** @ori-kron-wis | **Comments:** 0 | **Created:** 2025-03-04 | **Labels:** on-merge: backport to 1.3.x | **URL:** https://github.com/scverse/scvi-tools/pull/3233
-
-## #3232: Backport PR #3229 on branch 1.3.x ([pre-commit.ci] pre-commit autoupdate)
-**PR:** #3232 | **Last activity:** 2025-06-02T08:00:37Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-03-04 | **Labels:** on-merge: backport to 1.3.x | **URL:** https://github.com/scverse/scvi-tools/pull/3232
-
-Backport PR #3229: [pre-commit.ci] pre-commit autoupdate
-
-## #3228: Backport PR #3066 on branch 1.3.x (feat(external): implement METHLYANVI for scBS-seq data)
-**PR:** #3228 | **Last activity:** 2025-06-01T13:42:38Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-03-03 | **Labels:** on-merge: backport to 1.3.x | **URL:** https://github.com/scverse/scvi-tools/pull/3228
-
-Backport PR #3066: feat(external): implement METHLYANVI for scBS-seq data
 
 ## #3066: feat(external): implement METHYLANVI for scBS-seq data
 **PR:** #3066 | **Last activity:** 2025-06-01T13:00:15Z
@@ -6748,12 +9635,6 @@ will cover any model case in this mixin
 
 **@ethanweinberger:** @ori-kron-wis @canergen thank you so much for pushing this through! I've added updating the tutorial to my to-do list.
 
-## #3227: Backport PR #3226 on branch 1.3.x (feat: check for early stopping with validaiton size==0)
-**PR:** #3227 | **Last activity:** 2025-05-31T20:00:04Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-03-02 | **Labels:** on-merge: backport to 1.3.x | **URL:** https://github.com/scverse/scvi-tools/pull/3227
-
-Backport PR #3226: feat: check for early stopping with validaiton size==0
-
 ## #3225: docs: update sysvi docs and images
 **PR:** #3225 | **Last activity:** 2025-05-31T13:30:09Z
 **State:** merged | **Author:** @ori-kron-wis | **Comments:** 1 | **Created:** 2025-03-02 | **Labels:** Still Needs Manual Backport, on-merge: backport to 1.3.x | **URL:** https://github.com/scverse/scvi-tools/pull/3225
@@ -6782,24 +9663,6 @@ I fixed the sidebar so it is hierarchical again, although the dropdowns look sli
 **@lordy5:** > Do you need to have the headings twice? Fine with me, just trying to understand whether it's some effort to have it flat within each section.
 
 I was trying to fix this but couldn't find a simple way without manually linking each tutorial instead of using the table of contents directive. I could do this but not sure if it's worth it since things will be changed a lot soon.
-
-## #3222: Backport PR #3164 on branch 1.3.x (feat: SemiSupervised Training Mixin class)
-**PR:** #3222 | **Last activity:** 2025-05-28T17:01:24Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-02-27 | **Labels:** on-merge: backport to 1.3.x | **URL:** https://github.com/scverse/scvi-tools/pull/3222
-
-Backport PR #3164: feat: SemiSupervised Training Mixin class
-
-## #3221: Backport PR #3220 on branch 1.3.x (docs: automated update of tutorials)
-**PR:** #3221 | **Last activity:** 2025-05-28T17:01:19Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-02-27 | **Labels:** on-merge: backport to 1.3.x | **URL:** https://github.com/scverse/scvi-tools/pull/3221
-
-Backport PR #3220: docs: automated update of tutorials
-
-## #3219: Backport PR #3168 on branch 1.3.x (feat: scib-autotune)
-**PR:** #3219 | **Last activity:** 2025-05-28T14:30:08Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-02-27 | **Labels:** on-merge: backport to 1.3.x | **URL:** https://github.com/scverse/scvi-tools/pull/3219
-
-Backport PR #3168: feat: scib-autotune
 
 ## #3168: feat: scib-autotune
 **PR:** #3168 | **Last activity:** 2025-05-28T14:00:51Z
@@ -6853,12 +9716,6 @@ It can be any metric in the scib-metrics list. Here Im just checking that the me
 
 **@canergen (review, approved):** We should allow for custom indices to evaluate scib on (expose index argument and only  use random indices if it is None).
 
-## #3218: Backport PR #3200 on branch 1.3.x (docs: Adding common use cases)
-**PR:** #3218 | **Last activity:** 2025-05-28T12:30:30Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-02-27 | **Labels:** on-merge: backport to 1.3.x | **URL:** https://github.com/scverse/scvi-tools/pull/3218
-
-Backport PR #3200: docs: Adding common use cases
-
 ## #3200: docs: Adding common use cases
 **PR:** #3200 | **Last activity:** 2025-05-28T12:30:23Z
 **State:** merged | **Author:** @ori-kron-wis | **Comments:** 15 | **Created:** 2025-02-23 | **Labels:** Still Needs Manual Backport, on-merge: backport to 1.3.x | **URL:** https://github.com/scverse/scvi-tools/pull/3200
@@ -6896,18 +9753,6 @@ thus enable us to expand the sizes of dataset that we can train our models based
 
 **@ori-kron-wis on `docs/user_guide/use_case/downstream_analysis_tasks.md`:** will add in another PR
 
-## #3217: Backport PR #3203 on branch 1.3.x (feat: Add generic support for Vamp and MoG prior)
-**PR:** #3217 | **Last activity:** 2025-05-27T19:30:11Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-02-26 | **Labels:** on-merge: backport to 1.3.x | **URL:** https://github.com/scverse/scvi-tools/pull/3217
-
-Backport PR #3203: feat: Add generic support for Vamp and MoG prior
-
-## #3216: Backport PR #3193 on branch 1.3.x (Support of dask arrays in AnnTorchDataset.)
-**PR:** #3216 | **Last activity:** 2025-05-27T19:30:10Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-02-26 | **Labels:** on-merge: backport to 1.3.x | **URL:** https://github.com/scverse/scvi-tools/pull/3216
-
-Backport PR #3193: Support of dask arrays in AnnTorchDataset.
-
 ## #3203: feat: Add generic support for Vamp and MoG prior
 **PR:** #3203 | **Last activity:** 2025-05-27T17:00:30Z
 **State:** merged | **Author:** @canergen | **Comments:** 0 | **Created:** 2025-02-23 | **Labels:** on-merge: backport to 1.3.x | **URL:** https://github.com/scverse/scvi-tools/pull/3203
@@ -6922,27 +9767,9 @@ Dask Array Support has been added to AnnData in the recent years (see e.g. https
 
 **@LArnoldt on `src/scvi/data/_anntorchdataset.py`:** You are right. This is not needed. Also added dask to the requirements.
 
-## #3215: Backport PR #3214 on branch 1.3.x (docs: general updates to docs and tests)
-**PR:** #3215 | **Last activity:** 2025-05-27T13:00:23Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-02-26 | **Labels:** on-merge: backport to 1.3.x | **URL:** https://github.com/scverse/scvi-tools/pull/3215
-
-Backport PR #3214: docs: general updates to docs and tests
-
 ## #3214: docs: general updates to docs and tests
 **PR:** #3214 | **Last activity:** 2025-05-27T13:00:13Z
 **State:** merged | **Author:** @ori-kron-wis | **Comments:** 0 | **Created:** 2025-02-26 | **Labels:** on-merge: backport to 1.3.x | **URL:** https://github.com/scverse/scvi-tools/pull/3214
-
-## #3199: Backport PR #3195 on branch 1.3.x (feat: SysVI for cycle consistency loss and VampPrior.)
-**PR:** #3199 | **Last activity:** 2025-05-26T15:00:25Z
-**State:** closed | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-02-23 | **Labels:** on-merge: backport to 1.3.x | **URL:** https://github.com/scverse/scvi-tools/pull/3199
-
-Backport PR #3195: feat: SysVI for cycle consistency loss and VampPrior.
-
-## #3212: Backport PR #3204 on branch 1.3.x (docs: SysVI docs)
-**PR:** #3212 | **Last activity:** 2025-05-26T11:30:23Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-02-25 | **Labels:** on-merge: backport to 1.3.x | **URL:** https://github.com/scverse/scvi-tools/pull/3212
-
-Backport PR #3204: docs: SysVI docs
 
 ## #3204: docs: SysVI docs
 **PR:** #3204 | **Last activity:** 2025-05-26T11:30:16Z
@@ -6974,24 +9801,6 @@ Handler <function process_generate_options at 0x105df6d40> for event 'builder-in
 So please have a look that the two added images display properly.
 
 **@ori-kron-wis:** @Hrovatin thanks! looks great. I will take care on putting this in our RTD.
-
-## #3211: Backport PR #3210 on branch 1.3.x (docs: automated update of tutorials)
-**PR:** #3211 | **Last activity:** 2025-05-26T11:00:20Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-02-25 | **Labels:** on-merge: backport to 1.3.x | **URL:** https://github.com/scverse/scvi-tools/pull/3211
-
-Backport PR #3210: docs: automated update of tutorials
-
-## #3207: Backport PR #3206 on branch 1.2.x ([pre-commit.ci] pre-commit autoupdate)
-**PR:** #3207 | **Last activity:** 2025-05-26T08:30:28Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-02-25 | **URL:** https://github.com/scverse/scvi-tools/pull/3207
-
-Backport PR #3206: [pre-commit.ci] pre-commit autoupdate
-
-## #3202: Backport PR #3189 on branch 1.2.x (fix: MrVI MixtureSameFamily log probability fixed)
-**PR:** #3202 | **Last activity:** 2025-05-25T09:30:26Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-02-23 | **Labels:** optional tests | **URL:** https://github.com/scverse/scvi-tools/pull/3202
-
-Backport PR #3189: fix: MrVI MixtureSameFamily log probability fixed
 
 ## #3189: fix: MrVI MixtureSameFamily log probability fixed
 **PR:** #3189 | **Last activity:** 2025-05-24T20:30:06Z
@@ -7446,12 +10255,6 @@ I put the new proba_de computation in mode='change_threeway' and kept 'vanilla' 
 
 **@ori-kron-wis:** this branch was already merged in this PR: https://github.com/scverse/scvi-tools/pull/3144
 
-## #3191: Backport PR #3190 on branch 1.2.x (test: fixed several tests full path to load and save models)
-**PR:** #3191 | **Last activity:** 2025-05-18T11:30:18Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-02-17 | **URL:** https://github.com/scverse/scvi-tools/pull/3191
-
-Backport PR #3190: test: fixed several tests full path to load and save models
-
 ## #3190: test: fixed several tests full path to load and save models
 **PR:** #3190 | **Last activity:** 2025-05-18T11:30:12Z
 **State:** merged | **Author:** @ori-kron-wis | **Comments:** 0 | **Created:** 2025-02-17 | **URL:** https://github.com/scverse/scvi-tools/pull/3190
@@ -7470,41 +10273,11 @@ Backport PR #3190: test: fixed several tests full path to load and save models
 Im attaching an image here so we can have an idea how it turns to look like (you can do the same if there will be more PR's)
 <img width="1212" alt="image" src="https://github.com/user-attachments/assets/c898ac8b-8ae4-4be8-891b-c4fca7aeb4c1" />
 
-## #3185: Backport PR #3184 on branch 1.2.x (ci: upper bound jax version due to mrvi slowdown)
-**PR:** #3185 | **Last activity:** 2025-05-13T17:00:36Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-02-12 | **URL:** https://github.com/scverse/scvi-tools/pull/3185
-
-Backport PR #3184: ci: upper bound jax version due to mrvi slowdown
-
 ## #3184: ci: upper bound jax version due to mrvi slowdown
 **PR:** #3184 | **Last activity:** 2025-05-13T16:00:30Z
 **State:** merged | **Author:** @ori-kron-wis | **Comments:** 0 | **Created:** 2025-02-12 | **URL:** https://github.com/scverse/scvi-tools/pull/3184
 
 close https://github.com/scverse/scvi-tools/issues/3179
-
-## #3182: Backport PR #3181 on branch 1.2.x ([pre-commit.ci] pre-commit autoupdate)
-**PR:** #3182 | **Last activity:** 2025-05-13T11:30:18Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-02-11 | **URL:** https://github.com/scverse/scvi-tools/pull/3182
-
-Backport PR #3181: [pre-commit.ci] pre-commit autoupdate
-
-## #3174: Backport PR #3173 on branch 1.2.x ([pre-commit.ci] pre-commit autoupdate)
-**PR:** #3174 | **Last activity:** 2025-05-04T23:00:38Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-02-03 | **URL:** https://github.com/scverse/scvi-tools/pull/3174
-
-Backport PR #3173: [pre-commit.ci] pre-commit autoupdate
-
-## #3167: Backport PR #3165 on branch 1.2.x ([pre-commit.ci] pre-commit autoupdate)
-**PR:** #3167 | **Last activity:** 2025-04-28T10:30:44Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-01-28 | **URL:** https://github.com/scverse/scvi-tools/pull/3167
-
-Backport PR #3165: [pre-commit.ci] pre-commit autoupdate
-
-## #3162: Backport PR #3161 on branch 1.2.x (ci: ray_tune version update)
-**PR:** #3162 | **Last activity:** 2025-04-23T15:30:38Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-01-23 | **URL:** https://github.com/scverse/scvi-tools/pull/3162
-
-Backport PR #3161: ci: ray_tune version update
 
 ## #3161: ci: ray_tune version update
 **PR:** #3161 | **Last activity:** 2025-04-23T15:30:36Z
@@ -7630,12 +10403,6 @@ Lets keep this in mind (in such case the other branches will be update from this
 
 **@ori-kron-wis on `src/scvi/model/base/_archesmixin.py`:** good. so a load/save test is essential.
 
-## #3158: Backport PR #3157 on branch 1.2.x ([pre-commit.ci] pre-commit autoupdate)
-**PR:** #3158 | **Last activity:** 2025-04-21T13:30:42Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-01-21 | **URL:** https://github.com/scverse/scvi-tools/pull/3158
-
-Backport PR #3157: [pre-commit.ci] pre-commit autoupdate
-
 ## #2931: feat(train) Add support for torch.compile (EXPERIMENTAL)
 **PR:** #2931 | **Last activity:** 2025-04-16T13:00:24Z
 **State:** closed | **Author:** @canergen | **Comments:** 4 | **Created:** 2024-08-07 | **Labels:** cuda tests, cuda optional tests | **URL:** https://github.com/scverse/scvi-tools/pull/2931
@@ -7650,21 +10417,9 @@ Currently pyro test not working on a multi GPU machine. Need to see why (only te
 
 **@ori-kron-wis:** This branch, not included its tests, is merged to main together with MPS fix in : https://github.com/scverse/scvi-tools/pull/3100
 
-## #3153: Backport PR #3152 on branch 1.2.x (docs: update totlavi tutorial with additional pre filtering information)
-**PR:** #3153 | **Last activity:** 2025-04-15T13:30:43Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-01-15 | **URL:** https://github.com/scverse/scvi-tools/pull/3153
-
-Backport PR #3152: docs: update totlavi tutorial with additional pre filtering information
-
 ## #3152: docs: update totlavi tutorial with additional pre filtering information
 **PR:** #3152 | **Last activity:** 2025-04-15T13:30:42Z
 **State:** merged | **Author:** @ori-kron-wis | **Comments:** 0 | **Created:** 2025-01-15 | **URL:** https://github.com/scverse/scvi-tools/pull/3152
-
-## #3151: Backport PR #3150 on branch 1.2.x (test: fix the genomepy bug)
-**PR:** #3151 | **Last activity:** 2025-04-14T15:01:02Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-01-14 | **URL:** https://github.com/scverse/scvi-tools/pull/3151
-
-Backport PR #3150: test: fix the genomepy bug
 
 ## #3150: test: fix the genomepy bug
 **PR:** #3150 | **Last activity:** 2025-04-14T14:31:17Z
@@ -7721,12 +10476,6 @@ https://discourse.scverse.org/t/macbook-m1-m2-mps-acceleration-with-scvi/2075/7
 
 **@canergen (review, approved):** See two minor comments. One tensor should be float32 independent of MPS second printing during test. Add warning that MPS can be enabled now. Afterwards merge.
 
-## #3275: Backport PR #3274 on branch 1.3.x ([pre-commit.ci] pre-commit autoupdate)
-**PR:** #3275 | **Last activity:** 2025-03-25T19:51:54Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-03-25 | **Labels:** on-merge: backport to 1.3.x | **URL:** https://github.com/scverse/scvi-tools/pull/3275
-
-Backport PR #3274: [pre-commit.ci] pre-commit autoupdate
-
 ## #3115: ci: manual backport scvi hub 1.2.x
 **PR:** #3115 | **Last activity:** 2025-03-24T22:30:10Z
 **State:** merged | **Author:** @ori-kron-wis | **Comments:** 0 | **Created:** 2024-12-24 | **URL:** https://github.com/scverse/scvi-tools/pull/3115
@@ -7753,18 +10502,6 @@ yes it is basically on device handling (cpu and gpu calculation at the same time
 ## #3078: feat: Change template for HuggingFace.
 **PR:** #3078 | **Last activity:** 2025-03-24T20:00:19Z
 **State:** merged | **Author:** @canergen | **Comments:** 0 | **Created:** 2024-12-04 | **Labels:** hub, cuda tests, private tests | **URL:** https://github.com/scverse/scvi-tools/pull/3078
-
-## #3114: Backport PR #3113 on branch 1.2.x ([pre-commit.ci] pre-commit autoupdate)
-**PR:** #3114 | **Last activity:** 2025-03-23T20:30:07Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-12-23 | **Labels:** on-merge: backport to 1.3.x | **URL:** https://github.com/scverse/scvi-tools/pull/3114
-
-Backport PR #3113: [pre-commit.ci] pre-commit autoupdate
-
-## #3112: Backport PR #3111 on branch 1.2.x (test: Fix slow tests)
-**PR:** #3112 | **Last activity:** 2025-03-23T20:00:24Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-12-23 | **URL:** https://github.com/scverse/scvi-tools/pull/3112
-
-Backport PR #3111: test: Fix slow tests
 
 ## #3111: test: Fix slow tests
 **PR:** #3111 | **Last activity:** 2025-03-23T18:00:25Z
@@ -7813,12 +10550,6 @@ Since there's a lot of conflicts w/ the main branch, I can take care of transfer
 ## #3108: ci: backport: numpy2 branch 1.2.x manual backport
 **PR:** #3108 | **Last activity:** 2025-03-22T22:30:06Z
 **State:** merged | **Author:** @ori-kron-wis | **Comments:** 0 | **Created:** 2024-12-22 | **URL:** https://github.com/scverse/scvi-tools/pull/3108
-
-## #3107: Backport PR #3038 on branch 1.2.x (feat: Mudata support for MultiVI)
-**PR:** #3107 | **Last activity:** 2025-03-22T21:30:08Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-12-22 | **Labels:** multivi | **URL:** https://github.com/scverse/scvi-tools/pull/3107
-
-Backport PR #3038: feat: Mudata support for MultiVI
 
 ## #2735: Poissonmultivi
 **PR:** #2735 | **Last activity:** 2025-03-22T19:30:16Z
@@ -7909,18 +10640,6 @@ cc @ANazaret
 **@canergen:** LGTM. See two point above, fix pre-commit missing empty line and add CHANGELOG.
 
 **@justjhong on `src/scvi/external/decipher/utils/__init__.py`:** it exists within the utils folder
-
-## #3099: Backport PR #3098 on branch 1.2.x ([pre-commit.ci] pre-commit autoupdate)
-**PR:** #3099 | **Last activity:** 2025-03-16T21:30:48Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-12-16 | **URL:** https://github.com/scverse/scvi-tools/pull/3099
-
-Backport PR #3098: [pre-commit.ci] pre-commit autoupdate
-
-## #3096: Backport PR #3095 on branch 1.2.x (fix: Explicity use weights_only=False in torch.load functions)
-**PR:** #3096 | **Last activity:** 2025-03-16T09:30:30Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-12-16 | **URL:** https://github.com/scverse/scvi-tools/pull/3096
-
-Backport PR #3095: fix: Explicity use weights_only=False in torch.load functions
 
 ## #3095: fix: Explicity use weights_only=False in torch.load functions
 **PR:** #3095 | **Last activity:** 2025-03-16T09:30:08Z
@@ -8034,12 +10753,6 @@ continuing: https://github.com/scverse/scvi-tools/pull/3036
 
 close https://github.com/scverse/scvi-tools/issues/3131
 
-## #3088: Backport PR #3085 on branch 1.2.x (misc: Address AnnData >= 0.11 deprecation warnings)
-**PR:** #3088 | **Last activity:** 2025-03-11T20:00:25Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-12-11 | **URL:** https://github.com/scverse/scvi-tools/pull/3088
-
-Backport PR #3085: misc: Address AnnData >= 0.11 deprecation warnings
-
 ## #3085: misc: Address AnnData >= 0.11 deprecation warnings
 **PR:** #3085 | **Last activity:** 2025-03-11T19:00:42Z
 **State:** merged | **Author:** @ori-kron-wis | **Comments:** 5 | **Created:** 2024-12-09 | **URL:** https://github.com/scverse/scvi-tools/pull/3085
@@ -8055,20 +10768,6 @@ close https://github.com/scverse/scvi-tools/issues/3083
 **@canergen on `src/scvi/data/_anntorchdataset.py`:** This one breaks code for anndata 0.10
 
 **@canergen (review, approved):** Remove the anndata legacy ImportError blocks.
-
-## #3087: Backport PR #3086 on branch 1.2.x ([pre-commit.ci] pre-commit autoupdate)
-**PR:** #3087 | **Last activity:** 2025-03-10T10:30:48Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-12-10 | **URL:** https://github.com/scverse/scvi-tools/pull/3087
-
-Backport PR #3086: [pre-commit.ci] pre-commit autoupdate
-
-## #3084: Backport PR #3082 on branch 1.2.x (ci: Add optional and internet tests)
-**PR:** #3084 | **Last activity:** 2025-03-09T11:00:19Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 1 | **Created:** 2024-12-09 | **Labels:** cuda tests, private tests, optional tests, internet tests | **URL:** https://github.com/scverse/scvi-tools/pull/3084
-
-Backport PR #3082: ci: Add optional and internet tests
-
-**@ori-kron-wis:** private tests are failing (aka hugging face tests) cause only main branch can run them (and it was ok there)
 
 ## #3082: ci: Add optional and internet tests
 **PR:** #3082 | **Last activity:** 2025-03-09T09:30:15Z
@@ -8093,12 +10792,6 @@ manual backport from main
 **State:** merged | **Author:** @ori-kron-wis | **Comments:** 0 | **Created:** 2024-12-05 | **Labels:** releases | **URL:** https://github.com/scverse/scvi-tools/pull/3080
 
 Updated the log for new release
-
-## #3077: Backport PR #3061 on branch 1.2.x (feat: Support for minification in totalVI)
-**PR:** #3077 | **Last activity:** 2025-03-04T20:00:10Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-12-04 | **Labels:** cuda tests | **URL:** https://github.com/scverse/scvi-tools/pull/3077
-
-Backport PR #3061: feat: Support for minification in totalVI
 
 ## #3061: feat: Support for minification in totalVI
 **PR:** #3061 | **Last activity:** 2025-03-04T19:00:16Z
@@ -8130,23 +10823,11 @@ Add support of minification in totalVI
 
 **@canergen on `src/scvi/module/_totalvae.py`:** It's not used. Not storing it is more efficient.
 
-## #3076: Backport PR #3075 on branch 1.2.x (Docs: Update YosefLab link)
-**PR:** #3076 | **Last activity:** 2025-03-04T14:30:18Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-12-04 | **URL:** https://github.com/scverse/scvi-tools/pull/3076
-
-Backport PR #3075: Docs: Update YosefLab link
-
 ## #3075: Docs: Update YosefLab link
 **PR:** #3075 | **Last activity:** 2025-03-04T14:01:35Z
 **State:** merged | **Author:** @ori-kron-wis | **Comments:** 0 | **Created:** 2024-12-04 | **URL:** https://github.com/scverse/scvi-tools/pull/3075
 
 update yoselflab in docs
-
-## #3072: Backport PR #3071 on branch 1.2.x (docs: Update methylvi tutorial link)
-**PR:** #3072 | **Last activity:** 2025-03-04T11:30:32Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-12-04 | **URL:** https://github.com/scverse/scvi-tools/pull/3072
-
-Backport PR #3071: docs: Update methylvi tutorial link
 
 ## #3071: docs: Update methylvi tutorial link
 **PR:** #3071 | **Last activity:** 2025-03-04T11:00:26Z
@@ -8164,35 +10845,11 @@ Backport PR #3071: docs: Update methylvi tutorial link
 **PR:** #3069 | **Last activity:** 2025-03-04T09:30:25Z
 **State:** merged | **Author:** @ori-kron-wis | **Comments:** 0 | **Created:** 2024-12-04 | **URL:** https://github.com/scverse/scvi-tools/pull/3069
 
-## #3068: Backport PR #3067 on branch 1.2.x (fix: CUDA Minified Tests following refactoring)
-**PR:** #3068 | **Last activity:** 2025-03-04T09:30:24Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-12-04 | **Labels:** cuda tests | **URL:** https://github.com/scverse/scvi-tools/pull/3068
-
-Backport PR #3067: fix: CUDA Minified Tests following refactoring
-
-## #3065: Backport PR #3064 on branch 1.2.x ([pre-commit.ci] pre-commit autoupdate)
-**PR:** #3065 | **Last activity:** 2025-03-02T21:02:17Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-12-02 | **URL:** https://github.com/scverse/scvi-tools/pull/3065
-
-Backport PR #3064: [pre-commit.ci] pre-commit autoupdate
-
-## #3063: Backport PR #3062 on branch 1.2.x (bug: Fix bad tutorial link)
-**PR:** #3063 | **Last activity:** 2025-03-01T08:00:16Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-12-01 | **URL:** https://github.com/scverse/scvi-tools/pull/3063
-
-Backport PR #3062: bug: Fix bad tutorial link
-
 ## #3062: bug: Fix bad tutorial link
 **PR:** #3062 | **Last activity:** 2025-03-01T08:00:07Z
 **State:** merged | **Author:** @ori-kron-wis | **Comments:** 0 | **Created:** 2024-12-01 | **URL:** https://github.com/scverse/scvi-tools/pull/3062
 
 Remove bad tutorial link which was a legacy merge during the merge of https://github.com/scverse/scvi-tools/commit/7c96323e9b1191a95ae0a8e1ba0216af1a2dd732
-
-## #3060: Backport PR #2883 on branch 1.2.x (refactor(model): refactor out common minified mode methods)
-**PR:** #3060 | **Last activity:** 2025-02-27T08:00:41Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-11-29 | **URL:** https://github.com/scverse/scvi-tools/pull/3060
-
-Backport PR #2883: refactor(model): refactor out common minified mode methods
 
 ## #2883: refactor(model): refactor out common minified mode methods
 **PR:** #2883 | **Last activity:** 2025-02-27T07:30:16Z
@@ -8205,12 +10862,6 @@ Backport PR #2883: refactor(model): refactor out common minified mode methods
 **@canergen on `src/scvi/model/utils/_minification.py`:** Change back to keep all layers
 
 **@canergen on `tests/model/test_models_with_minified_data.py`:** Those two lines should be removed.
-
-## #3059: Backport PR #3058 on branch 1.2.x (fix: gimVI mini batch append on CPU first)
-**PR:** #3059 | **Last activity:** 2025-02-27T07:30:13Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-11-29 | **URL:** https://github.com/scverse/scvi-tools/pull/3059
-
-Backport PR #3058: fix: gimVI mini batch append on CPU first
 
 ## #3058: fix: gimVI mini batch append on CPU first
 **PR:** #3058 | **Last activity:** 2025-02-27T07:00:14Z
@@ -8234,12 +10885,6 @@ It now can be released with scvi-tools 1.2.1 + (tutorial is also merged)
 **State:** merged | **Author:** @ethanweinberger | **Comments:** 0 | **Created:** 2024-11-21 | **URL:** https://github.com/scverse/scvi-tools/pull/3051
 
 @canergen per your email, I added a flag to `METHYLVI`'s `get_normalized_methylation` function that retrieves methylation levels for the specified context.
-
-## #3050: Backport PR #3044 on branch 1.2.x (feat: Add variance to ZINB model)
-**PR:** #3050 | **Last activity:** 2025-02-18T10:00:25Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-11-20 | **URL:** https://github.com/scverse/scvi-tools/pull/3050
-
-Backport PR #3044: feat: Add variance to ZINB model
 
 ## #3044: feat: Add variance to ZINB model
 **PR:** #3044 | **Last activity:** 2025-02-18T10:00:12Z
@@ -8291,12 +10936,6 @@ E[x] &= \sum_{x=0}^{\infty} x \cdot f_{ZINB}(x; r, p, \pi) \\
 
 replacing https://github.com/scverse/scvi-tools/pull/3168
 
-## #3049: Backport PR #3045 on branch 1.2.x (feat(external): adding batch_key and labels_key)
-**PR:** #3049 | **Last activity:** 2025-02-17T10:00:22Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-11-19 | **URL:** https://github.com/scverse/scvi-tools/pull/3049
-
-Backport PR #3045: feat(external): adding batch_key and labels_key
-
 ## #3045: feat(external): adding batch_key and labels_key
 **PR:** #3045 | **Last activity:** 2025-02-17T10:00:10Z
 **State:** merged | **Author:** @mys721tx | **Comments:** 5 | **Created:** 2024-11-18 | **URL:** https://github.com/scverse/scvi-tools/pull/3045
@@ -8312,12 +10951,6 @@ Adds batch_key and labels_key per documentation. Also corrected the reference to
 **@mys721tx on `tests/external/scar/test_scar.py`:** Looks like some other test cases the renaming is not strictly necessary. Should we keep that?
 
 **@mys721tx (review, commented):** Both `batch_key` and `labels_key` are added to the test case.
-
-## #3048: Backport PR #3036 on branch 1.2.x (fix(train): in case of last batch <=2, move to validation if possible)
-**PR:** #3048 | **Last activity:** 2025-02-17T08:30:22Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-11-19 | **URL:** https://github.com/scverse/scvi-tools/pull/3048
-
-Backport PR #3036: fix(train): in case of last batch <=2, move to validation if possible
 
 ## #3015: feat: implement Decipher model in external
 **PR:** #3015 | **Last activity:** 2025-02-11T22:30:21Z
@@ -8436,27 +11069,9 @@ we can revert this
 
 **@canergen (review, approved):** Please provide more information on what context means and how to use it in the user guide.
 
-## #3043: Backport PR #3042 on branch 1.2.x (docs: fix RTD source links)
-**PR:** #3043 | **Last activity:** 2025-02-11T12:30:28Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-11-13 | **URL:** https://github.com/scverse/scvi-tools/pull/3043
-
-Backport PR #3042: docs: fix RTD source links
-
 ## #3042: docs: fix RTD source links
 **PR:** #3042 | **Last activity:** 2025-02-11T12:00:17Z
 **State:** merged | **Author:** @ori-kron-wis | **Comments:** 0 | **Created:** 2024-11-13 | **URL:** https://github.com/scverse/scvi-tools/pull/3042
-
-## #3041: Backport PR #3037 on branch 1.2.x ([pre-commit.ci] pre-commit autoupdate)
-**PR:** #3041 | **Last activity:** 2025-02-10T21:00:58Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-11-12 | **URL:** https://github.com/scverse/scvi-tools/pull/3041
-
-Backport PR #3037: [pre-commit.ci] pre-commit autoupdate
-
-## #3040: Backport PR #3030 on branch 1.2.x (Update _base_components.py)
-**PR:** #3040 | **Last activity:** 2025-02-10T20:30:26Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-11-12 | **URL:** https://github.com/scverse/scvi-tools/pull/3040
-
-Backport PR #3030: Update _base_components.py
 
 ## #3030: Update _base_components.py
 **PR:** #3030 | **Last activity:** 2025-02-10T20:00:10Z
@@ -8472,27 +11087,9 @@ Add small offset to scale in totalVI decoder
 
 - TODO: update docstrings, add tutorial and model documentation.
 
-## #3034: Backport PR #3033 on branch 1.2.x ([pre-commit.ci] pre-commit autoupdate)
-**PR:** #3034 | **Last activity:** 2025-01-29T08:30:11Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-10-30 | **URL:** https://github.com/scverse/scvi-tools/pull/3034
-
-Backport PR #3033: [pre-commit.ci] pre-commit autoupdate
-
 ## #3155: README typos, pyproject lints
 **PR:** #3155 | **Last activity:** 2025-01-21T15:25:41Z
 **State:** merged | **Author:** @ryan-williams | **Comments:** 0 | **Created:** 2025-01-16 | **URL:** https://github.com/scverse/scvi-tools/pull/3155
-
-## #3027: Backport PR #3026 on branch 1.2.x ([pre-commit.ci] pre-commit autoupdate)
-**PR:** #3027 | **Last activity:** 2025-01-19T19:30:26Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-10-21 | **URL:** https://github.com/scverse/scvi-tools/pull/3027
-
-Backport PR #3026: [pre-commit.ci] pre-commit autoupdate
-
-## #3025: Backport PR #3024 on branch 1.2.x ((ci) (test) Updated CUDA test yaml file)
-**PR:** #3025 | **Last activity:** 2025-01-18T10:00:18Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-10-20 | **Labels:** cuda tests | **URL:** https://github.com/scverse/scvi-tools/pull/3025
-
-Backport PR #3024: (ci) (test) Updated CUDA test yaml file
 
 ## #3024: (ci) (test) Updated CUDA test yaml file
 **PR:** #3024 | **Last activity:** 2025-01-18T10:00:15Z
@@ -8500,35 +11097,11 @@ Backport PR #3024: (ci) (test) Updated CUDA test yaml file
 
 Updated the CUDA test to be able to run on WIS servers properly
 
-## #3016: Backport PR #3014 on branch 1.2.x ([pre-commit.ci] pre-commit autoupdate)
-**PR:** #3016 | **Last activity:** 2025-01-18T07:30:21Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-10-15 | **URL:** https://github.com/scverse/scvi-tools/pull/3016
-
-Backport PR #3014: [pre-commit.ci] pre-commit autoupdate
-
-## #3149: Backport PR #3143 on branch 1.2.x ([pre-commit.ci] pre-commit autoupdate)
-**PR:** #3149 | **Last activity:** 2025-01-14T12:51:11Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-01-14 | **URL:** https://github.com/scverse/scvi-tools/pull/3149
-
-Backport PR #3143: [pre-commit.ci] pre-commit autoupdate
-
-## #3148: Backport PR #3147 on branch 1.2.x (docs: update RTD for docker links)
-**PR:** #3148 | **Last activity:** 2025-01-14T12:50:54Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-01-14 | **URL:** https://github.com/scverse/scvi-tools/pull/3148
-
-Backport PR #3147: docs: update RTD for docker links
-
 ## #3017: Update pyproject.toml for scverse integration tests
 **PR:** #3017 | **Last activity:** 2025-01-13T10:00:35Z
 **State:** merged | **Author:** @ori-kron-wis | **Comments:** 0 | **Created:** 2024-10-15 | **URL:** https://github.com/scverse/scvi-tools/pull/3017
 
 needed to had a "test" not "tests" in the pyproject
-
-## #3140: Backport PR #3132 on branch 1.2.x (feat: Improve speed for transfer fields if using many categories.)
-**PR:** #3140 | **Last activity:** 2025-01-12T12:28:17Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-01-12 | **URL:** https://github.com/scverse/scvi-tools/pull/3140
-
-Backport PR #3132: feat: Improve speed for transfer fields if using many categories.
 
 ## #3141: ci: setuptools 75.8.0 bug?
 **PR:** #3141 | **Last activity:** 2025-01-12T12:27:21Z
@@ -8555,36 +11128,6 @@ check if the bug in the github runner test test_add_dna_sequence is resulted fro
 ## #3126: misc: Fix the batch size warning in case of small last batch when using external indices
 **PR:** #3126 | **Last activity:** 2025-01-08T07:03:55Z
 **State:** merged | **Author:** @ori-kron-wis | **Comments:** 0 | **Created:** 2025-01-07 | **URL:** https://github.com/scverse/scvi-tools/pull/3126
-
-## #3127: Backport PR #3126 on branch 1.2.x (misc: Fix the batch size warning in case of small last batch when using external indices)
-**PR:** #3127 | **Last activity:** 2025-01-07T12:49:14Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-01-07 | **URL:** https://github.com/scverse/scvi-tools/pull/3127
-
-Backport PR #3126: misc: Fix the batch size warning in case of small last batch when using external indices
-
-## #3124: Backport PR #3122 on branch 1.2.x ([pre-commit.ci] pre-commit autoupdate)
-**PR:** #3124 | **Last activity:** 2025-01-07T06:47:16Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-01-07 | **Labels:** on-merge: backport to 1.3.x | **URL:** https://github.com/scverse/scvi-tools/pull/3124
-
-Backport PR #3122: [pre-commit.ci] pre-commit autoupdate
-
-## #3012: Backport PR #3010 on branch 1.3.x ([pre-commit.ci] pre-commit autoupdate)
-**PR:** #3012 | **Last activity:** 2025-01-06T08:30:39Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-10-08 | **Labels:** on-merge: backport to 1.3.x | **URL:** https://github.com/scverse/scvi-tools/pull/3012
-
-Backport PR #3010: [pre-commit.ci] pre-commit autoupdate
-
-## #3011: Backport PR #3010 on branch 1.2.x ([pre-commit.ci] pre-commit autoupdate)
-**PR:** #3011 | **Last activity:** 2025-01-06T08:30:38Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-10-08 | **Labels:** on-merge: backport to 1.3.x | **URL:** https://github.com/scverse/scvi-tools/pull/3011
-
-Backport PR #3010: [pre-commit.ci] pre-commit autoupdate
-
-## #3006: Backport PR #3005 on branch 1.2.x (docs: automated update of tutorials)
-**PR:** #3006 | **Last activity:** 2025-01-05T10:14:23Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-10-01 | **URL:** https://github.com/scverse/scvi-tools/pull/3006
-
-Backport PR #3005: docs: automated update of tutorials
 
 ## #2834: feat(external): implement METHLYVI for scBS-seq data
 **PR:** #2834 | **Last activity:** 2025-01-04T10:30:22Z
@@ -8781,18 +11324,6 @@ As for the tutorial: I'm ready to open a PR on the tutorials repository whenever
 
 **@ethanweinberger:** Awesome thanks Ori! Will have tutorials ready for you soon.
 
-## #3119: Backport PR #3118 on branch 1.2.x (build: move pooch to dependencies decorator)
-**PR:** #3119 | **Last activity:** 2025-01-01T07:17:51Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2025-01-01 | **Labels:** internet tests | **URL:** https://github.com/scverse/scvi-tools/pull/3119
-
-Backport PR #3118: build: move pooch to dependencies decorator
-
-## #3009: Backport PR #3007 on branch 1.2.x (Change outlier detection for MRVI to ball admissibility calculation)
-**PR:** #3009 | **Last activity:** 2024-12-31T23:30:29Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-10-02 | **URL:** https://github.com/scverse/scvi-tools/pull/3009
-
-Backport PR #3007: Change outlier detection for MRVI to ball admissibility calculation
-
 ## #3007: Change outlier detection for MRVI to ball admissibility calculation
 **PR:** #3007 | **Last activity:** 2024-12-31T22:30:22Z
 **State:** merged | **Author:** @justjhong | **Comments:** 6 | **Created:** 2024-10-02 | **URL:** https://github.com/scverse/scvi-tools/pull/3007
@@ -8814,24 +11345,6 @@ Also, could you remind me what is the purpose of `threshs` again?
 
 **@justjhong:** @meeseeksdev backport to 1.2.x
 
-## #3004: Backport PR #3003 on branch 1.2.x ([pre-commit.ci] pre-commit autoupdate)
-**PR:** #3004 | **Last activity:** 2024-12-30T07:00:43Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-10-01 | **URL:** https://github.com/scverse/scvi-tools/pull/3004
-
-Backport PR #3003: [pre-commit.ci] pre-commit autoupdate
-
-## #3002: Backport PR #3000 on branch 1.2.x (Update pyproject.toml)
-**PR:** #3002 | **Last activity:** 2024-12-29T18:01:02Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-09-30 | **URL:** https://github.com/scverse/scvi-tools/pull/3002
-
-Backport PR #3000: Update pyproject.toml
-
-## #3001: Backport PR #2999 on branch 1.2.x (Fix warning for DA function in MrVI)
-**PR:** #3001 | **Last activity:** 2024-12-29T18:01:02Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-09-30 | **URL:** https://github.com/scverse/scvi-tools/pull/3001
-
-Backport PR #2999: Fix warning for DA function in MrVI
-
 ## #3000: Update pyproject.toml
 **PR:** #3000 | **Last activity:** 2024-12-29T16:38:41Z
 **State:** merged | **Author:** @ori-kron-wis | **Comments:** 0 | **Created:** 2024-09-30 | **URL:** https://github.com/scverse/scvi-tools/pull/3000
@@ -8843,18 +11356,6 @@ removal of gdown from requirements as it is not needed in cellassign tutorial
 **State:** merged | **Author:** @justjhong | **Comments:** 0 | **Created:** 2024-09-27 | **URL:** https://github.com/scverse/scvi-tools/pull/2999
 
 Mentioned in https://discourse.scverse.org/t/error-in-mrvi-differential-abundance/2486
-
-## #2997: Backport PR #2996 on branch 1.2.x (docs: automated update of tutorials)
-**PR:** #2997 | **Last activity:** 2024-12-25T13:00:37Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-09-26 | **URL:** https://github.com/scverse/scvi-tools/pull/2997
-
-Backport PR #2996: docs: automated update of tutorials
-
-## #2995: Backport PR #2991 on branch 1.2.x (release: updated v1.2.0 and RTD for py312)
-**PR:** #2995 | **Last activity:** 2024-12-25T09:30:31Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-09-26 | **URL:** https://github.com/scverse/scvi-tools/pull/2995
-
-Backport PR #2991: release: updated v1.2.0 and RTD for py312
 
 ## #2991: release: updated v1.2.0 and RTD for py312
 **PR:** #2991 | **Last activity:** 2024-12-25T09:30:20Z
@@ -8870,26 +11371,6 @@ Backport PR #2991: release: updated v1.2.0 and RTD for py312
 
 Added scib-metrics package to tutorials
 
-## #2990: Backport PR #2989 on branch 1.2.x (Update pyproject.toml)
-**PR:** #2990 | **Last activity:** 2024-12-21T11:30:19Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-09-22 | **URL:** https://github.com/scverse/scvi-tools/pull/2990
-
-Backport PR #2989: Update pyproject.toml
-
-## #2984: Backport PR #2982 on branch 1.2.x (test: Fix hugging face create repo test which was failing)
-**PR:** #2984 | **Last activity:** 2024-12-21T09:30:18Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 1 | **Created:** 2024-09-20 | **Labels:** private tests | **URL:** https://github.com/scverse/scvi-tools/pull/2984
-
-Backport PR #2982: test: Fix hugging face create repo test which was failing
-
-**@ori-kron-wis:** the private test (HF connection) did not pass for this backport due to AWS secret user restrictions
-
-## #2988: Backport PR #2987 on branch 1.2.x (test: update the resolution test workflow)
-**PR:** #2988 | **Last activity:** 2024-12-21T08:30:15Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-09-22 | **Labels:** resolution tests | **URL:** https://github.com/scverse/scvi-tools/pull/2988
-
-Backport PR #2987: test: update the resolution test workflow
-
 ## #2987: test: update the resolution test workflow
 **PR:** #2987 | **Last activity:** 2024-12-21T08:30:14Z
 **State:** merged | **Author:** @ori-kron-wis | **Comments:** 0 | **Created:** 2024-09-22 | **Labels:** resolution tests | **URL:** https://github.com/scverse/scvi-tools/pull/2987
@@ -8897,12 +11378,6 @@ Backport PR #2987: test: update the resolution test workflow
 It was never passed
 
 There's not really a strong incentive to get it passing as people should be using more up-to-date packages anyway
-
-## #2986: Backport PR #2960 on branch 1.2.x (docs: Counterfactual prediction user guide)
-**PR:** #2986 | **Last activity:** 2024-12-20T05:00:25Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-09-21 | **URL:** https://github.com/scverse/scvi-tools/pull/2986
-
-Backport PR #2960: docs: Counterfactual prediction user guide
 
 ## #2960: docs: Counterfactual prediction user guide
 **PR:** #2960 | **Last activity:** 2024-12-20T05:00:17Z
@@ -9057,21 +11532,9 @@ I have tested the following implementation in the following notebook : https://c
 
 **@justjhong:** Please remake PR this within your forked repo, not to the upstream repo @Mathixx
 
-## #2979: Manual merge ruff and version fixes into 1.2
-**PR:** #2979 | **Last activity:** 2024-12-18T08:00:32Z
-**State:** closed | **Author:** @ori-kron-wis | **Comments:** 0 | **Created:** 2024-09-19 | **URL:** https://github.com/scverse/scvi-tools/pull/2979
-
-1.2 manual merge with main before release
-
 ## #3097: added batch effect correction in RNADeconv
 **PR:** #3097 | **Last activity:** 2024-12-16T14:49:43Z
 **State:** closed | **Author:** @Mathixx | **Comments:** 0 | **Created:** 2024-12-16 | **URL:** https://github.com/scverse/scvi-tools/pull/3097
-
-## #2972: Backport PR #2970 on branch 1.2.x (Drop Python 3.9)
-**PR:** #2972 | **Last activity:** 2024-12-15T10:00:34Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-09-16 | **URL:** https://github.com/scverse/scvi-tools/pull/2972
-
-Backport PR #2970: Drop Python 3.9
 
 ## #2970: Drop Python 3.9
 **PR:** #2970 | **Last activity:** 2024-12-15T10:00:15Z
@@ -9110,23 +11573,11 @@ close https://github.com/scverse/scvi-tools/issues/2966
 This is for anndata to work with mudata for scvi-tools 1.1.x most recent release
 for scvi >=1.2.x we will no longer support python 3.9 and this constraint will be redundant
 
-## #2964: Backport PR #2936 on branch 1.2.x (feat(train) Add support for categorial covariates in scArches)
-**PR:** #2964 | **Last activity:** 2024-12-14T13:30:16Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-09-09 | **Labels:** P1 | **URL:** https://github.com/scverse/scvi-tools/pull/2964
-
-Backport PR #2936: feat(train) Add support for categorial covariates in scArches
-
 ## #2969: Update pyproject.toml
 **PR:** #2969 | **Last activity:** 2024-12-14T09:00:20Z
 **State:** merged | **Author:** @ori-kron-wis | **Comments:** 1 | **Created:** 2024-09-15 | **URL:** https://github.com/scverse/scvi-tools/pull/2969
 
 **@ori-kron-wis:** close https://github.com/scverse/scvi-tools/issues/2967
-
-## #2962: Backport PR #2961 on branch 1.2.x (Remove dependency anndata 0.10.8)
-**PR:** #2962 | **Last activity:** 2024-12-14T09:00:17Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-09-05 | **URL:** https://github.com/scverse/scvi-tools/pull/2962
-
-Backport PR #2961: Remove dependency anndata 0.10.8
 
 ## #3089: feat: Track validation loss by default
 **PR:** #3089 | **Last activity:** 2024-12-12T18:56:42Z
@@ -9270,12 +11721,6 @@ close https://github.com/scverse/scvi-tools/issues/2934
 **PR:** #2961 | **Last activity:** 2024-12-04T18:30:38Z
 **State:** merged | **Author:** @canergen | **Comments:** 0 | **Created:** 2024-09-05 | **URL:** https://github.com/scverse/scvi-tools/pull/2961
 
-## #3074: Backport PR #3073 on branch 1.2.x (docs: automated update of tutorials)
-**PR:** #3074 | **Last activity:** 2024-12-04T11:13:11Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-12-04 | **Labels:** releases | **URL:** https://github.com/scverse/scvi-tools/pull/3074
-
-Backport PR #3073: docs: automated update of tutorials
-
 ## #2102: Add batch distributed sampler support for `AnnDataLoader`
 **PR:** #2102 | **Last activity:** 2024-12-02T08:46:16Z
 **State:** merged | **Author:** @martinkim0 | **Comments:** 10 | **Created:** 2023-06-13 | **URL:** https://github.com/scverse/scvi-tools/pull/2102
@@ -9369,18 +11814,6 @@ We should probably set this automatically if `early_stopping` is passed in. Thou
 
 **@martinkim0:** The simulated distributed tests are causing the tests to time out. Not sure exactly what the source is, but it might be best to make these tests optional.
 
-## #2954: Backport PR #2951 on branch 1.2.x (fix(model) check duplicated gene in celltype marker table)
-**PR:** #2954 | **Last activity:** 2024-11-27T09:30:30Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-08-29 | **Labels:** P0 | **URL:** https://github.com/scverse/scvi-tools/pull/2954
-
-Backport PR #2951: fix(model) check duplicated gene in celltype marker table
-
-## #2950: Backport PR #2948 on branch 1.2.x (added the future annotations import for many models functions)
-**PR:** #2950 | **Last activity:** 2024-11-26T17:03:06Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-08-28 | **URL:** https://github.com/scverse/scvi-tools/pull/2950
-
-Backport PR #2948: added the future annotations import for many models functions
-
 ## #2948: added the future annotations import for many models functions
 **PR:** #2948 | **Last activity:** 2024-11-26T12:30:52Z
 **State:** merged | **Author:** @ori-kron-wis | **Comments:** 6 | **Created:** 2024-08-26 | **URL:** https://github.com/scverse/scvi-tools/pull/2948
@@ -9410,12 +11843,6 @@ https://github.com/conda-forge/scvi-tools-feedstock/pull/52
 ## #2945: test for pytorch lightning v2.4
 **PR:** #2945 | **Last activity:** 2024-11-24T14:00:36Z
 **State:** closed | **Author:** @ori-kron-wis | **Comments:** 0 | **Created:** 2024-08-25 | **URL:** https://github.com/scverse/scvi-tools/pull/2945
-
-## #2943: Backport PR #2938 on branch 1.2.x (Error in scanvi_ref multiclass accuracy calculation)
-**PR:** #2943 | **Last activity:** 2024-11-24T14:00:34Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-08-19 | **URL:** https://github.com/scverse/scvi-tools/pull/2943
-
-Backport PR #2938: Error in scanvi_ref multiclass accuracy calculation
 
 ## #2944: test for RTD setuptools version for 1.1.x
 **PR:** #2944 | **Last activity:** 2024-11-23T11:00:22Z
@@ -9464,12 +11891,6 @@ Adresses #2448
 
 Reverts scverse/scvi-tools#2927
 
-## #2927: Backport PR #2926 on branch 1.2.x (Enable option to drop last batch.)
-**PR:** #2927 | **Last activity:** 2024-11-05T04:00:42Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-08-07 | **URL:** https://github.com/scverse/scvi-tools/pull/2927
-
-Backport PR #2926: Enable option to drop last batch.
-
 ## #2924: feat[train] persistent_workers SCVI
 **PR:** #2924 | **Last activity:** 2024-11-05T04:00:35Z
 **State:** merged | **Author:** @ori-kron-wis | **Comments:** 0 | **Created:** 2024-08-04 | **Labels:** hub, P0 | **URL:** https://github.com/scverse/scvi-tools/pull/2924
@@ -9481,30 +11902,6 @@ opened persistent_workers (a pytorch dataloader parameter in case of num_workers
 **State:** merged | **Author:** @canergen | **Comments:** 0 | **Created:** 2024-08-07 | **URL:** https://github.com/scverse/scvi-tools/pull/2928
 
 Reverts scverse/scvi-tools#2926
-
-## #2922: Backport PR #2905 on branch 1.2.x ([pre-commit.ci] pre-commit autoupdate)
-**PR:** #2922 | **Last activity:** 2024-10-28T20:30:32Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-07-30 | **URL:** https://github.com/scverse/scvi-tools/pull/2922
-
-Backport PR #2905: [pre-commit.ci] pre-commit autoupdate
-
-## #2921: Backport PR #2362 on branch 1.2.x (Fixes error in get losses functions)
-**PR:** #2921 | **Last activity:** 2024-10-28T20:30:29Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-07-30 | **URL:** https://github.com/scverse/scvi-tools/pull/2921
-
-Backport PR #2362: Fixes error in get losses functions
-
-## #2919: Backport PR #2915 on branch 1.2.x (fix(model) get_normalized_expression support)
-**PR:** #2919 | **Last activity:** 2024-10-28T20:02:17Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-07-30 | **URL:** https://github.com/scverse/scvi-tools/pull/2919
-
-Backport PR #2915: fix(model) get_normalized_expression support
-
-## #2920: Backport PR #2867 on branch 1.2.x (fix(module): address shape mismatch for scanvae loss n_samples)
-**PR:** #2920 | **Last activity:** 2024-10-28T19:34:00Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-07-30 | **URL:** https://github.com/scverse/scvi-tools/pull/2920
-
-Backport PR #2867: fix(module): address shape mismatch for scanvae loss n_samples
 
 ## #2867: fix(module): address shape mismatch for scanvae loss n_samples
 **PR:** #2867 | **Last activity:** 2024-10-28T17:02:40Z
@@ -9857,12 +12254,6 @@ closes #2288
 **PR:** #2864 | **Last activity:** 2024-09-24T23:30:40Z
 **State:** merged | **Author:** @martinkim0 | **Comments:** 0 | **Created:** 2024-06-26 | **URL:** https://github.com/scverse/scvi-tools/pull/2864
 
-## #2862: Backport PR #2861 on branch 1.1.x (release: bump version to 1.1.4)
-**PR:** #2862 | **Last activity:** 2024-09-24T23:01:14Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-06-26 | **URL:** https://github.com/scverse/scvi-tools/pull/2862
-
-Backport PR #2861: release: bump version to 1.1.4
-
 ## #2861: release: bump version to 1.1.4
 **PR:** #2861 | **Last activity:** 2024-09-24T23:01:14Z
 **State:** merged | **Author:** @martinkim0 | **Comments:** 0 | **Created:** 2024-06-26 | **URL:** https://github.com/scverse/scvi-tools/pull/2861
@@ -9897,12 +12288,6 @@ reverts #2669.
 
 realized it's not best practice to exclude direct dependencies in the pyproject, even though they're included as indirect ones.
 
-## #2855: Backport PR #2854 on branch 1.1.x (feat: add support for scipy 1.14.0)
-**PR:** #2855 | **Last activity:** 2024-09-24T21:02:09Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-06-26 | **URL:** https://github.com/scverse/scvi-tools/pull/2855
-
-Backport PR #2854: feat: add support for scipy 1.14.0
-
 ## #2854: feat: add support for scipy 1.14.0
 **PR:** #2854 | **Last activity:** 2024-09-24T21:02:03Z
 **State:** merged | **Author:** @martinkim0 | **Comments:** 0 | **Created:** 2024-06-26 | **URL:** https://github.com/scverse/scvi-tools/pull/2854
@@ -9928,12 +12313,6 @@ scipy 1.14.0 has an expired deprecation for the .A attribute of sparse arrays an
 ## #2846: Backport PR #2841 on branch 1.2.x ([pre-commit.ci] pre-commit autoupdate)
 **PR:** #2846 | **Last activity:** 2024-09-15T22:00:34Z
 **State:** merged | **Author:** @martinkim0 | **Comments:** 0 | **Created:** 2024-06-17 | **URL:** https://github.com/scverse/scvi-tools/pull/2846
-
-## #2844: Backport PR #2843 on branch 1.2.x (build: upper bound numpy 2.0)
-**PR:** #2844 | **Last activity:** 2024-09-15T21:31:05Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-06-17 | **URL:** https://github.com/scverse/scvi-tools/pull/2844
-
-Backport PR #2843: build: upper bound numpy 2.0
 
 ## #2843: build: upper bound numpy 2.0
 **PR:** #2843 | **Last activity:** 2024-09-15T21:30:58Z
@@ -9971,12 +12350,6 @@ Would be great to know what you think about these changes
 
 **@canergen:** Closing here per our discussion. Please reopen when you are ready to merge it.
 
-## #2832: Backport PR #2831 on branch 1.2.x (feat(autotune): add support for ray 2.24)
-**PR:** #2832 | **Last activity:** 2024-09-07T22:30:29Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-06-09 | **URL:** https://github.com/scverse/scvi-tools/pull/2832
-
-Backport PR #2831: feat(autotune): add support for ray 2.24
-
 ## #2831: feat(autotune): add support for ray 2.24
 **PR:** #2831 | **Last activity:** 2024-09-07T22:30:22Z
 **State:** merged | **Author:** @martinkim0 | **Comments:** 0 | **Created:** 2024-06-09 | **URL:** https://github.com/scverse/scvi-tools/pull/2831
@@ -9985,12 +12358,6 @@ ray 2.24 apparently removed the local_dir argument from RunConfig, which should 
 
 see https://github.com/scverse/scvi-tools/actions/runs/9435814911/job/25989750995 for an example failure.
 
-## #2829: Backport PR #2828 on branch 1.2.x (fix(external): add save load mrvi tests and fix pickling)
-**PR:** #2829 | **Last activity:** 2024-09-03T17:30:31Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-06-05 | **URL:** https://github.com/scverse/scvi-tools/pull/2829
-
-Backport PR #2828: fix(external): add save load mrvi tests and fix pickling
-
 ## #2828: fix(external): add save load mrvi tests and fix pickling
 **PR:** #2828 | **Last activity:** 2024-09-03T17:30:24Z
 **State:** merged | **Author:** @martinkim0 | **Comments:** 1 | **Created:** 2024-06-05 | **URL:** https://github.com/scverse/scvi-tools/pull/2828
@@ -9998,12 +12365,6 @@ Backport PR #2828: fix(external): add save load mrvi tests and fix pickling
 closes #2813
 
 **@justjhong (review, approved):** Nice find, thats a weird bug
-
-## #2827: Backport PR #2578 on branch 1.2.x (Reference mapping with MuData-based models)
-**PR:** #2827 | **Last activity:** 2024-09-02T00:30:35Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-06-03 | **URL:** https://github.com/scverse/scvi-tools/pull/2827
-
-Backport PR #2578: Reference mapping with MuData-based models
 
 ## #2578: Reference mapping with MuData-based models
 **PR:** #2578 | **Last activity:** 2024-09-01T23:30:41Z
@@ -10062,31 +12423,13 @@ Added the requested typing + incorporated your suggestion on `._get_var_names`. 
     {class}`scvi.model.base.ArchesMixin` {pr}`2578`.
 ```
 
-## #2825: Backport PR #2824 on branch 1.2.x (docs: remove left nav icons)
-**PR:** #2825 | **Last activity:** 2024-09-01T22:30:30Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-06-03 | **URL:** https://github.com/scverse/scvi-tools/pull/2825
-
-Backport PR #2824: docs: remove left nav icons
-
 ## #2824: docs: remove left nav icons
 **PR:** #2824 | **Last activity:** 2024-09-01T22:01:02Z
 **State:** merged | **Author:** @martinkim0 | **Comments:** 0 | **Created:** 2024-06-03 | **URL:** https://github.com/scverse/scvi-tools/pull/2824
 
-## #2823: Backport PR #2822 on branch 1.2.x (refactor: remove unused file)
-**PR:** #2823 | **Last activity:** 2024-09-01T22:00:43Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-06-03 | **URL:** https://github.com/scverse/scvi-tools/pull/2823
-
-Backport PR #2822: refactor: remove unused file
-
 ## #2822: refactor: remove unused file
 **PR:** #2822 | **Last activity:** 2024-09-01T21:30:43Z
 **State:** merged | **Author:** @martinkim0 | **Comments:** 0 | **Created:** 2024-06-03 | **URL:** https://github.com/scverse/scvi-tools/pull/2822
-
-## #2817: Backport PR #2816 on branch 1.2.x (fix(dataloaders): sample without replacement for unlabeled obs)
-**PR:** #2817 | **Last activity:** 2024-08-31T09:01:26Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-05-29 | **URL:** https://github.com/scverse/scvi-tools/pull/2817
-
-Backport PR #2816: fix(dataloaders): sample without replacement for unlabeled obs
 
 ## #2818: Backport PR #2816 on branch 1.1.x (fix(dataloaders): sample without replacement for unlabeled obs)
 **PR:** #2818 | **Last activity:** 2024-08-31T09:01:06Z
@@ -10833,12 +13176,6 @@ resolve #1000
 
 **@adamgayoso (review, changes requested):** LGTM, but can you add an example to the docstring in the init?
 
-## #2812: Backport PR #2809 on branch 1.2.x (docs: add census tutorial to index)
-**PR:** #2812 | **Last activity:** 2024-08-26T18:02:12Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-05-28 | **URL:** https://github.com/scverse/scvi-tools/pull/2812
-
-Backport PR #2809: docs: add census tutorial to index
-
 ## #2809: docs: add census tutorial to index
 **PR:** #2809 | **Last activity:** 2024-08-26T18:01:59Z
 **State:** merged | **Author:** @martinkim0 | **Comments:** 0 | **Created:** 2024-05-24 | **URL:** https://github.com/scverse/scvi-tools/pull/2809
@@ -10864,12 +13201,6 @@ The way it's implemented right now transforms the batch before it goes through t
 The desired behavior is to change only before decoding. This bug started with the 0.9 release (pytorch lightning move).
 
 **@galenxing (review, changes requested):** Just need to remove `transform_batch` as a param to inference in totalvae and vae, but otherwise lgtm!
-
-## #2808: Backport PR #2807 on branch 1.2.x (build: remove torchmetrics upperbound)
-**PR:** #2808 | **Last activity:** 2024-08-22T21:02:50Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-05-24 | **URL:** https://github.com/scverse/scvi-tools/pull/2808
-
-Backport PR #2807: build: remove torchmetrics upperbound
 
 ## #2807: build: remove torchmetrics upperbound
 **PR:** #2807 | **Last activity:** 2024-08-22T21:02:37Z
@@ -11080,12 +13411,6 @@ Warning if last batch to small
 **PR:** #2847 | **Last activity:** 2024-06-26T20:54:12Z
 **State:** closed | **Author:** @martinkim0 | **Comments:** 0 | **Created:** 2024-06-18 | **URL:** https://github.com/scverse/scvi-tools/pull/2847
 
-## #2718: Backport PR #2692 on branch 1.2.x (Add Beta-Binomial distribution for modeling scBS-seq data)
-**PR:** #2718 | **Last activity:** 2024-06-21T16:09:39Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-04-11 | **URL:** https://github.com/scverse/scvi-tools/pull/2718
-
-Backport PR #2692: Add Beta-Binomial distribution for modeling scBS-seq data
-
 ## #2692: Add Beta-Binomial distribution for modeling scBS-seq data
 **PR:** #2692 | **Last activity:** 2024-06-21T16:09:39Z
 **State:** merged | **Author:** @ethanweinberger | **Comments:** 52 | **Created:** 2024-04-05 | **URL:** https://github.com/scverse/scvi-tools/pull/2692
@@ -11253,18 +13578,6 @@ Let's tag this as beta for now.
 
 I think this is ready to merge once tests + docs pass.
 
-## #2633: Backport PR #2626 on branch 1.2.x (feat(model): support batch key in condscvi)
-**PR:** #2633 | **Last activity:** 2024-06-21T16:09:39Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-03-26 | **URL:** https://github.com/scverse/scvi-tools/pull/2633
-
-Backport PR #2626: feat(model): support batch key in condscvi
-
-## #2630: Backport PR #2629 on branch 1.2.x (chore(test): add pre batch key condscvi save)
-**PR:** #2630 | **Last activity:** 2024-06-21T16:09:39Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-03-25 | **URL:** https://github.com/scverse/scvi-tools/pull/2630
-
-Backport PR #2629: chore(test): add pre batch key condscvi save
-
 ## #2629: chore(test): add pre batch key condscvi save
 **PR:** #2629 | **Last activity:** 2024-06-21T16:09:38Z
 **State:** merged | **Author:** @martinkim0 | **Comments:** 0 | **Created:** 2024-03-25 | **URL:** https://github.com/scverse/scvi-tools/pull/2629
@@ -11301,12 +13614,6 @@ There are two potential ways to address this:
 
 **@canergen:** We have quite some different datasets to see better integration. You need to run one UMAP per coarse celltype above. I don't think those are necessary but I requested only support to get the key into DestVI :).
 
-## #2612: Backport PR #2611 on branch 1.2.x (feat(external): add velovi to external)
-**PR:** #2612 | **Last activity:** 2024-06-21T16:09:38Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-03-11 | **URL:** https://github.com/scverse/scvi-tools/pull/2612
-
-Backport PR #2611: feat(external): add velovi to external
-
 ## #2611: feat(external): add velovi to external
 **PR:** #2611 | **Last activity:** 2024-06-21T16:09:37Z
 **State:** merged | **Author:** @martinkim0 | **Comments:** 6 | **Created:** 2024-03-11 | **URL:** https://github.com/scverse/scvi-tools/pull/2611
@@ -11338,21 +13645,9 @@ Sounds good to me! Let's discuss everything else in the corresponding PR. Thanks
 
 **@martinkim0:** closed in favor of #2646
 
-## #2589: Backport PR #2588 on branch 1.2.x (remove `InvalidParameterError`)
-**PR:** #2589 | **Last activity:** 2024-06-21T16:09:37Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-03-01 | **URL:** https://github.com/scverse/scvi-tools/pull/2589
-
-Backport PR #2588: remove `InvalidParameterError`
-
 ## #2588: remove `InvalidParameterError`
 **PR:** #2588 | **Last activity:** 2024-06-21T16:09:36Z
 **State:** merged | **Author:** @martinkim0 | **Comments:** 0 | **Created:** 2024-03-01 | **URL:** https://github.com/scverse/scvi-tools/pull/2588
-
-## #2579: Backport PR #2576 on branch 1.2.x ([feat] implementation of batch embeddings for `SCVI`)
-**PR:** #2579 | **Last activity:** 2024-06-21T16:09:36Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-02-29 | **URL:** https://github.com/scverse/scvi-tools/pull/2579
-
-Backport PR #2576: [feat] implementation of batch embeddings for `SCVI`
 
 ## #2576: [feat] implementation of batch embeddings for `SCVI`
 **PR:** #2576 | **Last activity:** 2024-06-21T16:09:36Z
@@ -11362,12 +13657,6 @@ Backport PR #2576: [feat] implementation of batch embeddings for `SCVI`
 **PR:** #2574 | **Last activity:** 2024-06-21T16:09:36Z
 **State:** merged | **Author:** @martinkim0 | **Comments:** 0 | **Created:** 2024-02-28 | **URL:** https://github.com/scverse/scvi-tools/pull/2574
 
-## #2563: Backport PR #2561 on branch 1.2.x (refactor `scvi.autotune` with functional API)
-**PR:** #2563 | **Last activity:** 2024-06-21T16:09:35Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-02-27 | **URL:** https://github.com/scverse/scvi-tools/pull/2563
-
-Backport PR #2561: refactor `scvi.autotune` with functional API
-
 ## #2561: refactor `scvi.autotune` with functional API
 **PR:** #2561 | **Last activity:** 2024-06-21T16:09:35Z
 **State:** merged | **Author:** @martinkim0 | **Comments:** 0 | **Created:** 2024-02-26 | **URL:** https://github.com/scverse/scvi-tools/pull/2561
@@ -11375,12 +13664,6 @@ Backport PR #2561: refactor `scvi.autotune` with functional API
 - Remove `Tunable` and `TunableMixin` in favor of no validation checks of search space
 - Remove `ModelTuner` in favor of functional API with `run_autotune`
 - Remove `TunerManager` in favor of `AutotuneExperiment` that implements similar checks with no validation of metrics or parameters
-
-## #2484: Backport PR #2467 on branch 1.1.x (Add API for custom dataloaders in `SCVI`)
-**PR:** #2484 | **Last activity:** 2024-06-21T16:09:34Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-02-07 | **URL:** https://github.com/scverse/scvi-tools/pull/2484
-
-Backport PR #2467: Add API for custom dataloaders in `SCVI`
 
 ## #2467: Add API for custom dataloaders in `SCVI`
 **PR:** #2467 | **Last activity:** 2024-06-21T16:09:33Z
@@ -11438,23 +13721,11 @@ For the testing, shall I directly use the datasets from the tutorial? Do you hav
 **@noamgal:** The colab notebook related to this project is:
 [VAE-MMD-noamg.ipynb](https://colab.research.google.com/drive/1lI-1tzMbLCYwJCEhHRrxnuIgIjRt5LFr?usp=sharing)
 
-## #2801: Backport PR #2780 on branch 1.2.x (feat(model): add normal distribution support for scvi)
-**PR:** #2801 | **Last activity:** 2024-05-15T19:33:56Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-05-15 | **URL:** https://github.com/scverse/scvi-tools/pull/2801
-
-Backport PR #2780: feat(model): add normal distribution support for scvi
-
 ## #2780: feat(model): add normal distribution support for scvi
 **PR:** #2780 | **Last activity:** 2024-05-15T19:32:59Z
 **State:** merged | **Author:** @martinkim0 | **Comments:** 0 | **Created:** 2024-05-07 | **URL:** https://github.com/scverse/scvi-tools/pull/2780
 
 users will see a warning pop up when setting up the dataset since it won't be count data.
-
-## #2799: Backport PR #2798 on branch 1.2.x (ci: add pytest-pretty plugin, register custom marks)
-**PR:** #2799 | **Last activity:** 2024-05-15T19:06:01Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-05-15 | **URL:** https://github.com/scverse/scvi-tools/pull/2799
-
-Backport PR #2798: ci: add pytest-pretty plugin, register custom marks
 
 ## #2798: ci: add pytest-pretty plugin, register custom marks
 **PR:** #2798 | **Last activity:** 2024-05-15T18:21:46Z
@@ -11464,27 +13735,9 @@ as suggested on the pytest-pretty documentation, adds an env variable COLUMNS se
 
 also explicitly registers our custom pytest marks on the pyproject so that there are no warnings on collection.
 
-## #2797: Backport PR #2796 on branch 1.2.x (ci: mark mrvi tests as optional)
-**PR:** #2797 | **Last activity:** 2024-05-15T18:03:07Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-05-15 | **URL:** https://github.com/scverse/scvi-tools/pull/2797
-
-Backport PR #2796: ci: mark mrvi tests as optional
-
 ## #2796: ci: mark mrvi tests as optional
 **PR:** #2796 | **Last activity:** 2024-05-15T18:02:53Z
 **State:** merged | **Author:** @martinkim0 | **Comments:** 0 | **Created:** 2024-05-15 | **URL:** https://github.com/scverse/scvi-tools/pull/2796
-
-## #2795: Backport PR #2787 on branch 1.2.x (feat(module): change base module to support jax device removal)
-**PR:** #2795 | **Last activity:** 2024-05-15T17:52:57Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-05-15 | **URL:** https://github.com/scverse/scvi-tools/pull/2795
-
-Backport PR #2787: feat(module): change base module to support jax device removal
-
-## #2794: Backport PR #2787 on branch 1.1.x (feat(module): change base module to support jax device removal)
-**PR:** #2794 | **Last activity:** 2024-05-15T17:52:48Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-05-15 | **URL:** https://github.com/scverse/scvi-tools/pull/2794
-
-Backport PR #2787: feat(module): change base module to support jax device removal
 
 ## #2787: feat(module): change base module to support jax device removal
 **PR:** #2787 | **Last activity:** 2024-05-15T17:26:35Z
@@ -11493,12 +13746,6 @@ Backport PR #2787: feat(module): change base module to support jax device remova
 jax 0.4.27 removed the device method of arrays in favor of devices, in order to add support for distributed cpu. this method has been deprecated since jax 0.4.21.
 
 the strategy here may need to be adjusted for multi device settings as we currently just return the first device.
-
-## #2791: Backport PR #2756 on branch 1.2.x (feat(external): add mrvi)
-**PR:** #2791 | **Last activity:** 2024-05-10T18:36:02Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-05-10 | **Labels:** cuda tests | **URL:** https://github.com/scverse/scvi-tools/pull/2791
-
-Backport PR #2756: feat(external): add mrvi
 
 ## #2756: feat(external): add mrvi
 **PR:** #2756 | **Last activity:** 2024-05-10T18:35:06Z
@@ -11563,12 +13810,6 @@ Backport PR #2756: feat(external): add mrvi
 Link to google colab:
 https://colab.research.google.com/drive/1PmbWH4rVblqfZ9TCkzmGD1MBvBSvirdu?usp=sharing
 
-## #2786: Backport PR #2783 on branch 1.2.x (build: upperbound on torchmetrics)
-**PR:** #2786 | **Last activity:** 2024-05-09T17:51:05Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-05-09 | **URL:** https://github.com/scverse/scvi-tools/pull/2786
-
-Backport PR #2783: build: upperbound on torchmetrics
-
 ## #2783: build: upperbound on torchmetrics
 **PR:** #2783 | **Last activity:** 2024-05-09T17:50:38Z
 **State:** merged | **Author:** @martinkim0 | **Comments:** 0 | **Created:** 2024-05-08 | **URL:** https://github.com/scverse/scvi-tools/pull/2783
@@ -11576,12 +13817,6 @@ Backport PR #2783: build: upperbound on torchmetrics
 newest torchmetrics release causes an io error on tests collection as seen here: https://github.com/scverse/scvi-tools/actions/runs/8974265349/job/24646281639. has something to do with it's next pretty-errors dependency and how it interacts with pytest.
 
 temporary upperbound while I figure out what's going on.
-
-## #2777: Backport PR #2776 on branch 1.2.x (docs: update tutorials head)
-**PR:** #2777 | **Last activity:** 2024-05-06T17:33:55Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-05-06 | **URL:** https://github.com/scverse/scvi-tools/pull/2777
-
-Backport PR #2776: docs: update tutorials head
 
 ## #2776: docs: update tutorials head
 **PR:** #2776 | **Last activity:** 2024-05-06T17:33:27Z
@@ -11690,12 +13925,6 @@ adds a cirun configuration for GPU tests. given that certain instances may not b
 
 Reduces test time ~30% by caching trained model where possible
 
-## #2770: Backport PR #2769 on branch 1.2.x (feat(model): save mudata var names per modality)
-**PR:** #2770 | **Last activity:** 2024-05-01T20:51:03Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-05-01 | **URL:** https://github.com/scverse/scvi-tools/pull/2770
-
-Backport PR #2769: feat(model): save mudata var names per modality
-
 ## #2738: feat(model): support saving models initialized without anndata
 **PR:** #2738 | **Last activity:** 2024-05-01T20:47:21Z
 **State:** closed | **Author:** @martinkim0 | **Comments:** 0 | **Created:** 2024-04-22 | **URL:** https://github.com/scverse/scvi-tools/pull/2738
@@ -11769,12 +13998,6 @@ the solution would be to only save var names for modalities registered with the 
 
 **@martinkim0:** Awesome, thanks for pushing the changes
 
-## #2766: Backport PR #2765 on branch 1.2.x (docs: update contributing guide)
-**PR:** #2766 | **Last activity:** 2024-05-01T18:15:50Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-05-01 | **URL:** https://github.com/scverse/scvi-tools/pull/2766
-
-Backport PR #2765: docs: update contributing guide
-
 ## #2765: docs: update contributing guide
 **PR:** #2765 | **Last activity:** 2024-05-01T18:11:35Z
 **State:** merged | **Author:** @martinkim0 | **Comments:** 0 | **Created:** 2024-05-01 | **URL:** https://github.com/scverse/scvi-tools/pull/2765
@@ -11816,27 +14039,9 @@ scale_observations
 
 **@martinkim0:** Thanks @justjhong! Just removed instances of laplace and As in the code.
 
-## #2759: Backport PR #2758 on branch 1.2.x (ci: run tests on pr to any branch)
-**PR:** #2759 | **Last activity:** 2024-04-29T17:20:10Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-04-29 | **URL:** https://github.com/scverse/scvi-tools/pull/2759
-
-Backport PR #2758: ci: run tests on pr to any branch
-
 ## #2758: ci: run tests on pr to any branch
 **PR:** #2758 | **Last activity:** 2024-04-29T17:19:23Z
 **State:** merged | **Author:** @martinkim0 | **Comments:** 0 | **Created:** 2024-04-29 | **URL:** https://github.com/scverse/scvi-tools/pull/2758
-
-## #2753: Backport PR #2751 on branch 1.2.x (build: remove explicit upperbounds for ray and lightning)
-**PR:** #2753 | **Last activity:** 2024-04-23T22:14:50Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-04-23 | **URL:** https://github.com/scverse/scvi-tools/pull/2753
-
-Backport PR #2751: build: remove explicit upperbounds for ray and lightning
-
-## #2752: Backport PR #2748 on branch 1.2.x (feat(model): support custom dataloaders in vaemixin)
-**PR:** #2752 | **Last activity:** 2024-04-23T22:14:16Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-04-23 | **URL:** https://github.com/scverse/scvi-tools/pull/2752
-
-Backport PR #2748: feat(model): support custom dataloaders in vaemixin
 
 ## #2751: build: remove explicit upperbounds for ray and lightning
 **PR:** #2751 | **Last activity:** 2024-04-23T22:13:56Z
@@ -11852,29 +14057,11 @@ also includes a refactor of some of the vaemixin methods, including more detaile
 
 **@martinkim0:** for consistency, the `data_module` argument in `train` should be renamed to `datamodule`, in line with `dataloader`.
 
-## #2750: Backport PR #2749 on branch 1.2.x (refactor: rename data_module to datamodule)
-**PR:** #2750 | **Last activity:** 2024-04-23T21:50:13Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-04-23 | **URL:** https://github.com/scverse/scvi-tools/pull/2750
-
-Backport PR #2749: refactor: rename data_module to datamodule
-
 ## #2749: refactor: rename data_module to datamodule
 **PR:** #2749 | **Last activity:** 2024-04-23T21:49:47Z
 **State:** merged | **Author:** @martinkim0 | **Comments:** 0 | **Created:** 2024-04-23 | **URL:** https://github.com/scverse/scvi-tools/pull/2749
 
 BREAKING CHANGE: renames data_module argument to datamodule in train methods.
-
-## #2747: Backport PR #2745 on branch 1.2.x (docs: remove contrastive dataloader and splitter from api ref)
-**PR:** #2747 | **Last activity:** 2024-04-22T23:41:53Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-04-22 | **URL:** https://github.com/scverse/scvi-tools/pull/2747
-
-Backport PR #2745: docs: remove contrastive dataloader and splitter from api ref
-
-## #2746: Backport PR #2745 on branch 1.1.x (docs: remove contrastive dataloader and splitter from api ref)
-**PR:** #2746 | **Last activity:** 2024-04-22T23:41:42Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-04-22 | **URL:** https://github.com/scverse/scvi-tools/pull/2746
-
-Backport PR #2745: docs: remove contrastive dataloader and splitter from api ref
 
 ## #2745: docs: remove contrastive dataloader and splitter from api ref
 **PR:** #2745 | **Last activity:** 2024-04-22T23:16:54Z
@@ -11883,12 +14070,6 @@ Backport PR #2745: docs: remove contrastive dataloader and splitter from api ref
 ## #2744: misc: add node_modules to gitignore
 **PR:** #2744 | **Last activity:** 2024-04-22T23:14:57Z
 **State:** merged | **Author:** @martinkim0 | **Comments:** 0 | **Created:** 2024-04-22 | **URL:** https://github.com/scverse/scvi-tools/pull/2744
-
-## #2741: Backport PR #2739 on branch 1.2.x (feat(data): add explicit synthetic protein and region var names)
-**PR:** #2741 | **Last activity:** 2024-04-22T22:31:04Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-04-22 | **URL:** https://github.com/scverse/scvi-tools/pull/2741
-
-Backport PR #2739: feat(data): add explicit synthetic protein and region var names
 
 ## #2739: feat(data): add explicit synthetic protein and region var names
 **PR:** #2739 | **Last activity:** 2024-04-22T22:21:53Z
@@ -11926,12 +14107,6 @@ See the numba tracker for 1.25 support, which should fix this: https://github.co
 
 (cherry picked from commit edd1fa1511d185ad20586d665cd142b2b5020f60)
 
-## #2732: Backport PR #2731 on branch 1.2.x (refactor(model): move base model utils to new files)
-**PR:** #2732 | **Last activity:** 2024-04-17T20:25:28Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-04-17 | **URL:** https://github.com/scverse/scvi-tools/pull/2732
-
-Backport PR #2731: refactor(model): move base model utils to new files
-
 ## #2731: refactor(model): move base model utils to new files
 **PR:** #2731 | **Last activity:** 2024-04-17T20:00:53Z
 **State:** merged | **Author:** @martinkim0 | **Comments:** 0 | **Created:** 2024-04-17 | **URL:** https://github.com/scverse/scvi-tools/pull/2731
@@ -11953,35 +14128,11 @@ Backport PR #2731: refactor(model): move base model utils to new files
 **PR:** #2717 | **Last activity:** 2024-04-16T19:22:41Z
 **State:** closed | **Author:** @martinkim0 | **Comments:** 0 | **Created:** 2024-04-11 | **URL:** https://github.com/scverse/scvi-tools/pull/2717
 
-## #2728: Backport PR #2727 on branch 1.2.x (build: remove criticism from optional deps)
-**PR:** #2728 | **Last activity:** 2024-04-15T17:06:00Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-04-15 | **URL:** https://github.com/scverse/scvi-tools/pull/2728
-
-Backport PR #2727: build: remove criticism from optional deps
-
 ## #2727: build: remove criticism from optional deps
 **PR:** #2727 | **Last activity:** 2024-04-15T16:57:05Z
 **State:** merged | **Author:** @martinkim0 | **Comments:** 0 | **Created:** 2024-04-15 | **URL:** https://github.com/scverse/scvi-tools/pull/2727
 
 amends #2669 to remove criticism from optional dependencies
-
-## #2725: Backport PR #2724 on branch 1.2.x (docs: remove velovi preprocess from api)
-**PR:** #2725 | **Last activity:** 2024-04-11T21:11:00Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-04-11 | **URL:** https://github.com/scverse/scvi-tools/pull/2725
-
-Backport PR #2724: docs: remove velovi preprocess from api
-
-## #2723: Backport PR #2721 on branch 1.2.x (fix(train): address typo in save checkpoint callback)
-**PR:** #2723 | **Last activity:** 2024-04-11T20:39:50Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-04-11 | **URL:** https://github.com/scverse/scvi-tools/pull/2723
-
-Backport PR #2721: fix(train): address typo in save checkpoint callback
-
-## #2722: Backport PR #2721 on branch 1.1.x (fix(train): address typo in save checkpoint callback)
-**PR:** #2722 | **Last activity:** 2024-04-11T20:07:04Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-04-11 | **URL:** https://github.com/scverse/scvi-tools/pull/2722
-
-Backport PR #2721: fix(train): address typo in save checkpoint callback
 
 ## #2724: docs: remove velovi preprocess from api
 **PR:** #2724 | **Last activity:** 2024-04-11T20:05:01Z
@@ -11994,12 +14145,6 @@ amends #2637 by also removing the velovi preprocess functions from the api refer
 **State:** merged | **Author:** @martinkim0 | **Comments:** 0 | **Created:** 2024-04-11 | **URL:** https://github.com/scverse/scvi-tools/pull/2721
 
 closes #2720
-
-## #2719: Backport PR #2636 on branch 1.2.x (docs: update installation instructions)
-**PR:** #2719 | **Last activity:** 2024-04-11T18:57:42Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-04-11 | **URL:** https://github.com/scverse/scvi-tools/pull/2719
-
-Backport PR #2636: docs: update installation instructions
 
 ## #2636: docs: update installation instructions
 **PR:** #2636 | **Last activity:** 2024-04-11T18:48:26Z
@@ -12015,12 +14160,6 @@ hosted).
 
 **@martinkim0 on `docs/installation.md`:** The repo recommends using miniforge over mambaforge now
 
-## #2715: Backport PR #2712 on branch 1.2.x (docs: update contributing and developer guides)
-**PR:** #2715 | **Last activity:** 2024-04-10T23:35:30Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-04-10 | **URL:** https://github.com/scverse/scvi-tools/pull/2715
-
-Backport PR #2712: docs: update contributing and developer guides
-
 ## #2712: docs: update contributing and developer guides
 **PR:** #2712 | **Last activity:** 2024-04-10T23:34:55Z
 **State:** merged | **Author:** @martinkim0 | **Comments:** 0 | **Created:** 2024-04-10 | **URL:** https://github.com/scverse/scvi-tools/pull/2712
@@ -12031,31 +14170,13 @@ updates the developer documentation:
 - adds docs/developer/index.md that points to maintenance and contributing guides
 - adds docs/developer/maintenance.md that pulls some sections from the old docs/contributing/index.md (such as backporting) to a dedicated maintenanance docs page
 
-## #2714: Backport PR #2713 on branch 1.2.x (docs: update readme)
-**PR:** #2714 | **Last activity:** 2024-04-10T23:02:56Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-04-10 | **URL:** https://github.com/scverse/scvi-tools/pull/2714
-
-Backport PR #2713: docs: update readme
-
 ## #2713: docs: update readme
 **PR:** #2713 | **Last activity:** 2024-04-10T23:02:39Z
 **State:** merged | **Author:** @martinkim0 | **Comments:** 0 | **Created:** 2024-04-10 | **URL:** https://github.com/scverse/scvi-tools/pull/2713
 
-## #2711: Backport PR #2710 on branch 1.2.x (chore: transition to src layout)
-**PR:** #2711 | **Last activity:** 2024-04-10T20:18:58Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-04-10 | **URL:** https://github.com/scverse/scvi-tools/pull/2711
-
-Backport PR #2710: chore: transition to src layout
-
 ## #2710: chore: transition to src layout
 **PR:** #2710 | **Last activity:** 2024-04-10T20:04:51Z
 **State:** merged | **Author:** @martinkim0 | **Comments:** 0 | **Created:** 2024-04-10 | **URL:** https://github.com/scverse/scvi-tools/pull/2710
-
-## #2708: Backport PR #2707 on branch 1.2.x (chore(misc): update github stars badge)
-**PR:** #2708 | **Last activity:** 2024-04-09T15:59:18Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-04-09 | **URL:** https://github.com/scverse/scvi-tools/pull/2708
-
-Backport PR #2707: chore(misc): update github stars badge
 
 ## #2702: chore(misc): add markdown lint and format
 **PR:** #2702 | **Last activity:** 2024-04-09T15:37:39Z
@@ -12070,43 +14191,13 @@ Backport PR #2707: chore(misc): update github stars badge
 **PR:** #2707 | **Last activity:** 2024-04-09T15:37:25Z
 **State:** merged | **Author:** @martinkim0 | **Comments:** 0 | **Created:** 2024-04-09 | **URL:** https://github.com/scverse/scvi-tools/pull/2707
 
-## #2706: Backport PR #2704 on branch 1.2.x (chore(release): bump version to 1.1.3)
-**PR:** #2706 | **Last activity:** 2024-04-08T21:25:24Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-04-08 | **URL:** https://github.com/scverse/scvi-tools/pull/2706
-
-Backport PR #2704: chore(release): bump version to 1.1.3
-
-## #2705: Backport PR #2704 on branch 1.1.x (chore(release): bump version to 1.1.3)
-**PR:** #2705 | **Last activity:** 2024-04-08T21:25:07Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-04-08 | **URL:** https://github.com/scverse/scvi-tools/pull/2705
-
-Backport PR #2704: chore(release): bump version to 1.1.3
-
 ## #2704: chore(release): bump version to 1.1.3
 **PR:** #2704 | **Last activity:** 2024-04-08T21:23:35Z
 **State:** merged | **Author:** @martinkim0 | **Comments:** 0 | **Created:** 2024-04-08 | **URL:** https://github.com/scverse/scvi-tools/pull/2704
 
-## #2703: Backport PR #2702 on branch 1.2.x (chore(misc): add markdown lint and format)
-**PR:** #2703 | **Last activity:** 2024-04-08T19:56:51Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-04-08 | **URL:** https://github.com/scverse/scvi-tools/pull/2703
-
-Backport PR #2702: chore(misc): add markdown lint and format
-
 ## #2700: chore(misc): add markdown lint and format
 **PR:** #2700 | **Last activity:** 2024-04-08T19:34:52Z
 **State:** closed | **Author:** @martinkim0 | **Comments:** 0 | **Created:** 2024-04-08 | **URL:** https://github.com/scverse/scvi-tools/pull/2700
-
-## #2699: Backport PR #2697 on branch 1.2.x (chore(external): add note and warning for solo predict breaking change)
-**PR:** #2699 | **Last activity:** 2024-04-08T18:06:48Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-04-08 | **URL:** https://github.com/scverse/scvi-tools/pull/2699
-
-Backport PR #2697: chore(external): add note and warning for solo predict breaking change
-
-## #2698: Backport PR #2697 on branch 1.1.x (chore(external): add note and warning for solo predict breaking change)
-**PR:** #2698 | **Last activity:** 2024-04-08T17:57:05Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-04-08 | **URL:** https://github.com/scverse/scvi-tools/pull/2698
-
-Backport PR #2697: chore(external): add note and warning for solo predict breaking change
 
 ## #2697: chore(external): add note and warning for solo predict breaking change
 **PR:** #2697 | **Last activity:** 2024-04-08T17:32:38Z
@@ -12146,43 +14237,13 @@ Fixes #1801
 
 **@vitkl:** I think this should be addressable by removing different procedures for different AutoGuide classes (https://github.com/scverse/scvi-tools/pull/2695).
 
-## #2691: Backport PR #2689 on branch 1.2.x (fix(external): ensure solo soft predict returns probs)
-**PR:** #2691 | **Last activity:** 2024-04-05T16:25:06Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-04-05 | **URL:** https://github.com/scverse/scvi-tools/pull/2691
-
-Backport PR #2689: fix(external): ensure solo soft predict returns probs
-
-## #2690: Backport PR #2689 on branch 1.1.x (fix(external): ensure solo soft predict returns probs)
-**PR:** #2690 | **Last activity:** 2024-04-05T16:24:47Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-04-05 | **URL:** https://github.com/scverse/scvi-tools/pull/2690
-
-Backport PR #2689: fix(external): ensure solo soft predict returns probs
-
 ## #2686: Backport PR #2684 on branch 1.1.x (chore(misc): update ruff pre-commit and address fixes)
 **PR:** #2686 | **Last activity:** 2024-04-04T01:16:52Z
 **State:** merged | **Author:** @martinkim0 | **Comments:** 0 | **Created:** 2024-04-04 | **URL:** https://github.com/scverse/scvi-tools/pull/2686
 
-## #2685: Backport PR #2684 on branch 1.2.x (chore(misc): update ruff pre-commit and address fixes)
-**PR:** #2685 | **Last activity:** 2024-04-04T01:16:34Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-04-04 | **URL:** https://github.com/scverse/scvi-tools/pull/2685
-
-Backport PR #2684: chore(misc): update ruff pre-commit and address fixes
-
 ## #2684: chore(misc): update ruff pre-commit and address fixes
 **PR:** #2684 | **Last activity:** 2024-04-04T01:16:04Z
 **State:** merged | **Author:** @martinkim0 | **Comments:** 0 | **Created:** 2024-04-04 | **URL:** https://github.com/scverse/scvi-tools/pull/2684
-
-## #2683: Backport PR #2681 on branch 1.2.x (chore(misc): update license for 2024)
-**PR:** #2683 | **Last activity:** 2024-04-04T01:04:00Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-04-04 | **URL:** https://github.com/scverse/scvi-tools/pull/2683
-
-Backport PR #2681: chore(misc): update license for 2024
-
-## #2682: Backport PR #2681 on branch 1.1.x (chore(misc): update license for 2024)
-**PR:** #2682 | **Last activity:** 2024-04-04T01:03:47Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-04-04 | **URL:** https://github.com/scverse/scvi-tools/pull/2682
-
-Backport PR #2681: chore(misc): update license for 2024
 
 ## #2681: chore(misc): update license for 2024
 **PR:** #2681 | **Last activity:** 2024-04-04T00:48:31Z
@@ -12192,21 +14253,9 @@ Backport PR #2681: chore(misc): update license for 2024
 **PR:** #2680 | **Last activity:** 2024-04-03T21:43:15Z
 **State:** closed | **Author:** @martinkim0 | **Comments:** 0 | **Created:** 2024-04-03 | **URL:** https://github.com/scverse/scvi-tools/pull/2680
 
-## #2679: Backport PR #2678 on branch 1.2.x (chore(misc): upper bound ray to 2.11)
-**PR:** #2679 | **Last activity:** 2024-04-03T17:07:09Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-04-03 | **URL:** https://github.com/scverse/scvi-tools/pull/2679
-
-Backport PR #2678: chore(misc): upper bound lightning to 2.11
-
 ## #2678: chore(misc): upper bound lightning to 2.11
 **PR:** #2678 | **Last activity:** 2024-04-03T17:06:04Z
 **State:** merged | **Author:** @martinkim0 | **Comments:** 0 | **Created:** 2024-04-03 | **URL:** https://github.com/scverse/scvi-tools/pull/2678
-
-## #2677: Backport PR #2676 on branch 1.2.x (chore(misc): upper bound lightning to 2.3)
-**PR:** #2677 | **Last activity:** 2024-04-03T16:55:19Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-04-03 | **URL:** https://github.com/scverse/scvi-tools/pull/2677
-
-Backport PR #2676: chore(misc): upper bound lightning to 2.3
 
 ## #2676: chore(misc): upper bound lightning to 2.3
 **PR:** #2676 | **Last activity:** 2024-04-03T16:46:41Z
@@ -12238,18 +14287,6 @@ closes #2134
 
 **@martinkim0:** Yeah I think it should be backwards compatible - we have tests for old scanvi loads.
 
-## #2675: Backport PR #2672 on branch 1.2.x (feat(train): add load_best_on_end argument to save checkpoint)
-**PR:** #2675 | **Last activity:** 2024-04-03T01:41:51Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-04-03 | **Labels:** cuda tests | **URL:** https://github.com/scverse/scvi-tools/pull/2675
-
-Backport PR #2672: feat(train): add load_best_on_end argument to save checkpoint
-
-## #2674: Backport PR #2673 on branch 1.2.x (chore(train): deprecate savebeststate callback and save_best arg)
-**PR:** #2674 | **Last activity:** 2024-04-03T01:41:31Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-04-03 | **URL:** https://github.com/scverse/scvi-tools/pull/2674
-
-Backport PR #2673: chore(train): deprecate savebeststate callback and save_best arg
-
 ## #2672: feat(train): add load_best_on_end argument to save checkpoint
 **PR:** #2672 | **Last activity:** 2024-04-03T01:41:16Z
 **State:** merged | **Author:** @martinkim0 | **Comments:** 0 | **Created:** 2024-04-03 | **Labels:** cuda tests | **URL:** https://github.com/scverse/scvi-tools/pull/2672
@@ -12271,12 +14308,6 @@ closes #2568
 Users should now use `scvi.train.SaveCheckpoint` or the `enable_checkpointing` Lightning arg instead.
 
 **@martinkim0:** closing in favor of #2673
-
-## #2671: Backport PR #2644 on branch 1.2.x (chore(module): remove unused code paths in scanvae loss)
-**PR:** #2671 | **Last activity:** 2024-04-03T00:20:02Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-04-03 | **URL:** https://github.com/scverse/scvi-tools/pull/2671
-
-Backport PR #2644: chore(module): remove unused code paths in scanvae loss
 
 ## #2669: chore(misc): update direct dependencies
 **PR:** #2669 | **Last activity:** 2024-04-03T00:07:56Z
@@ -12303,55 +14334,13 @@ removes the following direct dependency specifications:
 
 these dependencies are only removed because other direct dependencies (1) also have them as direct dependencies and (2) have tighter version bounds/restrictions than we currently have.
 
-## #2670: Backport PR #2669 on branch 1.2.x (chore(misc): update direct dependencies)
-**PR:** #2670 | **Last activity:** 2024-04-03T00:07:48Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-04-03 | **URL:** https://github.com/scverse/scvi-tools/pull/2670
-
-Backport PR #2669: chore(misc): update direct dependencies
-
-## #2668: Backport PR #2666 on branch 1.2.x (chore(ci): rename prerelease worflow to resolutions)
-**PR:** #2668 | **Last activity:** 2024-04-02T23:23:23Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-04-02 | **Labels:** resolution tests | **URL:** https://github.com/scverse/scvi-tools/pull/2668
-
-Backport PR #2666: chore(ci): rename prerelease worflow to resolutions
-
-## #2667: Backport PR #2666 on branch 1.1.x (chore(ci): rename prerelease worflow to resolutions)
-**PR:** #2667 | **Last activity:** 2024-04-02T23:23:15Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-04-02 | **Labels:** resolution tests | **URL:** https://github.com/scverse/scvi-tools/pull/2667
-
-Backport PR #2666: chore(ci): rename prerelease worflow to resolutions
-
 ## #2666: chore(ci): rename prerelease worflow to resolutions
 **PR:** #2666 | **Last activity:** 2024-04-02T23:23:02Z
 **State:** merged | **Author:** @martinkim0 | **Comments:** 0 | **Created:** 2024-04-02 | **Labels:** resolution tests | **URL:** https://github.com/scverse/scvi-tools/pull/2666
 
-## #2665: Backport PR #2663 on branch 1.2.x (chore(ci): add prerelease flag)
-**PR:** #2665 | **Last activity:** 2024-04-02T23:12:51Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-04-02 | **Labels:** prerelease tests | **URL:** https://github.com/scverse/scvi-tools/pull/2665
-
-Backport PR #2663: chore(ci): add prerelease flag
-
-## #2664: Backport PR #2663 on branch 1.1.x (chore(ci): add prerelease flag)
-**PR:** #2664 | **Last activity:** 2024-04-02T23:12:42Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-04-02 | **Labels:** prerelease tests | **URL:** https://github.com/scverse/scvi-tools/pull/2664
-
-Backport PR #2663: chore(ci): add prerelease flag
-
 ## #2663: chore(ci): add prerelease flag
 **PR:** #2663 | **Last activity:** 2024-04-02T23:12:16Z
 **State:** merged | **Author:** @martinkim0 | **Comments:** 0 | **Created:** 2024-04-02 | **Labels:** prerelease tests | **URL:** https://github.com/scverse/scvi-tools/pull/2663
-
-## #2662: Backport PR #2660 on branch 1.2.x (chore(ci): remove on push hook from optional test workflows)
-**PR:** #2662 | **Last activity:** 2024-04-02T22:51:41Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-04-02 | **URL:** https://github.com/scverse/scvi-tools/pull/2662
-
-Backport PR #2660: chore(ci): remove on push hook from optional test workflows
-
-## #2661: Backport PR #2660 on branch 1.1.x (chore(ci): remove on push hook from optional test workflows)
-**PR:** #2661 | **Last activity:** 2024-04-02T22:51:29Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-04-02 | **URL:** https://github.com/scverse/scvi-tools/pull/2661
-
-Backport PR #2660: chore(ci): remove on push hook from optional test workflows
 
 ## #2600: [ci] use uv for installs in linux
 **PR:** #2600 | **Last activity:** 2024-04-02T22:51:18Z
@@ -12385,29 +14374,11 @@ Backport PR #2660: chore(ci): remove on push hook from optional test workflows
 **PR:** #2656 | **Last activity:** 2024-04-02T22:25:29Z
 **State:** merged | **Author:** @martinkim0 | **Comments:** 0 | **Created:** 2024-04-02 | **URL:** https://github.com/scverse/scvi-tools/pull/2656
 
-## #2655: Backport PR #2653 on branch 1.2.x (chore(misc): rename dotfiles, copy over .gitignore)
-**PR:** #2655 | **Last activity:** 2024-04-02T22:02:16Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-04-02 | **URL:** https://github.com/scverse/scvi-tools/pull/2655
-
-Backport PR #2653: chore(misc): rename dotfiles, copy over .gitignore
-
 ## #2653: chore(misc): rename dotfiles, copy over .gitignore
 **PR:** #2653 | **Last activity:** 2024-04-02T22:01:50Z
 **State:** merged | **Author:** @martinkim0 | **Comments:** 0 | **Created:** 2024-04-02 | **URL:** https://github.com/scverse/scvi-tools/pull/2653
 
 renames top-level config files as dotfiles, copies over .gitignore from the cookiecutter
-
-## #2652: Backport PR #2651 on branch 1.2.x (chore(misc): remove code of conduct)
-**PR:** #2652 | **Last activity:** 2024-04-02T21:34:09Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-04-02 | **URL:** https://github.com/scverse/scvi-tools/pull/2652
-
-Backport PR #2651: chore(misc): remove code of conduct
-
-## #2650: Backport PR #2649 on branch 1.2.x (chore(docs): move release notes to changelog.md)
-**PR:** #2650 | **Last activity:** 2024-04-02T21:33:54Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-04-02 | **URL:** https://github.com/scverse/scvi-tools/pull/2650
-
-Backport PR #2649: chore(docs): move release notes to changelog.md
 
 ## #2651: chore(misc): remove code of conduct
 **PR:** #2651 | **Last activity:** 2024-04-02T21:24:56Z
@@ -12423,27 +14394,9 @@ moves `docs/release_notes/index.md` to a top level `CHANGELOG.md`, which is in l
 **PR:** #2648 | **Last activity:** 2024-04-02T20:48:31Z
 **State:** closed | **Author:** @martinkim0 | **Comments:** 0 | **Created:** 2024-04-02 | **URL:** https://github.com/scverse/scvi-tools/pull/2648
 
-## #2647: Backport PR #2646 on branch 1.2.x (chore(train): remove metrics callback and additional_val_metrics)
-**PR:** #2647 | **Last activity:** 2024-04-02T20:12:02Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-04-02 | **URL:** https://github.com/scverse/scvi-tools/pull/2647
-
-Backport PR #2646: chore(train): remove metrics callback and additional_val_metrics
-
 ## #2646: chore(train): remove metrics callback and additional_val_metrics
 **PR:** #2646 | **Last activity:** 2024-04-02T19:56:42Z
 **State:** merged | **Author:** @martinkim0 | **Comments:** 0 | **Created:** 2024-04-02 | **URL:** https://github.com/scverse/scvi-tools/pull/2646
-
-## #2643: Backport PR #2640 on branch 1.2.x (fix(model): fix docstring in multivi get_normalized_expression)
-**PR:** #2643 | **Last activity:** 2024-04-01T23:35:36Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-04-01 | **URL:** https://github.com/scverse/scvi-tools/pull/2643
-
-Backport PR #2640: fix(model): fix docstring in multivi get_normalized_expression
-
-## #2642: Backport PR #2640 on branch 1.1.x (fix(model): fix docstring in multivi get_normalized_expression)
-**PR:** #2642 | **Last activity:** 2024-04-01T23:23:49Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-04-01 | **URL:** https://github.com/scverse/scvi-tools/pull/2642
-
-Backport PR #2640: fix(model): fix docstring in multivi get_normalized_expression
 
 ## #2640: fix(model): fix docstring in multivi get_normalized_expression
 **PR:** #2640 | **Last activity:** 2024-04-01T23:11:03Z
@@ -12451,23 +14404,11 @@ Backport PR #2640: fix(model): fix docstring in multivi get_normalized_expressio
 
 closes #2634
 
-## #2638: Backport PR #2637 on branch 1.2.x (chore(external): remove velovi preprocess functions)
-**PR:** #2638 | **Last activity:** 2024-03-29T20:36:31Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-03-29 | **URL:** https://github.com/scverse/scvi-tools/pull/2638
-
-Backport PR #2637: chore(external): remove velovi preprocess functions
-
 ## #2637: chore(external): remove velovi preprocess functions
 **PR:** #2637 | **Last activity:** 2024-03-29T20:16:58Z
 **State:** merged | **Author:** @martinkim0 | **Comments:** 0 | **Created:** 2024-03-29 | **URL:** https://github.com/scverse/scvi-tools/pull/2637
 
 BREAKING CHANGE: removes `scvi.external.velovi.get_permutation_scores` and `scvi.external.velovi.preprocess_data` based on discussion in #2611
-
-## #2621: Backport PR #2608 on branch 1.2.x (Deprecation warning for scvi.nn._utils.one_hot, in favour of PyTorch version)
-**PR:** #2621 | **Last activity:** 2024-03-22T01:07:23Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-03-21 | **Labels:** cuda tests | **URL:** https://github.com/scverse/scvi-tools/pull/2621
-
-Backport PR #2608: Deprecation warning for scvi.nn._utils.one_hot, in favour of PyTorch version
 
 ## #2608: Deprecation warning for scvi.nn._utils.one_hot, in favour of PyTorch version
 **PR:** #2608 | **Last activity:** 2024-03-21T23:50:24Z
@@ -12517,12 +14458,6 @@ Also if possible could you add a release note under docs/release_notes/index.md 
 
 I can take care of merging the PR. Some of our tests are broken (not because of this PR, though).
 
-## #2617: Backport PR #2615 on branch 1.2.x (feat(hub): add unsigned arg to hubmodel s3 pull)
-**PR:** #2617 | **Last activity:** 2024-03-19T17:26:28Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-03-19 | **Labels:** private tests | **URL:** https://github.com/scverse/scvi-tools/pull/2617
-
-Backport PR #2615: feat(hub): add unsigned arg to hubmodel s3 pull
-
 ## #2615: feat(hub): add unsigned arg to hubmodel s3 pull
 **PR:** #2615 | **Last activity:** 2024-03-19T17:21:45Z
 **State:** merged | **Author:** @martinkim0 | **Comments:** 0 | **Created:** 2024-03-17 | **Labels:** private tests | **URL:** https://github.com/scverse/scvi-tools/pull/2615
@@ -12533,21 +14468,9 @@ feature only added to `pull_from_s3` as users should authenticate if pushing to 
 **PR:** #2598 | **Last activity:** 2024-03-07T23:16:56Z
 **State:** closed | **Author:** @martinkim0 | **Comments:** 0 | **Created:** 2024-03-05 | **URL:** https://github.com/scverse/scvi-tools/pull/2598
 
-## #2606: Backport PR #2605 on branch 1.2.x ([feat] add support for datamodules in autotune)
-**PR:** #2606 | **Last activity:** 2024-03-07T23:16:36Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-03-07 | **URL:** https://github.com/scverse/scvi-tools/pull/2606
-
-Backport PR #2605: [feat] add support for datamodules in autotune
-
 ## #2605: [feat] add support for datamodules in autotune
 **PR:** #2605 | **Last activity:** 2024-03-07T23:15:16Z
 **State:** merged | **Author:** @martinkim0 | **Comments:** 0 | **Created:** 2024-03-07 | **URL:** https://github.com/scverse/scvi-tools/pull/2605
-
-## #2604: Backport PR #2603 on branch 1.2.x ([feat] add option to generate synthetic coords)
-**PR:** #2604 | **Last activity:** 2024-03-06T18:35:58Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-03-06 | **URL:** https://github.com/scverse/scvi-tools/pull/2604
-
-Backport PR #2603: [feat] add option to generate synthetic coords
 
 ## #2603: [feat] add option to generate synthetic coords
 **PR:** #2603 | **Last activity:** 2024-03-06T18:33:14Z
@@ -12590,12 +14513,6 @@ tuner.fit(
 ```
 Code is not nice yet as the `TrainingPlan` has to accumulate and store the raw counts, latent representation, batches, and labels for this to work.
 
-## #2595: Backport PR #2594 on branch 1.2.x ([misc] use module constants, clean up typing and docs in `VAE`)
-**PR:** #2595 | **Last activity:** 2024-03-02T00:51:35Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-03-02 | **URL:** https://github.com/scverse/scvi-tools/pull/2595
-
-Backport PR #2594: [misc] use module constants, clean up typing and docs in `VAE`
-
 ## #2594: [misc] use module constants, clean up typing and docs in `VAE`
 **PR:** #2594 | **Last activity:** 2024-03-02T00:51:01Z
 **State:** merged | **Author:** @martinkim0 | **Comments:** 0 | **Created:** 2024-03-01 | **URL:** https://github.com/scverse/scvi-tools/pull/2594
@@ -12610,12 +14527,6 @@ Backport PR #2594: [misc] use module constants, clean up typing and docs in `VAE
 ## #2592: Backport PR #2590 on branch 1.1.x ([misc] address long comment lines)
 **PR:** #2592 | **Last activity:** 2024-03-01T20:50:46Z
 **State:** merged | **Author:** @martinkim0 | **Comments:** 0 | **Created:** 2024-03-01 | **URL:** https://github.com/scverse/scvi-tools/pull/2592
-
-## #2591: Backport PR #2590 on branch 1.2.x ([misc] address long comment lines)
-**PR:** #2591 | **Last activity:** 2024-03-01T20:47:18Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-03-01 | **URL:** https://github.com/scverse/scvi-tools/pull/2591
-
-Backport PR #2590: [misc] address long comment lines
 
 ## #1477: Lightning 1.6 official
 **PR:** #1477 | **Last activity:** 2024-03-01T17:46:14Z
@@ -12678,33 +14589,9 @@ When using totalVI, if protein counts are in obsm as np array and no column name
 **PR:** #2586 | **Last activity:** 2024-03-01T17:45:00Z
 **State:** merged | **Author:** @martinkim0 | **Comments:** 0 | **Created:** 2024-03-01 | **URL:** https://github.com/scverse/scvi-tools/pull/2586
 
-## #2585: Backport PR #2584 on branch 1.2.x ([releases] add date for 1.1.2)
-**PR:** #2585 | **Last activity:** 2024-03-01T17:41:48Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-03-01 | **URL:** https://github.com/scverse/scvi-tools/pull/2585
-
-Backport PR #2584: [releases] add date for 1.1.2
-
 ## #2577: Feature/scarches mudata support
 **PR:** #2577 | **Last activity:** 2024-02-29T00:10:23Z
 **State:** closed | **Author:** @ethanweinberger | **Comments:** 0 | **Created:** 2024-02-28 | **URL:** https://github.com/scverse/scvi-tools/pull/2577
-
-## #2575: Backport PR #2574 on branch 1.2.x ([feat] add extendable embedding class)
-**PR:** #2575 | **Last activity:** 2024-02-28T22:00:10Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-02-28 | **URL:** https://github.com/scverse/scvi-tools/pull/2575
-
-Backport PR #2574: [feat] add extendable embedding class
-
-## #2572: Backport PR #2570 on branch 1.2.x ([ci] switch from pytest-cov to coverage)
-**PR:** #2572 | **Last activity:** 2024-02-27T21:10:16Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-02-27 | **URL:** https://github.com/scverse/scvi-tools/pull/2572
-
-Backport PR #2570: [ci] switch from pytest-cov to coverage
-
-## #2571: Backport PR #2570 on branch 1.1.x ([ci] switch from pytest-cov to coverage)
-**PR:** #2571 | **Last activity:** 2024-02-27T21:10:04Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-02-27 | **URL:** https://github.com/scverse/scvi-tools/pull/2571
-
-Backport PR #2570: [ci] switch from pytest-cov to coverage
 
 ## #2570: [ci] switch from pytest-cov to coverage
 **PR:** #2570 | **Last activity:** 2024-02-27T21:09:17Z
@@ -12714,37 +14601,13 @@ Backport PR #2570: [ci] switch from pytest-cov to coverage
 **PR:** #2521 | **Last activity:** 2024-02-27T20:55:52Z
 **State:** closed | **Author:** @martinkim0 | **Comments:** 0 | **Created:** 2024-02-17 | **URL:** https://github.com/scverse/scvi-tools/pull/2521
 
-## #2565: Backport PR #2564 on branch 1.1.x ([ci] add 1.2.x to build workflow)
-**PR:** #2565 | **Last activity:** 2024-02-27T19:29:08Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-02-27 | **URL:** https://github.com/scverse/scvi-tools/pull/2565
-
-Backport PR #2564: [ci] add 1.2.x to build workflow
-
-## #2566: Backport PR #2564 on branch 1.2.x ([ci] add 1.2.x to build workflow)
-**PR:** #2566 | **Last activity:** 2024-02-27T19:28:56Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-02-27 | **URL:** https://github.com/scverse/scvi-tools/pull/2566
-
-Backport PR #2564: [ci] add 1.2.x to build workflow
-
 ## #2564: [ci] add 1.2.x to build workflow
 **PR:** #2564 | **Last activity:** 2024-02-27T19:28:01Z
 **State:** merged | **Author:** @martinkim0 | **Comments:** 0 | **Created:** 2024-02-27 | **URL:** https://github.com/scverse/scvi-tools/pull/2564
 
-## #2560: Backport PR #2559 on branch 1.2.x ([ci] add 1.2.x to test workflows)
-**PR:** #2560 | **Last activity:** 2024-02-26T18:29:12Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-02-26 | **URL:** https://github.com/scverse/scvi-tools/pull/2560
-
-Backport PR #2559: [ci] add 1.2.x to test workflows
-
 ## #2559: [ci] add 1.2.x to test workflows
 **PR:** #2559 | **Last activity:** 2024-02-26T18:28:49Z
 **State:** merged | **Author:** @martinkim0 | **Comments:** 0 | **Created:** 2024-02-26 | **URL:** https://github.com/scverse/scvi-tools/pull/2559
-
-## #2558: Backport PR #2557 on branch 1.2.x (remove `reporter` argument in `ModelTuner`)
-**PR:** #2558 | **Last activity:** 2024-02-26T18:27:07Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-02-26 | **URL:** https://github.com/scverse/scvi-tools/pull/2558
-
-Backport PR #2557: remove `reporter` argument in `ModelTuner`
 
 ## #2557: remove `reporter` argument in `ModelTuner`
 **PR:** #2557 | **Last activity:** 2024-02-26T18:26:28Z
@@ -12752,27 +14615,9 @@ Backport PR #2557: remove `reporter` argument in `ModelTuner`
 
 As of Ray 2.6, its backend will auto-detect the context it was called in (whether that be an interactive session or otherwise) and adjust the progress reporter accordingly. This was previously done our end, so the `reporter` argument is no longer needed. See https://github.com/ray-project/ray/issues/36949
 
-## #2556: Backport PR #2552 on branch 1.2.x (remove `use_defaults` arg from `ModelTuner`)
-**PR:** #2556 | **Last activity:** 2024-02-26T18:15:06Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-02-26 | **URL:** https://github.com/scverse/scvi-tools/pull/2556
-
-Backport PR #2552: remove `use_defaults` arg from `ModelTuner`
-
 ## #2552: remove `use_defaults` arg from `ModelTuner`
 **PR:** #2552 | **Last activity:** 2024-02-26T17:58:48Z
 **State:** merged | **Author:** @martinkim0 | **Comments:** 0 | **Created:** 2024-02-26 | **URL:** https://github.com/scverse/scvi-tools/pull/2552
-
-## #2555: Backport PR #2553 on branch 1.2.x ([ci] remove pre flag from tests)
-**PR:** #2555 | **Last activity:** 2024-02-26T17:39:11Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-02-26 | **URL:** https://github.com/scverse/scvi-tools/pull/2555
-
-Backport PR #2553: [ci] remove pre flag from tests
-
-## #2554: Backport PR #2553 on branch 1.1.x ([ci] remove pre flag from tests)
-**PR:** #2554 | **Last activity:** 2024-02-26T17:38:54Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-02-26 | **URL:** https://github.com/scverse/scvi-tools/pull/2554
-
-Backport PR #2553: [ci] remove pre flag from tests
 
 ## #2553: [ci] remove pre flag from tests
 **PR:** #2553 | **Last activity:** 2024-02-26T17:37:55Z
@@ -12783,12 +14628,6 @@ Backport PR #2553: [ci] remove pre flag from tests
 **State:** closed | **Author:** @martinkim0 | **Comments:** 1 | **Created:** 2024-02-23 | **Labels:** prerelease tests | **URL:** https://github.com/scverse/scvi-tools/pull/2548
 
 **@martinkim0:** Prerelease tests are most likely failing due to the alpha release of [mpmath](https://pypi.org/project/mpmath/1.4.0a0/). Will reassess once a release candidate is out.
-
-## #2544: Backport PR #2542 on branch 1.2.x ([deprecation] deprecate `data.cellxgene`)
-**PR:** #2544 | **Last activity:** 2024-02-21T22:25:16Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-02-21 | **URL:** https://github.com/scverse/scvi-tools/pull/2544
-
-Backport PR #2542: [deprecation] deprecate `data.cellxgene`
 
 ## #2542: [deprecation] deprecate `data.cellxgene`
 **PR:** #2542 | **Last activity:** 2024-02-21T22:24:55Z
@@ -12823,51 +14662,15 @@ One minor issue is that this results in two forward passes of the model, one for
 
 **@martinkim0:** Closing this as #2482 has alleviated some of the issues related to JAX installations, but I think we should revisit pulling out JAX as an optional dependency in the future.
 
-## #2540: Backport PR #2538 on branch 1.2.x ([releases] start 1.1.2 release)
-**PR:** #2540 | **Last activity:** 2024-02-21T19:01:06Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-02-21 | **URL:** https://github.com/scverse/scvi-tools/pull/2540
-
-Backport PR #2538: [releases] start 1.1.2 release
-
-## #2539: Backport PR #2538 on branch 1.1.x ([releases] start 1.1.2 release)
-**PR:** #2539 | **Last activity:** 2024-02-21T19:00:50Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-02-21 | **URL:** https://github.com/scverse/scvi-tools/pull/2539
-
-Backport PR #2538: [releases] start 1.1.2 release
-
 ## #2538: [releases] start 1.1.2 release
 **PR:** #2538 | **Last activity:** 2024-02-21T19:00:30Z
 **State:** merged | **Author:** @martinkim0 | **Comments:** 0 | **Created:** 2024-02-21 | **URL:** https://github.com/scverse/scvi-tools/pull/2538
-
-## #2536: Backport PR #2534 on branch 1.2.x (add release date to 1.1.1 release)
-**PR:** #2536 | **Last activity:** 2024-02-21T18:56:57Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-02-21 | **URL:** https://github.com/scverse/scvi-tools/pull/2536
-
-Backport PR #2534: add release date to 1.1.1 release
-
-## #2535: Backport PR #2534 on branch 1.1.x (add release date to 1.1.1 release)
-**PR:** #2535 | **Last activity:** 2024-02-21T18:56:43Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-02-21 | **URL:** https://github.com/scverse/scvi-tools/pull/2535
-
-Backport PR #2534: add release date to 1.1.1 release
 
 ## #2534: add release date to 1.1.1 release
 **PR:** #2534 | **Last activity:** 2024-02-21T18:55:50Z
 **State:** merged | **Author:** @martinkim0 | **Comments:** 0 | **Created:** 2024-02-21 | **URL:** https://github.com/scverse/scvi-tools/pull/2534
 
 Forgot to add release date for 1.1.1
-
-## #2533: Backport PR #2531 on branch 1.2.x (Address AnnData 0.10 deprecations)
-**PR:** #2533 | **Last activity:** 2024-02-21T18:55:17Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-02-21 | **URL:** https://github.com/scverse/scvi-tools/pull/2533
-
-Backport PR #2531: Address AnnData 0.10 deprecations
-
-## #2532: Backport PR #2531 on branch 1.1.x (Address AnnData 0.10 deprecations)
-**PR:** #2532 | **Last activity:** 2024-02-21T18:55:02Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-02-21 | **URL:** https://github.com/scverse/scvi-tools/pull/2532
-
-Backport PR #2531: Address AnnData 0.10 deprecations
 
 ## #2531: Address AnnData 0.10 deprecations
 **PR:** #2531 | **Last activity:** 2024-02-21T18:53:25Z
@@ -12880,33 +14683,9 @@ Backport PR #2531: Address AnnData 0.10 deprecations
 **PR:** #2486 | **Last activity:** 2024-02-21T18:36:12Z
 **State:** closed | **Author:** @martinkim0 | **Comments:** 0 | **Created:** 2024-02-07 | **URL:** https://github.com/scverse/scvi-tools/pull/2486
 
-## #2528: Backport PR #2526 on branch 1.2.x (Update release checklist)
-**PR:** #2528 | **Last activity:** 2024-02-20T17:21:50Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-02-20 | **URL:** https://github.com/scverse/scvi-tools/pull/2528
-
-Backport PR #2526: Update release checklist
-
-## #2527: Backport PR #2526 on branch 1.1.x (Update release checklist)
-**PR:** #2527 | **Last activity:** 2024-02-20T17:21:36Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-02-20 | **URL:** https://github.com/scverse/scvi-tools/pull/2527
-
-Backport PR #2526: Update release checklist
-
 ## #2526: Update release checklist
 **PR:** #2526 | **Last activity:** 2024-02-20T17:21:06Z
 **State:** merged | **Author:** @martinkim0 | **Comments:** 0 | **Created:** 2024-02-20 | **URL:** https://github.com/scverse/scvi-tools/pull/2526
-
-## #2525: Backport PR #2522 on branch 1.2.x (Allow for non-default user params in `POISSONVI`)
-**PR:** #2525 | **Last activity:** 2024-02-19T22:26:49Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-02-19 | **URL:** https://github.com/scverse/scvi-tools/pull/2525
-
-Backport PR #2522: Allow for non-default user params in `POISSONVI`
-
-## #2524: Backport PR #2522 on branch 1.1.x (Allow for non-default user params in `POISSONVI`)
-**PR:** #2524 | **Last activity:** 2024-02-19T22:26:36Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-02-19 | **URL:** https://github.com/scverse/scvi-tools/pull/2524
-
-Backport PR #2522: Allow for non-default user params in `POISSONVI`
 
 ## #2522: Allow for non-default user params in `POISSONVI`
 **PR:** #2522 | **Last activity:** 2024-02-19T22:26:13Z
@@ -12917,27 +14696,9 @@ Backport PR #2522: Allow for non-default user params in `POISSONVI`
 - test that non-default user parameters apply correctly
 - test that default parameters match `PEAKVI`
 
-## #2520: Backport PR #2518 on branch 1.2.x (Add CUDA 12 to CI)
-**PR:** #2520 | **Last activity:** 2024-02-16T21:23:11Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-02-16 | **URL:** https://github.com/scverse/scvi-tools/pull/2520
-
-Backport PR #2518: Add CUDA 12 to CI
-
-## #2519: Backport PR #2518 on branch 1.1.x (Add CUDA 12 to CI)
-**PR:** #2519 | **Last activity:** 2024-02-16T21:22:58Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-02-16 | **URL:** https://github.com/scverse/scvi-tools/pull/2519
-
-Backport PR #2518: Add CUDA 12 to CI
-
 ## #2518: Add CUDA 12 to CI
 **PR:** #2518 | **Last activity:** 2024-02-16T21:22:26Z
 **State:** merged | **Author:** @martinkim0 | **Comments:** 0 | **Created:** 2024-02-16 | **URL:** https://github.com/scverse/scvi-tools/pull/2518
-
-## #2515: Backport PR #2514 on branch 1.1.x (Start 1.1.1 release)
-**PR:** #2515 | **Last activity:** 2024-02-14T00:43:48Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-02-14 | **URL:** https://github.com/scverse/scvi-tools/pull/2515
-
-Backport PR #2514: Start 1.1.1 release
 
 ## #2514: Start 1.1.1 release
 **PR:** #2514 | **Last activity:** 2024-02-14T00:43:17Z
@@ -12989,31 +14750,13 @@ Move chex out to test dependencies. Aims to reduce issues between torch and jax 
 
 **@martinkim0:** Optax requires chex so we will need to specify the chex upperbound.
 
-## #2513: Backport PR #2512 on branch 1.1.x (Bump to post2 and add date to release)
-**PR:** #2513 | **Last activity:** 2024-02-13T19:57:26Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-02-13 | **URL:** https://github.com/scverse/scvi-tools/pull/2513
-
-Backport PR #2512: Bump to post2 and add date to release
-
 ## #2512: Bump to post2 and add date to release
 **PR:** #2512 | **Last activity:** 2024-02-13T19:57:06Z
 **State:** merged | **Author:** @martinkim0 | **Comments:** 0 | **Created:** 2024-02-13 | **URL:** https://github.com/scverse/scvi-tools/pull/2512
 
-## #2511: Backport PR #2510 on branch 1.1.x (Bump to 1.1.0post1)
-**PR:** #2511 | **Last activity:** 2024-02-13T19:44:15Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-02-13 | **URL:** https://github.com/scverse/scvi-tools/pull/2511
-
-Backport PR #2510: Bump to 1.1.0post1
-
 ## #2510: Bump to 1.1.0post1
 **PR:** #2510 | **Last activity:** 2024-02-13T19:43:55Z
 **State:** merged | **Author:** @martinkim0 | **Comments:** 0 | **Created:** 2024-02-13 | **URL:** https://github.com/scverse/scvi-tools/pull/2510
-
-## #2509: Backport PR #2508 on branch 1.1.x (Update tutorials head for release)
-**PR:** #2509 | **Last activity:** 2024-02-13T18:50:18Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-02-13 | **URL:** https://github.com/scverse/scvi-tools/pull/2509
-
-Backport PR #2508: Update tutorials head for release
 
 ## #2508: Update tutorials head for release
 **PR:** #2508 | **Last activity:** 2024-02-13T18:49:54Z
@@ -13043,21 +14786,9 @@ Need to find a cleaner way to modify `LossOutput` attributes post init.
 
 **@martinkim0:** It's possible that cellxgene-census's upperbound of numpy < 1.25 is causing a lot of dependency issues as removing it leads to dependencies installing smoothly https://github.com/chanzuckerberg/cellxgene-census/issues/979
 
-## #2505: Backport PR #2504 on branch 1.1.x (Update ruff pre-commit)
-**PR:** #2505 | **Last activity:** 2024-02-12T18:15:09Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-02-12 | **URL:** https://github.com/scverse/scvi-tools/pull/2505
-
-Backport PR #2504: Update ruff pre-commit
-
 ## #2504: Update ruff pre-commit
 **PR:** #2504 | **Last activity:** 2024-02-12T18:14:36Z
 **State:** merged | **Author:** @martinkim0 | **Comments:** 0 | **Created:** 2024-02-12 | **URL:** https://github.com/scverse/scvi-tools/pull/2504
-
-## #2503: Backport PR #2502 on branch 1.1.x (Update tutorials head)
-**PR:** #2503 | **Last activity:** 2024-02-12T18:00:03Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-02-12 | **URL:** https://github.com/scverse/scvi-tools/pull/2503
-
-Backport PR #2502: Update tutorials head
 
 ## #2502: Update tutorials head
 **PR:** #2502 | **Last activity:** 2024-02-12T17:59:31Z
@@ -13068,18 +14799,6 @@ Backport PR #2502: Update tutorials head
 **State:** merged | **Author:** @martinkim0 | **Comments:** 1 | **Created:** 2024-02-10 | **URL:** https://github.com/scverse/scvi-tools/pull/2497
 
 **@martinkim0:** meeseeksdev backport to 1.1.x
-
-## #2500: Backport PR #2497 on branch 1.1.x (Increase line length to 99)
-**PR:** #2500 | **Last activity:** 2024-02-11T05:34:40Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-02-11 | **URL:** https://github.com/scverse/scvi-tools/pull/2500
-
-Backport PR #2497: Increase line length to 99
-
-## #2499: Backport PR #2371 on branch 1.1.x (Add option to error on url response)
-**PR:** #2499 | **Last activity:** 2024-02-11T05:34:04Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-02-11 | **URL:** https://github.com/scverse/scvi-tools/pull/2499
-
-Backport PR #2371: Add option to error on url response
 
 ## #2371: Add option to error on url response
 **PR:** #2371 | **Last activity:** 2024-02-11T05:33:21Z
@@ -13098,33 +14817,15 @@ Backport PR #2371: Add option to error on url response
 **PR:** #2498 | **Last activity:** 2024-02-11T05:30:51Z
 **State:** closed | **Author:** @martinkim0 | **Comments:** 0 | **Created:** 2024-02-11 | **URL:** https://github.com/scverse/scvi-tools/pull/2498
 
-## #2495: Backport PR #2494 on branch 1.1.x (Make `use_observed_lib_size` arg adjustable in `LDVAE`)
-**PR:** #2495 | **Last activity:** 2024-02-10T21:55:16Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-02-10 | **URL:** https://github.com/scverse/scvi-tools/pull/2495
-
-Backport PR #2494: Make `use_observed_lib_size` arg adjustable in `LDVAE`
-
 ## #2494: Make `use_observed_lib_size` arg adjustable in `LDVAE`
 **PR:** #2494 | **Last activity:** 2024-02-10T02:28:00Z
 **State:** merged | **Author:** @martinkim0 | **Comments:** 0 | **Created:** 2024-02-09 | **URL:** https://github.com/scverse/scvi-tools/pull/2494
 
 Closes #2493
 
-## #2492: Backport PR #2491 on branch 1.1.x (Remove default criticism import)
-**PR:** #2492 | **Last activity:** 2024-02-09T19:25:22Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-02-09 | **URL:** https://github.com/scverse/scvi-tools/pull/2492
-
-Backport PR #2491: Remove default criticism import
-
 ## #2491: Remove default criticism import
 **PR:** #2491 | **Last activity:** 2024-02-09T19:24:59Z
 **State:** merged | **Author:** @martinkim0 | **Comments:** 0 | **Created:** 2024-02-09 | **URL:** https://github.com/scverse/scvi-tools/pull/2491
-
-## #2489: Backport PR #2485 on branch 1.1.x (Use anndata `CSCDataset` and `CSRDataset` for type checks)
-**PR:** #2489 | **Last activity:** 2024-02-08T01:20:21Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-02-08 | **URL:** https://github.com/scverse/scvi-tools/pull/2489
-
-Backport PR #2485: Use anndata `CSCDataset` and `CSRDataset` for type checks
 
 ## #2485: Use anndata `CSCDataset` and `CSRDataset` for type checks
 **PR:** #2485 | **Last activity:** 2024-02-08T01:19:23Z
@@ -13137,55 +14838,19 @@ Addresses the following warning message:
   For instance checks, use `isinstance(X, (anndata.experimental.CSRDataset, anndata.experimental.CSCDataset))` instead.
 ```
 
-## #2488: Backport PR #2487 on branch 1.1.x (Add token to codecov action)
-**PR:** #2488 | **Last activity:** 2024-02-08T00:43:31Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-02-08 | **URL:** https://github.com/scverse/scvi-tools/pull/2488
-
-Backport PR #2487: Add token to codecov action
-
 ## #2487: Add token to codecov action
 **PR:** #2487 | **Last activity:** 2024-02-08T00:43:08Z
 **State:** merged | **Author:** @martinkim0 | **Comments:** 0 | **Created:** 2024-02-08 | **URL:** https://github.com/scverse/scvi-tools/pull/2487
 
 As of v4 of codecov-action, it requires a token for uploading.
 
-## #2483: Backport PR #2482 on branch 1.1.x (Remove chex dependency)
-**PR:** #2483 | **Last activity:** 2024-02-07T22:50:14Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-02-07 | **URL:** https://github.com/scverse/scvi-tools/pull/2483
-
-Backport PR #2482: Remove chex dependency
-
-## #2481: Backport PR #2480 on branch 1.1.x (Make xarray and sparse optional deps, lazy load criticism)
-**PR:** #2481 | **Last activity:** 2024-02-07T22:35:59Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-02-07 | **URL:** https://github.com/scverse/scvi-tools/pull/2481
-
-Backport PR #2480: Make xarray and sparse optional deps, lazy load criticism
-
 ## #2480: Make xarray and sparse optional deps, lazy load criticism
 **PR:** #2480 | **Last activity:** 2024-02-07T22:35:35Z
 **State:** merged | **Author:** @martinkim0 | **Comments:** 0 | **Created:** 2024-02-07 | **URL:** https://github.com/scverse/scvi-tools/pull/2480
 
-## #2479: Backport PR #2478 on branch 1.1.x (Add support for Ray 2.8-2.9)
-**PR:** #2479 | **Last activity:** 2024-02-07T22:21:49Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-02-07 | **URL:** https://github.com/scverse/scvi-tools/pull/2479
-
-Backport PR #2478: Add support for Ray 2.8-2.9
-
 ## #2478: Add support for Ray 2.8-2.9
 **PR:** #2478 | **Last activity:** 2024-02-07T22:21:27Z
 **State:** merged | **Author:** @martinkim0 | **Comments:** 0 | **Created:** 2024-02-07 | **URL:** https://github.com/scverse/scvi-tools/pull/2478
-
-## #2477: Backport PR #2475 on branch 1.1.x (Remove Pandas pin)
-**PR:** #2477 | **Last activity:** 2024-02-07T22:04:53Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-02-07 | **URL:** https://github.com/scverse/scvi-tools/pull/2477
-
-Backport PR #2475: Remove Pandas pin
-
-## #2476: Backport PR #2474 on branch 1.1.x (Temporarily remove cellxgene-census dependency, remove chex upperbound)
-**PR:** #2476 | **Last activity:** 2024-02-07T22:04:31Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-02-07 | **URL:** https://github.com/scverse/scvi-tools/pull/2476
-
-Backport PR #2474: Temporarily remove cellxgene-census dependency, remove chex upperbound
 
 ## #2475: Remove Pandas pin
 **PR:** #2475 | **Last activity:** 2024-02-07T22:04:16Z
@@ -13201,21 +14866,9 @@ See #2472 for more details. Opening a new PR as there were too many changes in t
 
 **@martinkim0:** meeseeksdev backport to 1.1.x
 
-## #2470: Backport PR #2469 on branch 1.1.x (Update to codecov-action v4)
-**PR:** #2470 | **Last activity:** 2024-02-06T17:12:44Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-02-06 | **URL:** https://github.com/scverse/scvi-tools/pull/2470
-
-Backport PR #2469: Update to codecov-action v4
-
 ## #2469: Update to codecov-action v4
 **PR:** #2469 | **Last activity:** 2024-02-06T17:09:55Z
 **State:** merged | **Author:** @martinkim0 | **Comments:** 0 | **Created:** 2024-02-06 | **URL:** https://github.com/scverse/scvi-tools/pull/2469
-
-## #2468: Backport PR #2466 on branch 1.1.x (Update tutorials head)
-**PR:** #2468 | **Last activity:** 2024-02-05T21:56:10Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-02-05 | **URL:** https://github.com/scverse/scvi-tools/pull/2468
-
-Backport PR #2466: Update tutorials head
 
 ## #2466: Update tutorials head
 **PR:** #2466 | **Last activity:** 2024-02-05T21:50:53Z
@@ -13223,21 +14876,9 @@ Backport PR #2466: Update tutorials head
 
 **@martinkim0:** meeseeksdev backport to 1.1.x
 
-## #2465: Backport PR #2463 on branch 1.1.x (Add scANVI fix tutorial to index)
-**PR:** #2465 | **Last activity:** 2024-02-01T18:55:58Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-02-01 | **URL:** https://github.com/scverse/scvi-tools/pull/2465
-
-Backport PR #2463: Add scANVI fix tutorial to index
-
 ## #2463: Add scANVI fix tutorial to index
 **PR:** #2463 | **Last activity:** 2024-02-01T18:55:45Z
 **State:** merged | **Author:** @martinkim0 | **Comments:** 0 | **Created:** 2024-02-01 | **URL:** https://github.com/scverse/scvi-tools/pull/2463
-
-## #2464: Backport PR #2462 on branch 1.1.x (Bump version to 1.1.0)
-**PR:** #2464 | **Last activity:** 2024-02-01T18:55:24Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-02-01 | **URL:** https://github.com/scverse/scvi-tools/pull/2464
-
-Backport PR #2462: Bump version to 1.1.0
 
 ## #2462: Bump version to 1.1.0
 **PR:** #2462 | **Last activity:** 2024-02-01T18:55:01Z
@@ -13260,37 +14901,13 @@ Backport PR #2462: Bump version to 1.1.0
 **PR:** #2461 | **Last activity:** 2024-02-01T14:26:15Z
 **State:** closed | **Author:** @yoavnahum21 | **Comments:** 0 | **Created:** 2024-02-01 | **URL:** https://github.com/scverse/scvi-tools/pull/2461
 
-## #2460: Backport PR #2458 on branch 1.1.x (Update codecov and readthedocs yaml)
-**PR:** #2460 | **Last activity:** 2024-01-31T23:54:15Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-01-31 | **URL:** https://github.com/scverse/scvi-tools/pull/2460
-
-Backport PR #2458: Update codecov and readthedocs yaml
-
 ## #2458: Update codecov and readthedocs yaml
 **PR:** #2458 | **Last activity:** 2024-01-31T23:53:54Z
 **State:** merged | **Author:** @martinkim0 | **Comments:** 0 | **Created:** 2024-01-31 | **URL:** https://github.com/scverse/scvi-tools/pull/2458
 
-## #2459: Backport PR #2457 on branch 1.1.x (Remove unused files)
-**PR:** #2459 | **Last activity:** 2024-01-31T23:51:06Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-01-31 | **URL:** https://github.com/scverse/scvi-tools/pull/2459
-
-Backport PR #2457: Remove unused files
-
 ## #2457: Remove unused files
 **PR:** #2457 | **Last activity:** 2024-01-31T23:50:37Z
 **State:** merged | **Author:** @martinkim0 | **Comments:** 0 | **Created:** 2024-01-31 | **URL:** https://github.com/scverse/scvi-tools/pull/2457
-
-## #2456: Backport PR #2455 on branch 1.1.x (Add macos m1 test workflow)
-**PR:** #2456 | **Last activity:** 2024-01-31T23:21:24Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-01-31 | **URL:** https://github.com/scverse/scvi-tools/pull/2456
-
-Backport PR #2455: Add macos m1 test workflow
-
-## #2454: Backport PR #2453 on branch 1.1.x (Update tutorials head)
-**PR:** #2454 | **Last activity:** 2024-01-31T23:20:05Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-01-31 | **URL:** https://github.com/scverse/scvi-tools/pull/2454
-
-Backport PR #2453: Update tutorials head
 
 ## #2455: Add macos m1 test workflow
 **PR:** #2455 | **Last activity:** 2024-01-31T23:07:01Z
@@ -13300,23 +14917,11 @@ Backport PR #2453: Update tutorials head
 **PR:** #2453 | **Last activity:** 2024-01-31T23:03:57Z
 **State:** merged | **Author:** @martinkim0 | **Comments:** 0 | **Created:** 2024-01-31 | **URL:** https://github.com/scverse/scvi-tools/pull/2453
 
-## #2451: Backport PR #2450 on branch 1.1.x (Remove black and flake8 as deps)
-**PR:** #2451 | **Last activity:** 2024-01-30T18:39:36Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-01-30 | **URL:** https://github.com/scverse/scvi-tools/pull/2451
-
-Backport PR #2450: Remove black and flake8 as deps
-
 ## #2450: Remove black and flake8 as deps
 **PR:** #2450 | **Last activity:** 2024-01-30T18:15:14Z
 **State:** merged | **Author:** @martinkim0 | **Comments:** 0 | **Created:** 2024-01-30 | **URL:** https://github.com/scverse/scvi-tools/pull/2450
 
 Black and flake8 have been replaced by ruff pre-commit
-
-## #2447: Backport PR #2446 on branch 1.1.x (Fix reinitialization error in GIMVI)
-**PR:** #2447 | **Last activity:** 2024-01-29T17:39:05Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-01-29 | **Labels:** cuda tests | **URL:** https://github.com/scverse/scvi-tools/pull/2447
-
-Backport PR #2446: Fix reinitialization error in GIMVI
 
 ## #2446: Fix reinitialization error in GIMVI
 **PR:** #2446 | **Last activity:** 2024-01-29T17:38:38Z
@@ -13397,12 +15002,6 @@ MetricCallable = callable[[BaseModelClass], float]
 -   [ ] Added an entry in the latest `docs/release_notes/index.md` file if fixing a bug or adding a new feature
 -   [ ] If the changes are patches for a version, I have added the `on-merge: backport to x.x.x` label
 
-## #2445: Backport PR #2444 on branch 1.1.x (Change workflow names)
-**PR:** #2445 | **Last activity:** 2024-01-25T23:23:59Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-01-25 | **Labels:** all tests, prerelease tests | **URL:** https://github.com/scverse/scvi-tools/pull/2445
-
-Backport PR #2444: Change workflow names
-
 ## #2444: Change workflow names
 **PR:** #2444 | **Last activity:** 2024-01-25T23:23:33Z
 **State:** merged | **Author:** @martinkim0 | **Comments:** 0 | **Created:** 2024-01-25 | **Labels:** all tests, prerelease tests | **URL:** https://github.com/scverse/scvi-tools/pull/2444
@@ -13411,21 +15010,9 @@ Backport PR #2444: Change workflow names
 **PR:** #2443 | **Last activity:** 2024-01-25T23:07:31Z
 **State:** merged | **Author:** @martinkim0 | **Comments:** 0 | **Created:** 2024-01-25 | **Labels:** all tests | **URL:** https://github.com/scverse/scvi-tools/pull/2443
 
-## #2442: Backport PR #2441 on branch 1.1.x (Update workflows)
-**PR:** #2442 | **Last activity:** 2024-01-25T23:05:43Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-01-25 | **Labels:** all tests | **URL:** https://github.com/scverse/scvi-tools/pull/2442
-
-Backport PR #2441: Update workflows
-
 ## #2441: Update workflows
 **PR:** #2441 | **Last activity:** 2024-01-25T22:38:37Z
 **State:** merged | **Author:** @martinkim0 | **Comments:** 0 | **Created:** 2024-01-25 | **Labels:** all tests | **URL:** https://github.com/scverse/scvi-tools/pull/2441
-
-## #2440: Backport PR #2438 on branch 1.1.x (Add label triage to cuda, private test workflows)
-**PR:** #2440 | **Last activity:** 2024-01-25T21:37:33Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-01-25 | **Labels:** all tests | **URL:** https://github.com/scverse/scvi-tools/pull/2440
-
-Backport PR #2438: Add label triage to cuda, private test workflows
 
 ## #2438: Add label triage to cuda, private test workflows
 **PR:** #2438 | **Last activity:** 2024-01-25T21:30:51Z
@@ -13433,21 +15020,9 @@ Backport PR #2438: Add label triage to cuda, private test workflows
 
 **@martinkim0:** meeseeksdev backport to 1.1.x
 
-## #2439: Backport PR #2437 on branch 1.1.x (Switch cuda docker image tag)
-**PR:** #2439 | **Last activity:** 2024-01-25T20:00:54Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-01-25 | **URL:** https://github.com/scverse/scvi-tools/pull/2439
-
-Backport PR #2437: Switch cuda docker image tag
-
 ## #2437: Switch cuda docker image tag
 **PR:** #2437 | **Last activity:** 2024-01-25T19:25:48Z
 **State:** merged | **Author:** @martinkim0 | **Comments:** 0 | **Created:** 2024-01-25 | **URL:** https://github.com/scverse/scvi-tools/pull/2437
-
-## #2436: Backport PR #2435 on branch 1.1.x (Upgrade actions to setup-python v5)
-**PR:** #2436 | **Last activity:** 2024-01-25T19:16:51Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-01-25 | **URL:** https://github.com/scverse/scvi-tools/pull/2436
-
-Backport PR #2435: Upgrade actions to setup-python v5
 
 ## #2435: Upgrade actions to setup-python v5
 **PR:** #2435 | **Last activity:** 2024-01-25T18:37:30Z
@@ -13457,21 +15032,9 @@ Backport PR #2435: Upgrade actions to setup-python v5
 **PR:** #2428 | **Last activity:** 2024-01-23T19:16:42Z
 **State:** closed | **Author:** @martinkim0 | **Comments:** 0 | **Created:** 2024-01-23 | **URL:** https://github.com/scverse/scvi-tools/pull/2428
 
-## #2426: Backport PR #2425 on branch 1.1.x (Fix hub model test names)
-**PR:** #2426 | **Last activity:** 2024-01-22T23:23:54Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-01-22 | **URL:** https://github.com/scverse/scvi-tools/pull/2426
-
-Backport PR #2425: Fix hub model test names
-
 ## #2425: Fix hub model test names
 **PR:** #2425 | **Last activity:** 2024-01-22T23:09:23Z
 **State:** merged | **Author:** @martinkim0 | **Comments:** 0 | **Created:** 2024-01-22 | **URL:** https://github.com/scverse/scvi-tools/pull/2425
-
-## #2423: Backport PR #2422 on branch 1.1.x (Add clearer error message to `poisson_gene_selection`)
-**PR:** #2423 | **Last activity:** 2024-01-19T20:01:56Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-01-19 | **URL:** https://github.com/scverse/scvi-tools/pull/2423
-
-Backport PR #2422: Add clearer error message to `poisson_gene_selection`
 
 ## #2422: Add clearer error message to `poisson_gene_selection`
 **PR:** #2422 | **Last activity:** 2024-01-19T19:48:16Z
@@ -13479,29 +15042,11 @@ Backport PR #2422: Add clearer error message to `poisson_gene_selection`
 
 Closes #2399
 
-## #2419: Backport PR #2418 on branch 1.1.x (Check build on PR to backport branches)
-**PR:** #2419 | **Last activity:** 2024-01-19T02:36:27Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-01-19 | **URL:** https://github.com/scverse/scvi-tools/pull/2419
-
-Backport PR #2418: Check build on PR to backport branches
-
 ## #2418: Check build on PR to backport branches
 **PR:** #2418 | **Last activity:** 2024-01-19T02:07:17Z
 **State:** merged | **Author:** @martinkim0 | **Comments:** 1 | **Created:** 2024-01-19 | **URL:** https://github.com/scverse/scvi-tools/pull/2418
 
 **@martinkim0:** meeseeksdev backport to 1.1.x
-
-## #2417: Backport PR #2416 on branch 1.1.x (Update workflows)
-**PR:** #2417 | **Last activity:** 2024-01-19T01:48:59Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-01-19 | **URL:** https://github.com/scverse/scvi-tools/pull/2417
-
-Backport PR #2416: Update workflows
-
-## #2415: Backport PR #2378 on branch 1.1.x (Add support for S3 in `HubModel`)
-**PR:** #2415 | **Last activity:** 2024-01-19T01:48:48Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-01-19 | **URL:** https://github.com/scverse/scvi-tools/pull/2415
-
-Backport PR #2378: Add support for S3 in `HubModel`
 
 ## #2416: Update workflows
 **PR:** #2416 | **Last activity:** 2024-01-19T01:21:58Z
@@ -13522,21 +15067,9 @@ Backport PR #2378: Add support for S3 in `HubModel`
 
 **@canergen (review, approved):** LGTM
 
-## #2414: Backport PR #2413 on branch 1.1.x (Add workflow for private tests)
-**PR:** #2414 | **Last activity:** 2024-01-18T21:21:02Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-01-18 | **URL:** https://github.com/scverse/scvi-tools/pull/2414
-
-Backport PR #2413: Add workflow for private tests
-
 ## #2413: Add workflow for private tests
 **PR:** #2413 | **Last activity:** 2024-01-18T21:20:40Z
 **State:** merged | **Author:** @martinkim0 | **Comments:** 0 | **Created:** 2024-01-18 | **URL:** https://github.com/scverse/scvi-tools/pull/2413
-
-## #2412: Backport PR #2410 on branch 1.1.x (Change release checklist)
-**PR:** #2412 | **Last activity:** 2024-01-18T19:09:35Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-01-18 | **URL:** https://github.com/scverse/scvi-tools/pull/2412
-
-Backport PR #2410: Change release checklist
 
 ## #2410: Change release checklist
 **PR:** #2410 | **Last activity:** 2024-01-18T19:09:14Z
@@ -13555,12 +15088,6 @@ Backport PR #2410: Change release checklist
 -   [ ] Added an entry in the latest `docs/release_notes/index.md` file if fixing a bug or adding a new feature
 -   [ ] If the changes are patches for a version, I have added the `on-merge: backport to x.x.x` label
 
-## #2407: Backport PR #2406 on branch 1.1.x (Add write permissions to release workflow)
-**PR:** #2407 | **Last activity:** 2024-01-18T18:06:25Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-01-18 | **URL:** https://github.com/scverse/scvi-tools/pull/2407
-
-Backport PR #2406: Add write permissions to release workflow
-
 ## #2406: Add write permissions to release workflow
 **PR:** #2406 | **Last activity:** 2024-01-18T18:06:07Z
 **State:** merged | **Author:** @martinkim0 | **Comments:** 0 | **Created:** 2024-01-18 | **URL:** https://github.com/scverse/scvi-tools/pull/2406
@@ -13571,12 +15098,6 @@ Backport PR #2406: Add write permissions to release workflow
 -   [ ] Added type annotations to new arguments/methods/functions
 -   [ ] Added an entry in the latest `docs/release_notes/index.md` file if fixing a bug or adding a new feature
 -   [ ] If the changes are patches for a version, I have added the `on-merge: backport to x.x.x` label
-
-## #2405: Backport PR #2404 on branch 1.1.x (Remove pypi token from workflow)
-**PR:** #2405 | **Last activity:** 2024-01-18T17:56:05Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-01-18 | **URL:** https://github.com/scverse/scvi-tools/pull/2405
-
-Backport PR #2404: Remove pypi token from workflow
 
 ## #2404: Remove pypi token from workflow
 **PR:** #2404 | **Last activity:** 2024-01-18T17:55:24Z
@@ -13589,12 +15110,6 @@ Backport PR #2404: Remove pypi token from workflow
 -   [ ] Added an entry in the latest `docs/release_notes/index.md` file if fixing a bug or adding a new feature
 -   [ ] If the changes are patches for a version, I have added the `on-merge: backport to x.x.x` label
 
-## #2403: Backport PR #2402 on branch 1.1.x (Update tutorials head)
-**PR:** #2403 | **Last activity:** 2024-01-18T17:51:08Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-01-18 | **URL:** https://github.com/scverse/scvi-tools/pull/2403
-
-Backport PR #2402: Update tutorials head
-
 ## #2402: Update tutorials head
 **PR:** #2402 | **Last activity:** 2024-01-18T17:50:18Z
 **State:** merged | **Author:** @martinkim0 | **Comments:** 0 | **Created:** 2024-01-18 | **URL:** https://github.com/scverse/scvi-tools/pull/2402
@@ -13606,21 +15121,9 @@ Backport PR #2402: Update tutorials head
 -   [ ] Added an entry in the latest `docs/release_notes/index.md` file if fixing a bug or adding a new feature
 -   [ ] If the changes are patches for a version, I have added the `on-merge: backport to x.x.x` label
 
-## #2401: Backport PR #2400 on branch 1.1.x (Bump version to 1.1.0rc2)
-**PR:** #2401 | **Last activity:** 2024-01-18T17:36:05Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-01-18 | **URL:** https://github.com/scverse/scvi-tools/pull/2401
-
-Backport PR #2400: Bump version to 1.1.0rc2
-
 ## #2400: Bump version to 1.1.0rc2
 **PR:** #2400 | **Last activity:** 2024-01-18T17:26:11Z
 **State:** merged | **Author:** @martinkim0 | **Comments:** 0 | **Created:** 2024-01-18 | **URL:** https://github.com/scverse/scvi-tools/pull/2400
-
-## #2398: Backport PR #2395 on branch 1.1.x (Fix repr for custom distributions, add optional constraint)
-**PR:** #2398 | **Last activity:** 2024-01-17T22:56:28Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-01-17 | **URL:** https://github.com/scverse/scvi-tools/pull/2398
-
-Backport PR #2395: Fix repr for custom distributions, add optional constraint
 
 ## #2395: Fix repr for custom distributions, add optional constraint
 **PR:** #2395 | **Last activity:** 2024-01-17T22:48:21Z
@@ -13636,12 +15139,6 @@ Fixes #2392
 This caused an error on [this line](https://github.com/pytorch/pytorch/blob/main/torch/distributions/distribution.py#L316) when calling [`__repr__`](https://github.com/pytorch/pytorch/blob/main/torch/distributions/distribution.py#L332) since `self.scale` evaluated to `None`.
 
 Another issue was that `validate_args` could not be `True` when any optional parameters are left as `None`. Fixed with an optional constraint wrapper.
-
-## #2397: Backport PR #2396 on branch 1.1.x (Switch from `optax.additive_weight_decay` to `optax.add_decayed_weights`)
-**PR:** #2397 | **Last activity:** 2024-01-17T21:51:54Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-01-17 | **URL:** https://github.com/scverse/scvi-tools/pull/2397
-
-Backport PR #2396: Switch from `optax.additive_weight_decay` to `optax.add_decayed_weights`
 
 ## #2396: Switch from `optax.additive_weight_decay` to `optax.add_decayed_weights`
 **PR:** #2396 | **Last activity:** 2024-01-17T21:43:43Z
@@ -13716,12 +15213,6 @@ e.g. f"n_hidden: {n_hidden}"
 
 **@justjhong on `scvi/module/_jaxpeakvae.py`:** This is only true in the encoder, for the decoder its set to 0: https://github.com/scverse/scvi-tools/blob/master/scvi/module/_peakvae.py#L62
 
-## #2389: Backport PR #2361 on branch 1.1.x (Can criticism indices)
-**PR:** #2389 | **Last activity:** 2024-01-11T01:41:53Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2024-01-11 | **URL:** https://github.com/scverse/scvi-tools/pull/2389
-
-Backport PR #2361: Can criticism indices
-
 ## #2361: Can criticism indices
 **PR:** #2361 | **Last activity:** 2024-01-11T00:03:13Z
 **State:** merged | **Author:** @canergen | **Comments:** 8 | **Created:** 2023-12-08 | **URL:** https://github.com/scverse/scvi-tools/pull/2361
@@ -13751,22 +15242,6 @@ This should also be in the "Added" section.
 **@canergen:** @watiss You were opposed about a default to model.adata. We should then check that model.adata is not minified, in which case the default doesn't make sense.
 
 **@martinkim0 on `docs/release_notes/index.md`:** Did you mean to resolve this?
-
-## #2385: Backport PR #2382 on branch 1.1.x (Add `save` method to `HubModel` and `HubMetadata`)
-**PR:** #2385 | **Last activity:** 2024-01-09T19:36:57Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 1 | **Created:** 2024-01-09 | **URL:** https://github.com/scverse/scvi-tools/pull/2385
-
-Backport PR #2382: Add `save` method to `HubModel` and `HubMetadata`
-
-**@martinkim0:** Failing because of https://github.com/pydata/xarray/issues/8602
-
-## #2384: Backport PR #2377 on branch 1.1.x (Clean up posterior predictive sample methods)
-**PR:** #2384 | **Last activity:** 2024-01-09T19:36:45Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 1 | **Created:** 2024-01-09 | **URL:** https://github.com/scverse/scvi-tools/pull/2384
-
-Backport PR #2377: Clean up posterior predictive sample methods
-
-**@martinkim0:** Failing because of https://github.com/pydata/xarray/issues/8602
 
 ## #2382: Add `save` method to `HubModel` and `HubMetadata`
 **PR:** #2382 | **Last activity:** 2024-01-09T17:21:49Z
@@ -13807,242 +15282,6 @@ Backport PR #2377: Clean up posterior predictive sample methods
 ## #2380: Manually update ruff pre-commit
 **PR:** #2380 | **Last activity:** 2024-01-08T19:41:16Z
 **State:** closed | **Author:** @martinkim0 | **Comments:** 0 | **Created:** 2024-01-08 | **URL:** https://github.com/scverse/scvi-tools/pull/2380
-
--   [ ] Closes #xxxx (Replace xxxx with the GitHub issue number)
--   [ ] Tests added and passed if fixing a bug or adding a new feature
--   [ ] All code checks passed
--   [ ] Added type annotations to new arguments/methods/functions
--   [ ] Added an entry in the latest `docs/release_notes/index.md` file if fixing a bug or adding a new feature
--   [ ] If the changes are patches for a version, I have added the `on-merge: backport to x.x.x` label
-
-## #2374: Backport PR #2373 on branch 1.1.x (Add seed argument for pymde)
-**PR:** #2374 | **Last activity:** 2023-12-18T18:35:31Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2023-12-18 | **URL:** https://github.com/scverse/scvi-tools/pull/2374
-
-Backport PR #2373: Add seed argument for pymde
-
-## #2373: Add seed argument for pymde
-**PR:** #2373 | **Last activity:** 2023-12-18T18:27:24Z
-**State:** merged | **Author:** @martinkim0 | **Comments:** 1 | **Created:** 2023-12-18 | **URL:** https://github.com/scverse/scvi-tools/pull/2373
-
-Closes #2372
-
-**@martinkim0:** meeseeksdev backport to 1.1.x
-
-## #2369: Backport PR #2368 on branch 1.1.x (Fix error message in `LayerField.transfer_field`)
-**PR:** #2369 | **Last activity:** 2023-12-13T01:06:41Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2023-12-13 | **URL:** https://github.com/scverse/scvi-tools/pull/2369
-
-Backport PR #2368: Fix error message in `LayerField.transfer_field`
-
-## #2368: Fix error message in `LayerField.transfer_field`
-**PR:** #2368 | **Last activity:** 2023-12-13T00:58:30Z
-**State:** merged | **Author:** @martinkim0 | **Comments:** 0 | **Created:** 2023-12-13 | **URL:** https://github.com/scverse/scvi-tools/pull/2368
-
-Closes #2335
-
-## #2367: Backport PR #2366 on branch 1.1.x (Properly use `batch_size` in `GIMVI._make_scvi_dls`)
-**PR:** #2367 | **Last activity:** 2023-12-12T00:59:44Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2023-12-11 | **URL:** https://github.com/scverse/scvi-tools/pull/2367
-
-Backport PR #2366: Properly use `batch_size` in `GIMVI._make_scvi_dls`
-
-## #2366: Properly use `batch_size` in `GIMVI._make_scvi_dls`
-**PR:** #2366 | **Last activity:** 2023-12-11T22:03:26Z
-**State:** merged | **Author:** @martinkim0 | **Comments:** 0 | **Created:** 2023-12-09 | **URL:** https://github.com/scverse/scvi-tools/pull/2366
-
--   [ ] Closes #xxxx (Replace xxxx with the GitHub issue number)
--   [ ] Tests added and passed if fixing a bug or adding a new feature
--   [ ] All code checks passed
--   [ ] Added type annotations to new arguments/methods/functions
--   [ ] Added an entry in the latest `docs/release_notes/index.md` file if fixing a bug or adding a new feature
--   [ ] If the changes are patches for a version, I have added the `on-merge: backport to x.x.x` label
-
-## #2297: Fix a bug in the imputation process of Gimvi
-**PR:** #2297 | **Last activity:** 2023-12-09T00:26:18Z
-**State:** closed | **Author:** @HelloWorldLTY | **Comments:** 6 | **Created:** 2023-10-23 | **URL:** https://github.com/scverse/scvi-tools/pull/2297
-
-Hi, this is my current solution for this bug:
-
-https://github.com/scverse/scvi-tools/issues/1634
-
-I think we need to add a key about batch_size in the model.py part  to ensure that the user can adjust the batch_size they used for inference. Moreover, we also need a warning if one modality has data size which will lead to one example remining problem.
-
-**@HelloWorldLTY:** Any feedback?
-
-**@martinkim0:** Hi, thank you for putting in this PR. Regarding adding `batch_size`, I believe we already expose that argument in both the `train` method as well as all inference method. Were you referring to a different method?
-
-I agree that it's probably best to include some sort of warning if there ends up being a single observation in a batch since this leads to issues with batch norm. However, it's not clear to me why this is occurring during inference. Could you provide a reproducible example that leads to this error? Thank you.
-
-**@kamilkrukowski:** There's code dependent on ```_make_scvi_dls``` that expects the ```batch_size``` parameter to do something instead of nothing.
-
-```get_latent_representation``` and ```get_imputed_values```  iterate over the data loaders created by ```_make_scvi_dls``` and the batch_size parameter of ```get_imputed_values``` is only passed to ```_make_scvi_dls``` and otherwise unused.
-
-```
-342        scdls = self._make_scvi_dls(adatas, batch_size=batch_size)
-343
-344        imputed_values = []
-345        for mode, scdl in enumerate(scdls):
-346            imputed_value = []
-```
-
-Thus, currently the parameter ```batch_size``` is completely ignored for ```get_latent_representation```, which seems like unintentional buggy behavior resolved by the PR.
-
-About the "batch_size of 1" issue --> If we hav …
-
-**@martinkim0:** Thanks, I didn't catch that `batch_size` was not being passed into `_make_scvi_dls`. Regarding the second point, I'm aware of this but afaik it should only be an issue during training (and not inference). I'll see if I can reproduce the error.
-
-**@HelloWorldLTY:** Hi, thanks for your catch up. Happy to offer more help if you need.
-
-**@martinkim0:** Closing in favor of #2366
-
-## #2365: Move external tests into separate subdirectories
-**PR:** #2365 | **Last activity:** 2023-12-08T23:43:37Z
-**State:** merged | **Author:** @martinkim0 | **Comments:** 0 | **Created:** 2023-12-08 | **URL:** https://github.com/scverse/scvi-tools/pull/2365
-
--   [ ] Closes #xxxx (Replace xxxx with the GitHub issue number)
--   [ ] Tests added and passed if fixing a bug or adding a new feature
--   [ ] All code checks passed
--   [ ] Added type annotations to new arguments/methods/functions
--   [ ] Added an entry in the latest `docs/release_notes/index.md` file if fixing a bug or adding a new feature
--   [ ] If the changes are patches for a version, I have added the `on-merge: backport to x.x.x` label
-
-## #2359: Backport PR #2358 on branch 1.1.x (Add rc to version)
-**PR:** #2359 | **Last activity:** 2023-12-07T22:49:03Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2023-12-07 | **URL:** https://github.com/scverse/scvi-tools/pull/2359
-
-Backport PR #2358: Add rc to version
-
-## #2358: Add rc to version
-**PR:** #2358 | **Last activity:** 2023-12-07T22:48:21Z
-**State:** merged | **Author:** @martinkim0 | **Comments:** 0 | **Created:** 2023-12-07 | **URL:** https://github.com/scverse/scvi-tools/pull/2358
-
--   [ ] Closes #xxxx (Replace xxxx with the GitHub issue number)
--   [ ] Tests added and passed if fixing a bug or adding a new feature
--   [ ] All code checks passed
--   [ ] Added type annotations to new arguments/methods/functions
--   [ ] Added an entry in the latest `docs/release_notes/index.md` file if fixing a bug or adding a new feature
--   [ ] If the changes are patches for a version, I have added the `on-merge: backport to x.x.x` label
-
-## #2357: Backport PR #2356 on branch 1.1.x (Update tutorials head for release candidate)
-**PR:** #2357 | **Last activity:** 2023-12-07T22:40:30Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2023-12-07 | **URL:** https://github.com/scverse/scvi-tools/pull/2357
-
-Backport PR #2356: Update tutorials head for release candidate
-
-## #2356: Update tutorials head for release candidate
-**PR:** #2356 | **Last activity:** 2023-12-07T22:31:19Z
-**State:** merged | **Author:** @martinkim0 | **Comments:** 0 | **Created:** 2023-12-07 | **URL:** https://github.com/scverse/scvi-tools/pull/2356
-
--   [ ] Closes #xxxx (Replace xxxx with the GitHub issue number)
--   [ ] Tests added and passed if fixing a bug or adding a new feature
--   [ ] All code checks passed
--   [ ] Added type annotations to new arguments/methods/functions
--   [ ] Added an entry in the latest `docs/release_notes/index.md` file if fixing a bug or adding a new feature
--   [ ] If the changes are patches for a version, I have added the `on-merge: backport to x.x.x` label
-
-## #2354: Backport PR #2353 on branch 1.1.x (Add gdown to tutorial deps)
-**PR:** #2354 | **Last activity:** 2023-12-07T06:17:46Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2023-12-07 | **URL:** https://github.com/scverse/scvi-tools/pull/2354
-
-Backport PR #2353: Add gdown to tutorial deps
-
-## #2353: Add gdown to tutorial deps
-**PR:** #2353 | **Last activity:** 2023-12-07T02:10:04Z
-**State:** merged | **Author:** @martinkim0 | **Comments:** 1 | **Created:** 2023-12-07 | **URL:** https://github.com/scverse/scvi-tools/pull/2353
-
--   [ ] Closes #xxxx (Replace xxxx with the GitHub issue number)
--   [ ] Tests added and passed if fixing a bug or adding a new feature
--   [ ] All code checks passed
--   [ ] Added type annotations to new arguments/methods/functions
--   [ ] Added an entry in the latest `docs/release_notes/index.md` file if fixing a bug or adding a new feature
--   [ ] If the changes are patches for a version, I have added the `on-merge: backport to x.x.x` label
-
-**@martinkim0:** meeseeksdev backport to 1.1.x
-
-## #2352: Backport PR #2351 on branch 1.1.x (Add jupyter to tutorials deps)
-**PR:** #2352 | **Last activity:** 2023-12-06T20:33:55Z
-**State:** merged | **Author:** @meeseeksmachine | **Comments:** 0 | **Created:** 2023-12-06 | **URL:** https://github.com/scverse/scvi-tools/pull/2352
-
-Backport PR #2351: Add jupyter to tutorials deps
-
-## #2351: Add jupyter to tutorials deps
-**PR:** #2351 | **Last activity:** 2023-12-06T20:32:53Z
-**State:** merged | **Author:** @martinkim0 | **Comments:** 0 | **Created:** 2023-12-06 | **URL:** https://github.com/scverse/scvi-tools/pull/2351
-
--   [ ] Closes #xxxx (Replace xxxx with the GitHub issue number)
--   [ ] Tests added and passed if fixing a bug or adding a new feature
--   [ ] All code checks passed
--   [ ] Added type annotations to new arguments/methods/functions
--   [ ] Added an entry in the latest `docs/release_notes/index.md` file if fixing a bug or adding a new feature
--   [ ] If the changes are patches for a version, I have added the `on-merge: backport to x.x.x` label
-
-## #2350: Update docs
-**PR:** #2350 | **Last activity:** 2023-12-06T01:29:02Z
-**State:** merged | **Author:** @martinkim0 | **Comments:** 0 | **Created:** 2023-12-06 | **URL:** https://github.com/scverse/scvi-tools/pull/2350
-
--   [ ] Closes #xxxx (Replace xxxx with the GitHub issue number)
--   [ ] Tests added and passed if fixing a bug or adding a new feature
--   [ ] All code checks passed
--   [ ] Added type annotations to new arguments/methods/functions
--   [ ] Added an entry in the latest `docs/release_notes/index.md` file if fixing a bug or adding a new feature
--   [ ] If the changes are patches for a version, I have added the `on-merge: backport to x.x.x` label
-
-## #2348: Remove unused files
-**PR:** #2348 | **Last activity:** 2023-12-06T00:45:57Z
-**State:** merged | **Author:** @martinkim0 | **Comments:** 0 | **Created:** 2023-12-06 | **URL:** https://github.com/scverse/scvi-tools/pull/2348
-
--   [ ] Closes #xxxx (Replace xxxx with the GitHub issue number)
--   [ ] Tests added and passed if fixing a bug or adding a new feature
--   [ ] All code checks passed
--   [ ] Added type annotations to new arguments/methods/functions
--   [ ] Added an entry in the latest `docs/release_notes/index.md` file if fixing a bug or adding a new feature
--   [ ] If the changes are patches for a version, I have added the `on-merge: backport to x.x.x` label
-
-## #2347: Update docs
-**PR:** #2347 | **Last activity:** 2023-12-05T23:59:31Z
-**State:** merged | **Author:** @martinkim0 | **Comments:** 0 | **Created:** 2023-12-05 | **URL:** https://github.com/scverse/scvi-tools/pull/2347
-
--   [ ] Closes #xxxx (Replace xxxx with the GitHub issue number)
--   [ ] Tests added and passed if fixing a bug or adding a new feature
--   [ ] All code checks passed
--   [ ] Added type annotations to new arguments/methods/functions
--   [ ] Added an entry in the latest `docs/release_notes/index.md` file if fixing a bug or adding a new feature
--   [ ] If the changes are patches for a version, I have added the `on-merge: backport to x.x.x` label
-
-## #2346: Update tutorials
-**PR:** #2346 | **Last activity:** 2023-12-05T20:02:37Z
-**State:** merged | **Author:** @martinkim0 | **Comments:** 0 | **Created:** 2023-12-05 | **URL:** https://github.com/scverse/scvi-tools/pull/2346
-
--   [ ] Closes #xxxx (Replace xxxx with the GitHub issue number)
--   [ ] Tests added and passed if fixing a bug or adding a new feature
--   [ ] All code checks passed
--   [ ] Added type annotations to new arguments/methods/functions
--   [ ] Added an entry in the latest `docs/release_notes/index.md` file if fixing a bug or adding a new feature
--   [ ] If the changes are patches for a version, I have added the `on-merge: backport to x.x.x` label
-
-## #2345: Add `POISSONVI` to docs API
-**PR:** #2345 | **Last activity:** 2023-12-05T19:16:12Z
-**State:** merged | **Author:** @martinkim0 | **Comments:** 0 | **Created:** 2023-12-05 | **URL:** https://github.com/scverse/scvi-tools/pull/2345
-
--   [ ] Closes #xxxx (Replace xxxx with the GitHub issue number)
--   [ ] Tests added and passed if fixing a bug or adding a new feature
--   [ ] All code checks passed
--   [ ] Added type annotations to new arguments/methods/functions
--   [ ] Added an entry in the latest `docs/release_notes/index.md` file if fixing a bug or adding a new feature
--   [ ] If the changes are patches for a version, I have added the `on-merge: backport to x.x.x` label
-
-## #2343: Format timestamps for compatibility with new `fsspec`
-**PR:** #2343 | **Last activity:** 2023-12-04T21:18:09Z
-**State:** merged | **Author:** @martinkim0 | **Comments:** 0 | **Created:** 2023-12-04 | **URL:** https://github.com/scverse/scvi-tools/pull/2343
-
-Logging directory formatting in `SaveCheckpoint` and `ModelTuner` was causing [errors](https://github.com/scverse/scvi-tools/actions/runs/7076214573/job/19259213548) since we use `-` and `:` for dates. Replacing these with `_` fixes the issue.
-
-Looks like this was caused by `fsspec==2023.12.0` since [pinning](https://github.com/scverse/scvi-tools/pull/2344) to `2023.10.0` also fixes the issue. Not sure exactly what's in the new release that's causing this, but probably best to change the formatting. This is backwards compatible as auto-formatting of logging directories in `SaveCheckpoint` and `ModelTuner` were set to be released in 1.1.
-
-## #2344: Pin fsspec
-**PR:** #2344 | **Last activity:** 2023-12-04T21:06:18Z
-**State:** closed | **Author:** @martinkim0 | **Comments:** 0 | **Created:** 2023-12-04 | **URL:** https://github.com/scverse/scvi-tools/pull/2344
 
 -   [ ] Closes #xxxx (Replace xxxx with the GitHub issue number)
 -   [ ] Tests added and passed if fixing a bug or adding a new feature

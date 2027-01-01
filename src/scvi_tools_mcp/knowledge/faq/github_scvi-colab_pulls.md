@@ -1,6 +1,24 @@
 # scverse/scvi-colab GitHub Pull Requests
 
-6 pull requests (open, closed and merged, bots excluded) from scverse/scvi-colab with activity in the last 3 years, most recently active first. This snapshot accumulates across refreshes; PRs are only removed once they age out of that window.
+9 pull requests (open, closed and merged, bots excluded) from scverse/scvi-colab with activity in the last 3 years, most recently active first. This snapshot accumulates across refreshes; PRs are only removed once they age out of that window.
+
+## #89: ci: fix all packages version
+**PR:** #89 | **Last activity:** 2026-12-29T11:39:12Z
+**State:** merged | **Author:** @ori-kron-wis | **Comments:** 0 | **Created:** 2026-12-29 | **URL:** https://github.com/scverse/scvi-colab/pull/89
+
+## #86: fix: restore torch.jit.script for pyro on torch 2.16 and pin torch<2.16 in CI
+**PR:** #86 | **Last activity:** 2026-12-20T16:09:01Z
+**State:** merged | **Author:** @ori-kron-wis | **Comments:** 0 | **Created:** 2026-12-20 | **URL:** https://github.com/scverse/scvi-colab/pull/86
+
+## #83: ci: Add Python 3.15 support and drop Python 3.12
+**PR:** #83 | **Last activity:** 2026-12-08T13:20:04Z
+**State:** open | **Author:** @ori-kron-wis | **Comments:** 0 | **Created:** 2026-12-08 | **URL:** https://github.com/scverse/scvi-colab/pull/83
+
+- Require Python >=3.13 and remove the 3.12 classifier
+  - Run the test matrix on Python 3.13, 3.14 and 3.15
+  - Pin the release workflow to Python 3.14
+  - Drop the importlib-metadata backport and use importlib.metadata directly
+  - Add CHANGELOG.md with a 0.18.0 (unreleased) entry
 
 ## #75: style: switch to panache markdown formatting
 **PR:** #75 | **Last activity:** 2026-11-12T17:41:09Z

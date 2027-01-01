@@ -2,7 +2,7 @@
 
 Fetched 121 public model repos from https://huggingface.co/scvi-tools.
 
-**Fetched at:** 2026-11-01T11:57:19Z
+**Fetched at:** 2027-01-01T06:15:22Z
 
 The snapshot is bundled for offline MCP use. Runtime tools do not call Hugging Face.
 

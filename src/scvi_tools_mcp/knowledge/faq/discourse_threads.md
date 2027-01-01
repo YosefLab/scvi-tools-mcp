@@ -1,16 +1,18 @@
 # scvi-tools Discourse Forum Q&A
 
-252 threads from the scvi-tools category and `scvi` tag with activity in the last 3 years, most recently active first. This snapshot accumulates across refreshes; threads are only removed once they age out of that window.
+243 threads from the scvi-tools category and `scvi` tag with activity in the last 3 years, most recently active first. This snapshot accumulates across refreshes; threads are only removed once they age out of that window.
 
 ## Using ResolVI corrected counts for cell typing and pseudobulk analysis
-**Topic:** 4077 | **Last activity:** 2026-11-19T09:12:12Z
-**Posts:** 3 | **Views:** 21 | **Created:** 2026-11-18 | **URL:** https://discourse.scverse.org/t/using-resolvi-corrected-counts-for-cell-typing-and-pseudobulk-analysis/4077
+**Topic:** 4077 | **Last activity:** 2026-12-06T09:58:19Z
+**Posts:** 4 | **Views:** 49 | **Created:** 2026-11-18 | **URL:** https://discourse.scverse.org/t/using-resolvi-corrected-counts-for-cell-typing-and-pseudobulk-analysis/4077
 
 **Question**: Hi dev team, I am working with cosmx data, and the segmentation is not great despite optimisation. I am interested in using resolVI corrected counts to help account for this. Is this plan reasonable? broad and fine cell type and cluster annotations: ResolVI X_spatial leiden clustering, generate corrected counts, characterise clusters using corrected counts and sc.tl.rank_genes_groups on the X_spatial leiden clusters? Pseudobulk analysis Pseudobulk the corrected counts by the leiden clusters. Perform DESeq2, perform GSEApy GSEA on the DEG output However, I am a bit out my depth with ResolVI and count correction. It seems a very bold decision to do all this analysis on the assumption that the corrected counts will be better. Would you have any suggestions?
 
 **Reply (@ori-kron-wis)**: Recommended pipeline: ResolVI (semi-supervised if you have coarse labels) → Leiden on X_resolVI → annotate using px_rate (normalized estimates of expression, not counts) for plots plus ResolVI DE, cross-checked on raw → generate “obs” (corrected counts) → pseudobulk per sample × cell type → DESeq2 across conditions on both raw and ResolVI counts → focus on targeted panel genes of CosMx → GSEA with the panel as background. Can’t guarantee it will be better; it’s a stochastic model analysis, you have to try it. For background, these related Discourse threads were answered before: Best practices for downstream analysis of Resolvi-corrected data Corrected count for resolvi
 
 **Reply (@hyfaid777)**: Hi @ori-kron-wis Thanks for taking the time to reply and linking more info. I appreciate your help.
+
+**Reply (@CodinGenes)**: Building on @ori-kron-wis ’s recommendation to run DESeq2 on both raw and ResolVI-corrected pseudobulk counts, your instinct to be cautious about running formal hypothesis tests solely on model-corrected counts is statistically well founded. Three concrete checks will make the pseudobulk differential expression step much easier to defend when segmentation spillover (transcripts from an adjacent cell being misassigned across touching cell boundaries) is present in CosMx data: Treat raw integer pseudobulk counts as your primary test and ResolVI counts as a spillover sensitivity check. Negative-binomial generalized linear models such as DESeq2 or PyDESeq2 estimate library-size offsets and gene-wise dispersion (how strongly a gene’s counts vary across biological replicates beyond baseline Pois …
 
 ## Request for an end-to-end ResolVI tutorial on Visium HD cell segmentation data
 **Topic:** 4060 | **Last activity:** 2026-10-11T16:46:04Z
@@ -3093,100 +3095,6 @@
 **Question**: MrVI is very much needed to understand sample heterogeneity. I ran MrVI successfully as shown on the github pages. But I don’t know how to interpret or visualize the outcome. I’ve read that a tutorial for this MrVI version is not planned MrVI input and interpretation and that reimplantation of MrVI will soon come mrVI hyperparameter tunning . However, for a project soon to be published it would be great to have some guidance how to interpret and visualize the z and u representations or the cell sample representations or distances. Or is this major update of MrVI including tutorials a matter of days, if i may ask? @Justin_Hong maybe? Thank you!
 
 **Reply (@mihem)**: This post has been banned for 1 1/2month. Not sure why it took so long to review or why it was hidden, but my question was already answered here MrVI input and interpretation - #12 by Justin_Hong
-
-## Option to plot separate umaps for concatenated datasets
-**Topic:** 1955 | **Last activity:** 2023-12-27T17:49:06Z
-**Posts:** 5 | **Views:** 1449 | **Created:** 2023-12-13 | **URL:** https://discourse.scverse.org/t/option-to-plot-separate-umaps-for-concatenated-datasets/1955
-
-**Question**: Is there an option/argument that can be passed to sc.pl.umap to plot separate UMAPs based on a categorical variable i.e. batch,sample etc. Something like the “split.by” argument in Seurat. Thank you, Ishwar
-
-**Reply (@Dorobou)**: Hello Ishwar, this is how I plot my umaps of 4 samples: sc.pl.umap(adata, color = [‘leiden’, ‘Sample’], frameon = false, legend_loc = ‘on data’)
-
-**Reply (@ishwarvh)**: Thank you for your reply. I am not sure if this does what I am looking for. AFAIK, this just plots 2 plots which contain cells from all 4 of your samples. Correct me if I am wrong, but does this split your merged object into 4 plots each with its leiden clusters and sample name?
-
-**Reply (@Dorobou)**: Ishwar, you are right, the code I shared doesn’t do your request. I think I stumbled upon a code that does what you want in one of the tutorials by sambomics GitHub - mousepixels/sanbomics_scripts: scripts and notebooks from sanbomics I just can’t find it. Maybe you can check it out?
-
-**Reply (@dub2s)**: Hii I don’t think it can be done directly. Here is what I do: fig,ax = plt.subplots(nrows=1,ncols=4) ## Assuming 4 samples for i,j in zip(adata.obs["sample"].unique().tolist(),ax.ravel()): sc.pl.umap(adata[adata.obs["sample"].isin([i])],color=["CD8A"],size=20,show=False,ax=j) plt.tight_layout() plt.show() You may need to play around a bit with size parameter. You can choose the colormaps or other specifications as you wish.
-
-## Clustering on the scVI latent space generates only gray-colored cells
-**Topic:** 1933 | **Last activity:** 2023-12-24T23:27:56Z
-**Posts:** 5 | **Views:** 376 | **Created:** 2023-12-04 | **URL:** https://discourse.scverse.org/t/clustering-on-the-scvi-latent-space-generates-only-gray-colored-cells/1933
-
-**Question**: Hi, I’d like to cluster my data on the scVI latent space using the following code: adata = sc.read_h5ad(filename='%s/%s.h5ad'%(infolder,gse)) sc.pp.highly_variable_genes( adata, n_top_genes=1200, subset=True, layer="counts", flavor="seurat_v3", batch_key="gse", ) scvi.model.SCVI.setup_anndata( adata, layer="counts", categorical_covariate_keys=["gse"], continuous_covariate_keys=['pct_counts_mt', 'total_counts'] ) os.chdir(infolder) model = scvi.model.SCVI(adata) model.train() latent = model.get_latent_representation() adata.obsm["X_scVI"] = latent adata.layers["scvi_normalized"] = model.get_normalized_expression(library_size=10e4) sc.pp.neighbors(adata, use_rep="X_scVI") sc.tl.umap(adata, min_dist=0.3) SCVI_CLUSTERS_KEY = "leiden_scVI" sc.tl.leiden(adata, key_added=SCVI_CLUSTERS_KEY, resolu …
-
-**Reply (@martinkim0)**: Hi, I believe this is occurring because there are too many clusters in data such that there’s no way to color them clearly. One way around this would be to Leiden cluster with less granularity so that you have fewer clusters in the end.
-
-**Reply (@cane11)**: I would assume you have very low quality cells with only a few counts after highly variable gene filtering. This creates those dispersed points in UMAP and leads to those many clusters. Please adjust the number of highly variable genes (more genes) and check your filtering for low count cells (something like 500 or 1000 should be fine for 10X v3 - different numbers for other technologies). If you want to keep your current settings, increasing n_neighbors in sc.pp.neighbors might help.
-
-**Reply (@malonzm1)**: Thank you. I tried this.
-
-**Reply (@malonzm1)**: Thank you. I also tried this. The dispersed points in UMAP turned out to be duplicates.
-
-## Kernel dies when training simple SCVI on mac m3
-**Topic:** 1961 | **Last activity:** 2023-12-20T14:02:32Z
-**Posts:** 2 | **Views:** 364 | **Created:** 2023-12-19 | **URL:** https://discourse.scverse.org/t/kernel-dies-when-training-simple-scvi-on-mac-m3/1961
-
-**Question**: I’m facing dying kernel on mac os (Sanorama 14.1.2 (23B2091)), chip M3 with 36GB memory. I have explored discussions on this matter but none of them work. I have create an environment using mamba to have native python but it didn’t resolved the issue. I’m using other packages in my code. An export of the env is accessible via this link. Any help highly appreciated in advance
-
-**Reply (@mossishahi)**: @adamgayoso Hey Adam! do you have any idea about this issue?
-
-## How to use normalised expression
-**Topic:** 1963 | **Last activity:** 2023-12-19T20:32:57Z
-**Posts:** 1 | **Views:** 772 | **Created:** 2023-12-19 | **URL:** https://discourse.scverse.org/t/how-to-use-normalised-expression/1963
-
-**Question**: Hello, I would like to get some more information about the normalised expression of genes once the model has been trained. Let’s suppose that anndata is my object over which I train my model. Are the values in anndata.X the same as the original raw counts contained before training the model? How does the function get_normalized_expression work? I have seen that it returns a dataframe containing the normalised expression of genes from the decoder, but how are these values calculated? Are they the same as the ones stored in anndata.X ? Are they log-normalised? I would like to plot the expression for few genes on the umap to see which clusters express my genes of interest. Would it be okay to plot the expressions of the genes obtained from model.get_normalised_expression(gene_list=my_genes) u …
-
-## MultiVI error on only paired data
-**Topic:** 1665 | **Last activity:** 2023-12-19T18:43:45Z
-**Posts:** 4 | **Views:** 551 | **Created:** 2023-08-04 | **URL:** https://discourse.scverse.org/t/multivi-error-on-only-paired-data/1665
-
-**Question**: Hello, I was following the MultiVI tutorial using the same 10x Multiome dataset in the tutorial. I removed the part where the data is split into paired data, gene expression only data, and peak only data. i.e. there’s only paired data, adata_mvi = scvi.data.organize_multiome_anndatas(adata) . Otherwise, the rest of the tutorial code is unchanged. When I start training the model, I receive the following error before the first training epoch: # First few stack traces omitted File ~/notebooks/../../scvi-tools/scvi/train/_trainingplans.py:574, in AdversarialTrainingPlan.training_step(self, batch, batch_idx) 571 else: 572 opt1, opt2 = opts --> 574 inference_outputs, _, scvi_loss = self.forward( 575 batch, loss_kwargs=self.loss_kwargs 576 ) 577 z = inference_outputs["z"] 578 loss = scvi_loss.los …
-
-**Reply (@Joey)**: I also face this problems. I don’t know whether it’s because there are some much Nan values in the single cell data
-
-**Reply (@niujeffrey)**: What I found is that so long as there is at least one cell with only RNA information and only one cell with ATAC information, it runs. So the workaround I applied was to copy one cell and unpair the modalities and feed them as single modality cells.
-
-**Reply (@bsierieb1)**: I’m facing the same issue and the workaround suggested by @niujeffrey works. Below is my environment: channels: - conda-forge - bioconda - defaults dependencies: - absl-py=2.0.0=pyhd8ed1ab_0 - anndata=0.10.2=pyhd8ed1ab_0 - annotated-types=0.6.0=pyhd8ed1ab_0 - anyio=3.7.1=pyhd8ed1ab_0 - aom=3.6.1=hb765f3a_0 - appnope=0.1.3=pyhd8ed1ab_0 - arpack=3.8.0=nompi_ha3438d0_101 - array-api-compat=1.4=pyhd8ed1ab_0 - arrow=1.3.0=pyhd8ed1ab_0 - asttokens=2.4.0=pyhd8ed1ab_0 - attrs=23.1.0=pyh71513ae_1 - backcall=0.2.0=pyh9f0ad1d_0 - backoff=2.2.1=pyhd8ed1ab_0 - backports=1.0=pyhd8ed1ab_3 - backports.functools_lru_cache=1.6.5=pyhd8ed1ab_0 - beautifulsoup4=4.12.2=pyha770c72_0 - blessed=1.19.1=pyhe4f9e05_2 - blosc=1.21.5=hc338f07_0 - brotli=1.1.0=hb547adb_1 - brotli-bin=1.1.0=hb547adb_1 - brotli-python=1.1 …
-
-## Predicting of unassigned cells using scANVI
-**Topic:** 1951 | **Last activity:** 2023-12-10T19:52:26Z
-**Posts:** 1 | **Views:** 376 | **Created:** 2023-12-10 | **URL:** https://discourse.scverse.org/t/predicting-of-unassigned-cells-using-scanvi/1951
-
-**Question**: I have two questions related to scanvi and scvi model options: Using scanvi for Predicting Unlabeled Cells: I’ve trained a scvi model on 1 million cells with cell type annotations. Now, I have a proportion of unlabeled cells and would like to predict their cell types using scanvi. After initializing the scanvi model, should I use scanvi_model.predict() to achieve this? Understanding Model Parameters: In the scvi model initialization, I used the following parameters: python model = scvi.model.SCVI(adata, n_layers=2, n_latent=30, gene_likelihood=“nb”) I’m curious about the impact of adjusting n_latent and gene_likelihood. Could you explain how varying these parameters affects the output of the learning model? For example, using different values for n_latent and choosing a different gene_like …
-
-## Error running ModelTuner.fit
-**Topic:** 1010 | **Last activity:** 2023-12-08T03:25:14Z
-**Posts:** 6 | **Views:** 642 | **Created:** 2022-12-19 | **URL:** https://discourse.scverse.org/t/error-running-modeltuner-fit/1010
-
-**Question**: Dear the authors of scvi-tools, Thank you very much for continuing support! I have tried to run automated hyperparameter tuning using ModelTuner class functions following the instructions here : The sample codes are written as following: adata_sampled = scvi.data.synthetic_iid() model_cls = scvi.model.SCVI model_cls.setup_anndata(adata_sampled) tuner = scvi.autotune.ModelTuner(model_cls) results = tuner.fit(adata_sampled, metric=“validation_loss”) However, all the trials came up with an error, stating that: File “./scvi/autotune/_manager.py”, line 133, in _get_search_space _type = tunables[param][“tunable_type”] KeyError: ‘n_hidden’ I have checked the accompanying files of the ModelTuner class but could not figure out what caused the problem. Could you please tell me what I should do to fi …
-
-**Reply (@martinkim0)**: Hi, thank you for your question. I am not able to replicate your issue using the latest version of scvi. Would you be able to provide the scvi-tools version you are using, and could you also run tuner.info() and post what that returns. Thanks!
-
-**Reply (@tu.le)**: Hello Martin, hope this message finds you well. Thank you very much for your feedback! I was running scvi-tools 0.19.0 on python 3.8 and raytune 2.2.0 . I have realized that the installed scvi package did not contain the _scvi.py and _vae.py version that support autotuning. Therefore, I have updated the two (and supporting) files with their development versions retrieved from the following link: Implement a basic working ModelTuner API with Ray Tune by martinkim0 · Pull Request #1785 · scverse/scvi-tools · GitHub . However, necessary changes are still required: to _defaults.py ( BaseLatentModeModuleClass was added to make VAE class eligible for model’s hyperparameter scanning), and to _vae.py to make other hyperparameters of the VAE class tunable (in the original file, only n_hidden is dec …
-
-**Reply (@martinkim0)**: Hi, thank you for your question. Sorry about the discrepancies regarding tunable hyperparameters in the code base – it is still in progress and we are working on adding support for more hyperparameters and model classes. We have a pull request that will be released soon with v0.20.0 that will contain changes that make this process easier. This will also include tutorials on how to use this module. Regarding how train and plan keyword arguments are passed into the function, you can provide all hyperparameters (model, train, and plan) as a single dictionary in the search_space argument of ModelTuner.fit . We parse the arguments on our end so it is not necessary to provide separate dictionaries of keyword args. Hopefully this will be clear in the documentation once it is officially released.
-
-**Reply (@tu.le)**: Hi Martin, Thanks a lot for helping to clarify the unclear points. It’s great to know that the development of autotuning modules is almost completed. It would be of great help for the community regarding the popularity of scvi-tools. I am looking forward to its release in the near future. Wish you and the scvi-tools development team a great year ahead! Kind regards,
-
-**Reply (@JoshL)**: Hi Martin, Apologies for digging up an old thread but I was wondering how exactly one would provide train_kwargs such as batch_size in the search_space argument? Doing the following : search_space = {"batch_size": tune.choice([129, 130]), ## other arguments} is throwing an error : batch_size is invalid for SCVI. Thanks!
-
-## scVI integration with all genes
-**Topic:** 1943 | **Last activity:** 2023-12-05T19:07:58Z
-**Posts:** 1 | **Views:** 376 | **Created:** 2023-12-05 | **URL:** https://discourse.scverse.org/t/scvi-integration-with-all-genes/1943
-
-**Question**: Hello! I would like to integrate all my samples using all the genes instead of only the top 2000 most variable genes. I would do this in order to better characterise the variability and differences between my batches, and to subsequently run the differential gene expression on my cells using all the genes. However, not all the samples have the same number of genes, so that I would do the following: anndata_dir = 'C:/Users/Martina/Desktop/AnnData' list_files = os.listdir(anndata_dir) anndata_list = [] for filename in list_files: file_path = os.path.join(anndata_dir, filename) anndata_obj = ad.read_h5ad(file_path) anndata_list.append(anndata_obj) concatenated_anndata = ad.concat(anndata_list, axis=0, join='outer') In this way, the cells from batches that do not express certain genes are adde …
-
-## Suggestion on parameters for training scvi model
-**Topic:** 1936 | **Last activity:** 2023-12-04T21:41:56Z
-**Posts:** 4 | **Views:** 2236 | **Created:** 2023-12-04 | **URL:** https://discourse.scverse.org/t/suggestion-on-parameters-for-training-scvi-model/1936
-
-**Question**: Hello! I want to integrate 67 different samples (batches) from three different datasets using scVI. I have a total of 235k cells, and as suggested in the Atlas integration tutorial I integrated selecting only the top 2000 most variable features in common between all cells, as this method better removes the batch effect. I set up the anndata and used the following settings: scvi.model.SCVI.setup_anndata(anndata, layer="counts", batch_key="batch") model = scvi.model.SCVI(anndata, n_layers=2, n_latent=30, gene_likelihood="zinb") model.train() By default, the training runs 34 epochs (calculated as 20.000/n_cells*400 as defined in the function). By plotting the training metrics stored in model.history() , I get the following trends: train_loss_step : fluctuating trend (slightly decreasing for t …
-
-**Reply (@martinkim0)**: Hey, thanks for your question! I’d suggest passing in check_val_every_n_epoch=1 into train() in order to compute validation losses as well. If you find that elbo_validation , validation_loss , and reconstruction_loss_validation are converging at the end of training, then your model is probably fine. Otherwise, you can tweak the learning rate or number of epochs depending on what’s going on. Hope this helps!
-
-**Reply (@martibonomi)**: Thanks you very much for your fast reply! This helped me a lot. I also have another question: I would like to integrate my samples but instead of using only the top 2000 highly variable genes, I would like to use all the genes. However, the batches do not all have the same number of genes, so when creating the concatenated matrix I would do anndata_dir = 'C:/Users/Martina/Desktop/CAR-T Atlas Data/AnnData' list_files = os.listdir(anndata_dir) anndata_list = [] for filename in list_files: file_path = os.path.join(anndata_dir, filename) anndata_obj = ad.read_h5ad(file_path) anndata_list.append(anndata_obj) concatenated_anndata = ad.concat(anndata_list, axis=0, join='outer') so that I can keep all the genes, and for those cells not having that genes I have 0 counts added from the ad.concat fun …
-
-**Reply (@martibonomi)**: Thank you so much! I actually have another question: I would like to integrate all my samples using all the genes instead of only the top 2000 most variable genes. I would do this in order to better characterise the variability and differences between my batches, and to subsequently run the differential gene expression on my cells using all the genes. However, not all the samples have the same number of genes, so that I would do the following: anndata_dir = 'C:/Users/Martina/Desktop/AnnData' list_files = os.listdir(anndata_dir) anndata_list = [] for filename in list_files: file_path = os.path.join(anndata_dir, filename) anndata_obj = ad.read_h5ad(file_path) anndata_list.append(anndata_obj) concatenated_anndata = ad.concat(anndata_list, axis=0, join='outer') In this way, the cells from batc …
 
 ## About the scvi-tools category
 **Posts:** 1 | **Views:** 1257

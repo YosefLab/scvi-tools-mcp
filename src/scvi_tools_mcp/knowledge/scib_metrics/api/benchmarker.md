@@ -88,7 +88,7 @@ The benchmarking results.
 ## plot_results_table
 
 ```python
-Benchmarker.plot_results_table(self, min_max_scale: bool = False, show: bool = True, save_dir: str | None = None) -> plottable.table.Table
+Benchmarker.plot_results_table(self, min_max_scale: bool = False, show: bool = True, save_dir: str | None = None, ax: matplotlib.axes._axes.Axes | None = None) -> plottable.table.Table
 ```
 
 Plot the benchmarking results.
@@ -101,3 +101,6 @@ show
     Whether to show the plot.
 save_dir
     The directory to save the plot to. If `None`, the plot is not saved.
+ax
+    Axes to draw the table into, e.g. a panel of a larger figure. If given, no figure is created and
+    `show` and `save_dir` are ignored.
